@@ -15,8 +15,9 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -26,34 +27,41 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import com.haoan.ahmujw.core.storage.AppPreferences
+import com.haoan.ahmujw.domain.model.BellPeriod
 import com.haoan.ahmujw.domain.model.CourseScheduleItem
 import com.haoan.ahmujw.domain.model.GlassLevel
 import com.haoan.ahmujw.domain.model.SemesterInfo
 import com.haoan.ahmujw.domain.schedule.BellScheduleDefaults
 import com.haoan.ahmujw.domain.schedule.ScheduleCalculator
-import com.haoan.ahmujw.ui.components.GlassCard
 import com.haoan.ahmujw.ui.components.isDarkPalette
 import com.haoan.ahmujw.ui.theme.AhmuColors
 import com.kyant.backdrop.backdrops.LayerBackdrop
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -110,17 +118,42 @@ fun ScheduleScreen(
     preferences: AppPreferences,
     currentSemester: SemesterInfo?,
     selectedWeek: Int,
-    weekCourses: List<CourseScheduleItem>,
+    observeWeekCourses: (Int) -> Flow<List<CourseScheduleItem>>,
     backdrop: LayerBackdrop?,
     effectiveGlass: GlassLevel,
     useGlassOnPage: Boolean,
     hasWallpaperOnPage: Boolean,
     preferLightHeaderInk: Boolean,
-    onSelectWeek: (Int) -> Unit
+    onSelectWeek: (Int) -> Unit,
+    onOpenWeekPopup: (anchorBounds: Rect?, selectedWeek: Int) -> Unit
 ) {
     val isDark = isDarkPalette(preferences.themeMode)
-    var showWeekPicker by remember { mutableStateOf(false) }
     var inspectedCourse by remember { mutableStateOf<CourseScheduleItem?>(null) }
+    var weekTriggerBounds by remember { mutableStateOf<Rect?>(null) }
+
+    val pagerState = rememberPagerState(
+        initialPage = (selectedWeek - 1).coerceIn(0, 24),
+        pageCount = { 25 }
+    )
+
+    // Sync user swipes -> ViewModel selectedWeek
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.currentPage + 1 }
+            .distinctUntilChanged()
+            .collect { week ->
+                if (week != selectedWeek) {
+                    onSelectWeek(week)
+                }
+            }
+    }
+
+    // Sync programmatic week picker selection -> smooth animated pager scroll
+    LaunchedEffect(selectedWeek) {
+        val targetPage = (selectedWeek - 1).coerceIn(0, 24)
+        if (pagerState.currentPage != targetPage) {
+            pagerState.animateScrollToPage(targetPage)
+        }
+    }
 
     val dayCount = if (preferences.showWeekend) 7 else 5
     val unitCount = preferences.dailyUnits.coerceIn(10, 14)
@@ -130,12 +163,7 @@ fun ScheduleScreen(
         else resolved + BellScheduleDefaults.Bell14Fallback
     }
     val today = remember { LocalDate.now() }
-    val weekRange = remember(currentSemester, selectedWeek, today) {
-        currentSemester?.let { ScheduleCalculator.weekDateRange(it.startDate, selectedWeek) }
-            ?: (today.with(DayOfWeek.MONDAY) to today.with(DayOfWeek.SUNDAY))
-    }
 
-    // Ensure high legibility over dark mode & custom backgrounds
     val lightInkOverDarkOrWallpaper = preferLightHeaderInk
     val headerTextColor = if (lightInkOverDarkOrWallpaper) Color.White else AhmuColors.LightInk
     val axisTextColor = if (lightInkOverDarkOrWallpaper) Color.White.copy(alpha = 0.88f) else AhmuColors.LightInkSecondary
@@ -147,333 +175,225 @@ fun ScheduleScreen(
     val dayNames = listOf("周一", "周二", "周三", "周四", "周五", "周六", "周日")
     val dateFormatter = remember { DateTimeFormatter.ofPattern("M/d") }
     val scrollState = rememberScrollState()
-    val unitHeightDp = 52.dp
+    val unitHeightDp = 56.dp
     val axisWidthDp = 38.dp
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .statusBarsPadding()
-            .padding(top = 10.dp)
+            .padding(top = 12.dp)
     ) {
-        // Header Bar
-        Row(
+        // Larger Header Title + generous line spacing (left/right/本周 pill removed cleanly!)
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(horizontal = 16.dp)
+                .onGloballyPositioned { weekTriggerBounds = it.boundsInRoot() }
+                .clip(RoundedCornerShape(14.dp))
+                .clickable { onOpenWeekPopup(weekTriggerBounds, selectedWeek) }
+                .padding(horizontal = 4.dp, vertical = 2.dp)
         ) {
-            Column(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(14.dp))
-                    .clickable { showWeekPicker = true }
-                    .padding(horizontal = 4.dp, vertical = 2.dp)
-            ) {
-                Text(
-                    text = "第 $selectedWeek 周课表 ▾",
-                    style = TextStyle(
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = headerTextColor,
-                        shadow = headerShadow
-                    )
+            Text(
+                text = "第 ${pagerState.currentPage + 1} 周课表 ▾",
+                style = TextStyle(
+                    fontSize = 29.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.5).sp,
+                    color = headerTextColor,
+                    shadow = headerShadow
                 )
-                val semDesc = currentSemester?.let { "${it.year} 第${it.termNumber}学期" } ?: "当前学期"
-                Text(
-                    text = "$semDesc · $unitCount 节制",
-                    style = TextStyle(
-                        fontSize = 12.sp,
-                        color = axisTextColor,
-                        shadow = headerShadow
-                    )
+            )
+            Spacer(modifier = Modifier.height(7.dp))
+            val semDesc = currentSemester?.let { "${it.year} 第${it.termNumber}学期" } ?: "当前学期"
+            Text(
+                text = "$semDesc · $unitCount 节制 · 左右滑切换周次",
+                style = TextStyle(
+                    fontSize = 13.sp,
+                    color = axisTextColor,
+                    shadow = headerShadow
                 )
-            }
-
-            Spacer(modifier = Modifier.weight(1f))
-
-            GlassCard(
-                backdrop = backdrop,
-                glassLevel = effectiveGlass,
-                themeMode = preferences.themeMode,
-                useGlassOnCard = useGlassOnPage,
-                cornerRadius = 18.dp
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "‹",
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .clickable(enabled = selectedWeek > 1) { onSelectWeek(selectedWeek - 1) }
-                            .padding(horizontal = 10.dp, vertical = 2.dp)
-                    )
-                    Text(
-                        text = "本周",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .clickable {
-                                val curr = ScheduleCalculator.computeTeachingWeek(currentSemester, LocalDate.now()) ?: 1
-                                onSelectWeek(curr)
-                            }
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                    )
-                    Text(
-                        text = "›",
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .clickable(enabled = selectedWeek < 25) { onSelectWeek(selectedWeek + 1) }
-                            .padding(horizontal = 10.dp, vertical = 2.dp)
-                    )
-                }
-            }
+            )
         }
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // Weekday Header Row
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = axisWidthDp, end = 6.dp)
-        ) {
-            (0 until dayCount).forEach { idx ->
-                val date = weekRange.first.plusDays(idx.toLong())
-                val isToday = date == today
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(horizontal = 2.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(if (isToday) AhmuColors.AccentBlue else Color.Transparent)
-                        .padding(vertical = 4.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        text = dayNames[idx],
-                        style = TextStyle(
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (isToday) Color.White else headerTextColor,
-                            shadow = if (isToday) null else headerShadow
-                        )
-                    )
-                    Text(
-                        text = date.format(dateFormatter),
-                        style = TextStyle(
-                            fontSize = 10.sp,
-                            color = if (isToday) Color.White.copy(alpha = 0.9f) else axisTextColor,
-                            shadow = if (isToday) null else headerShadow
-                        )
-                    )
-                }
+        // HorizontalPager for native finger-following left/right week swipe animation
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier.fillMaxSize()
+        ) { page ->
+            val pageWeek = page + 1
+            val weekFlow = remember(pageWeek) { observeWeekCourses(pageWeek) }
+            val pageCourses by weekFlow.collectAsState(initial = emptyList())
+            val weekRange = remember(currentSemester, pageWeek, today) {
+                currentSemester?.let { ScheduleCalculator.weekDateRange(it.startDate, pageWeek) }
+                    ?: (today.with(DayOfWeek.MONDAY).plusWeeks((pageWeek - 1).toLong()) to
+                        today.with(DayOfWeek.SUNDAY).plusWeeks((pageWeek - 1).toLong()))
             }
-        }
 
-        Spacer(modifier = Modifier.height(6.dp))
-
-        // Timetable Grid
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(scrollState)
-                .padding(bottom = 112.dp, end = 6.dp)
-        ) {
-            val totalHeight = unitHeightDp * unitCount
-            Row(modifier = Modifier.fillMaxWidth().height(totalHeight)) {
-                // Time Axis
-                Column(modifier = Modifier.width(axisWidthDp).height(totalHeight)) {
-                    bellPeriods.forEach { period ->
+            Column(modifier = Modifier.fillMaxSize()) {
+                // Weekday Header Row
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = axisWidthDp, end = 6.dp)
+                ) {
+                    (0 until dayCount).forEach { idx ->
+                        val date = weekRange.first.plusDays(idx.toLong())
+                        val isToday = date == today
                         Column(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .height(unitHeightDp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
+                                .weight(1f)
+                                .padding(horizontal = 2.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (isToday) AhmuColors.AccentBlue else Color.Transparent)
+                                .padding(vertical = 4.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(
-                                text = "${period.unit}",
+                                text = dayNames[idx],
                                 style = TextStyle(
                                     fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = headerTextColor,
-                                    shadow = headerShadow
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (isToday) Color.White else headerTextColor,
+                                    shadow = if (isToday) null else headerShadow
                                 )
                             )
                             Text(
-                                text = period.startTime,
+                                text = date.format(dateFormatter),
                                 style = TextStyle(
-                                    fontSize = 8.5.sp,
-                                    color = axisTextColor,
-                                    shadow = headerShadow
+                                    fontSize = 10.sp,
+                                    color = if (isToday) Color.White.copy(alpha = 0.9f) else axisTextColor,
+                                    shadow = if (isToday) null else headerShadow
                                 )
                             )
                         }
                     }
                 }
 
-                // Columns + Course Blocks
-                BoxWithConstraints(
+                Spacer(modifier = Modifier.height(6.dp))
+
+                // Timetable Grid
+                Box(
                     modifier = Modifier
-                        .weight(1f)
-                        .height(totalHeight)
+                        .fillMaxSize()
+                        .verticalScroll(scrollState)
+                        .padding(bottom = 112.dp, end = 6.dp)
                 ) {
-                    val colWidth = maxWidth / dayCount
-
-                    // Subtle horizontal period dividers
-                    Column(modifier = Modifier.fillMaxSize()) {
-                        repeat(unitCount) {
-                            Spacer(modifier = Modifier.height(unitHeightDp - 0.5.dp))
-                            HorizontalDivider(thickness = 0.5.dp, color = gridLineColor)
-                        }
-                    }
-
-                    // Opaque course blocks
-                    weekCourses.forEach { course ->
-                        val parsedDate = runCatching { LocalDate.parse(course.date) }.getOrNull() ?: return@forEach
-                        val dayIndex = parsedDate.dayOfWeek.value - 1
-                        if (dayIndex !in 0 until dayCount) return@forEach
-
-                        val startU = course.startUnit.coerceIn(1, unitCount)
-                        val endU = course.endUnit.coerceIn(startU, unitCount)
-                        val span = (endU - startU + 1).coerceAtLeast(1)
-
-                        val colors = opaqueBlockPalette(course.courseName, isDark)
-                        val blockHeight = unitHeightDp * span - 3.dp
-                        val topOffset = unitHeightDp * (startU - 1) + 1.5.dp
-                        val leftOffset = colWidth * dayIndex + 1.5.dp
-
-                        Column(
-                            modifier = Modifier
-                                .offset(x = leftOffset, y = topOffset)
-                                .width(colWidth - 3.dp)
-                                .height(blockHeight)
-                                .shadow(2.dp, RoundedCornerShape(10.dp), clip = false)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(colors.background) // Strictly opaque for readability over wallpaper
-                                .clickable { inspectedCourse = course }
-                                .padding(horizontal = 4.dp, vertical = 4.dp),
-                            verticalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = course.courseName,
-                                fontSize = 10.5.sp,
-                                lineHeight = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = colors.titleColor,
-                                maxLines = if (span >= 2) 3 else 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Column {
-                                if (course.roomName.isNotBlank()) {
+                    val totalHeight = unitHeightDp * unitCount
+                    Row(modifier = Modifier.fillMaxWidth().height(totalHeight)) {
+                        // Time Axis
+                        Column(modifier = Modifier.width(axisWidthDp).height(totalHeight)) {
+                            bellPeriods.forEach { period ->
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(unitHeightDp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
+                                ) {
                                     Text(
-                                        text = "@${course.roomName}",
-                                        fontSize = 9.sp,
-                                        lineHeight = 10.sp,
-                                        color = colors.subColor,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        text = "${period.unit}",
+                                        style = TextStyle(
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = headerTextColor,
+                                            shadow = headerShadow
+                                        )
                                     )
-                                }
-                                if (course.teacherNames.isNotEmpty() && span >= 2) {
                                     Text(
-                                        text = course.teacherNames.joinToString("·"),
-                                        fontSize = 8.5.sp,
-                                        lineHeight = 10.sp,
-                                        color = colors.subColor,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        text = period.startTime,
+                                        style = TextStyle(
+                                            fontSize = 8.5.sp,
+                                            color = axisTextColor,
+                                            shadow = headerShadow
+                                        )
                                     )
                                 }
                             }
                         }
-                    }
-                }
-            }
-        }
-    }
 
-    if (showWeekPicker) {
-        val currentTeachingWeek = remember(currentSemester) {
-            ScheduleCalculator.computeTeachingWeek(currentSemester, LocalDate.now())
-        }
-        Dialog(onDismissRequest = { showWeekPicker = false }) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .shadow(20.dp, RoundedCornerShape(28.dp), clip = false)
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(MaterialTheme.colorScheme.surface)
-                    .padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "选择教学周",
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.weight(1f)
-                    )
-                    if (currentTeachingWeek != null) {
-                        Text(
-                            text = "当前第 $currentTeachingWeek 周",
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
-                val rows = (1..20).chunked(4)
-                rows.forEach { rowWeeks ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        rowWeeks.forEach { w ->
-                            val isSelected = w == selectedWeek
-                            val isCurr = w == currentTeachingWeek
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(
-                                        when {
-                                            isSelected -> MaterialTheme.colorScheme.primary
-                                            isCurr -> MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
-                                            else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
-                                        }
+                        // Columns + Opaque Course Blocks
+                        BoxWithConstraints(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(totalHeight)
+                        ) {
+                            val colWidth = maxWidth / dayCount
+
+                            Column(modifier = Modifier.fillMaxSize()) {
+                                repeat(unitCount) {
+                                    Spacer(modifier = Modifier.height(unitHeightDp - 0.5.dp))
+                                    HorizontalDivider(thickness = 0.5.dp, color = gridLineColor)
+                                }
+                            }
+
+                            pageCourses.forEach { course ->
+                                val parsedDate = runCatching { LocalDate.parse(course.date) }.getOrNull() ?: return@forEach
+                                val dayIndex = parsedDate.dayOfWeek.value - 1
+                                if (dayIndex !in 0 until dayCount) return@forEach
+
+                                val startU = course.startUnit.coerceIn(1, unitCount)
+                                val endU = course.endUnit.coerceIn(startU, unitCount)
+                                val span = (endU - startU + 1).coerceAtLeast(1)
+
+                                val colors = opaqueBlockPalette(course.courseName, isDark)
+                                val blockHeight = unitHeightDp * span - 3.dp
+                                val topOffset = unitHeightDp * (startU - 1) + 1.5.dp
+                                val leftOffset = colWidth * dayIndex + 1.5.dp
+
+                                // Generous line limits so tall blocks never truncate full names/rooms/teachers
+                                val maxTitleLines = when (span) {
+                                    1 -> 2
+                                    2 -> 6
+                                    3 -> 8
+                                    else -> 11
+                                }
+
+                                Column(
+                                    modifier = Modifier
+                                        .offset(x = leftOffset, y = topOffset)
+                                        .width(colWidth - 3.dp)
+                                        .height(blockHeight)
+                                        .shadow(3.dp, RoundedCornerShape(10.dp), clip = false)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(colors.background)
+                                        .clickable { inspectedCourse = course }
+                                        .padding(horizontal = 3.5.dp, vertical = 4.dp),
+                                    verticalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = course.courseName,
+                                        fontSize = 10.sp,
+                                        lineHeight = 11.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = colors.titleColor,
+                                        maxLines = maxTitleLines,
+                                        overflow = TextOverflow.Ellipsis
                                     )
-                                    .clickable {
-                                        showWeekPicker = false
-                                        onSelectWeek(w)
+                                    Column {
+                                        if (course.roomName.isNotBlank()) {
+                                            Text(
+                                                text = "@${course.roomName}",
+                                                fontSize = 8.5.sp,
+                                                lineHeight = 10.sp,
+                                                color = colors.subColor,
+                                                maxLines = if (span >= 2) 2 else 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        if (course.teacherNames.isNotEmpty() && span >= 2) {
+                                            Text(
+                                                text = course.teacherNames.joinToString("·"),
+                                                fontSize = 8.5.sp,
+                                                lineHeight = 10.sp,
+                                                color = colors.subColor,
+                                                maxLines = if (span >= 3) 2 else 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
                                     }
-                                    .padding(vertical = 10.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = "第${w}周",
-                                    fontSize = 12.5.sp,
-                                    fontWeight = if (isSelected || isCurr) FontWeight.Bold else FontWeight.Medium,
-                                    color = when {
-                                        isSelected -> Color.White
-                                        isCurr -> MaterialTheme.colorScheme.primary
-                                        else -> MaterialTheme.colorScheme.onSurface
-                                    }
-                                )
+                                }
                             }
                         }
                     }
@@ -490,8 +410,8 @@ fun ScheduleScreen(
     }
 }
 
-private val BellScheduleDefaults.Bell14Fallback: List<com.haoan.ahmujw.domain.model.BellPeriod>
-    get() = listOf(com.haoan.ahmujw.domain.model.BellPeriod(14, "23:10", "23:50"))
+private val BellScheduleDefaults.Bell14Fallback: List<BellPeriod>
+    get() = listOf(BellPeriod(14, "23:10", "23:50"))
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

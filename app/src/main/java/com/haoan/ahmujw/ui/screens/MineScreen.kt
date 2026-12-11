@@ -29,8 +29,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
@@ -48,9 +48,17 @@ import com.haoan.ahmujw.ui.auth.LoginChannel
 import com.haoan.ahmujw.ui.components.AhmuIcons
 import com.haoan.ahmujw.ui.components.GlassCard
 import com.haoan.ahmujw.ui.components.GlassCircleButton
+import com.haoan.ahmujw.ui.components.isDarkPalette
 import com.haoan.ahmujw.ui.state.SubRoute
 import com.haoan.ahmujw.ui.theme.AhmuColors
 import com.kyant.backdrop.backdrops.LayerBackdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.colorControls
+import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.shadow.Shadow as GlassShadow
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -62,11 +70,14 @@ fun MineScreen(
     effectiveGlass: GlassLevel,
     useGlassOnPage: Boolean,
     preferLightHeaderInk: Boolean,
+    hiddenSourceRoute: SubRoute? = null,
     onNavigateSubWithBounds: (SubRoute, Rect?, Float) -> Unit,
     onOpenLogin: (LoginChannel) -> Unit,
     onLogout: (Boolean) -> Unit
 ) {
+    val isDark = isDarkPalette(preferences.themeMode)
     val headerInk = if (preferLightHeaderInk) Color.White else MaterialTheme.colorScheme.onBackground
+    val subInk = headerInk.copy(alpha = 0.78f)
     val sectionLabelInk = if (preferLightHeaderInk) Color.White.copy(alpha = 0.86f) else MaterialTheme.colorScheme.onSurfaceVariant
     val headerShadow = if (preferLightHeaderInk) {
         Shadow(Color.Black.copy(alpha = 0.45f), Offset(0f, 1.5f), 6f)
@@ -78,46 +89,39 @@ fun MineScreen(
     var gearBounds by remember { mutableStateOf<Rect?>(null) }
     var electiveBounds by remember { mutableStateOf<Rect?>(null) }
 
+    // Safe sibling scroll backdrop: captures cards scrolling UNDERNEATH Gear & Logout buttons without cycling!
+    val mineScrollBackdrop = rememberLayerBackdrop()
+
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
+                .layerBackdrop(mineScrollBackdrop)
                 .statusBarsPadding(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 148.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 148.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Top bar with ONLY the circular blurred Gear icon button on the right (no text)
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                Column(modifier = Modifier.fillMaxWidth().padding(end = 52.dp)) {
                     Text(
                         text = "我的",
                         style = TextStyle(
-                            fontSize = 25.sp,
+                            fontSize = 29.sp,
                             fontWeight = FontWeight.Bold,
+                            letterSpacing = (-0.5).sp,
                             color = headerInk,
                             shadow = headerShadow
-                        ),
-                        modifier = Modifier.weight(1f)
-                    )
-                    // IMPORTANT: Only pass `backdrop` (wallpaper/canvas), NEVER parent navBackdrop (avoids RenderNode loop!)
-                    GlassCircleButton(
-                        onClick = { onNavigateSubWithBounds(SubRoute.SETTINGS, gearBounds, 21f) },
-                        backdrop = backdrop,
-                        glassLevel = if (useGlassOnPage) effectiveGlass else GlassLevel.OFF,
-                        themeMode = preferences.themeMode,
-                        size = 42.dp,
-                        modifier = Modifier.onGloballyPositioned { gearBounds = it.boundsInRoot() }
-                    ) {
-                        Icon(
-                            imageVector = AhmuIcons.Gear,
-                            contentDescription = "设置",
-                            tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(20.dp)
                         )
-                    }
+                    )
+                    Spacer(modifier = Modifier.height(7.dp))
+                    Text(
+                        text = if (preferences.userDisplayName.isNotBlank()) "已连接安徽医科大学教务系统" else "登录统一身份认证以开启同步",
+                        style = TextStyle(
+                            fontSize = 13.sp,
+                            color = subInk,
+                            shadow = headerShadow
+                        )
+                    )
                 }
             }
 
@@ -195,7 +199,9 @@ fun MineScreen(
             // Standalone non-home entry
             item {
                 GlassCard(
-                    modifier = Modifier.onGloballyPositioned { electiveBounds = it.boundsInRoot() },
+                    modifier = Modifier
+                        .onGloballyPositioned { electiveBounds = it.boundsInRoot() }
+                        .alpha(if (hiddenSourceRoute == SubRoute.ELECTIVE) 0f else 1f),
                     backdrop = backdrop,
                     glassLevel = effectiveGlass,
                     themeMode = preferences.themeMode,
@@ -272,11 +278,33 @@ fun MineScreen(
             }
         }
 
-        // Circular Logout button anchored bottom-right above floating nav bar (safe bgBackdrop!)
+        // Top-right Gear floating Liquid Glass button (sibling of LazyColumn -> NEVER cycles!)
+        GlassCircleButton(
+            onClick = { onNavigateSubWithBounds(SubRoute.SETTINGS, gearBounds, 21f) },
+            backdrop = mineScrollBackdrop,
+            glassLevel = effectiveGlass,
+            themeMode = preferences.themeMode,
+            size = 44.dp,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .statusBarsPadding()
+                .padding(top = 12.dp, end = 16.dp)
+                .onGloballyPositioned { gearBounds = it.boundsInRoot() }
+                .alpha(if (hiddenSourceRoute == SubRoute.SETTINGS) 0f else 1f)
+        ) {
+            Icon(
+                imageVector = AhmuIcons.Gear,
+                contentDescription = "设置",
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+
+        // Bottom-right Logout floating Liquid Glass button above bottom tabs
         GlassCircleButton(
             onClick = { showLogoutDialog = true },
-            backdrop = backdrop,
-            glassLevel = if (useGlassOnPage) effectiveGlass else GlassLevel.OFF,
+            backdrop = mineScrollBackdrop,
+            glassLevel = effectiveGlass,
             themeMode = preferences.themeMode,
             size = 46.dp,
             modifier = Modifier
@@ -298,9 +326,20 @@ fun MineScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .shadow(20.dp, RoundedCornerShape(28.dp), clip = false)
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(MaterialTheme.colorScheme.surface)
+                    .drawBackdrop(
+                        backdrop = mineScrollBackdrop,
+                        shape = { RoundedCornerShape(28.dp) },
+                        effects = {
+                            colorControls(brightness = if (isDark) -0.04f else 0.14f, saturation = 1.45f)
+                            blur(22f.dp.toPx())
+                            lens(16f.dp.toPx(), 32f.dp.toPx(), depthEffect = true)
+                        },
+                        highlight = null,
+                        shadow = { GlassShadow(radius = 20.dp, color = Color.Black.copy(alpha = 0.20f)) },
+                        onDrawSurface = {
+                            drawRect(if (isDark) Color(0xFF14171D).copy(0.76f) else Color.White.copy(0.84f))
+                        }
+                    )
                     .padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -343,9 +382,20 @@ fun MineScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .shadow(20.dp, RoundedCornerShape(28.dp), clip = false)
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(MaterialTheme.colorScheme.surface)
+                    .drawBackdrop(
+                        backdrop = mineScrollBackdrop,
+                        shape = { RoundedCornerShape(28.dp) },
+                        effects = {
+                            colorControls(brightness = if (isDark) -0.04f else 0.14f, saturation = 1.45f)
+                            blur(22f.dp.toPx())
+                            lens(16f.dp.toPx(), 32f.dp.toPx(), depthEffect = true)
+                        },
+                        highlight = null,
+                        shadow = { GlassShadow(radius = 20.dp, color = Color.Black.copy(alpha = 0.20f)) },
+                        onDrawSurface = {
+                            drawRect(if (isDark) Color(0xFF14171D).copy(0.76f) else Color.White.copy(0.84f))
+                        }
+                    )
                     .padding(22.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {

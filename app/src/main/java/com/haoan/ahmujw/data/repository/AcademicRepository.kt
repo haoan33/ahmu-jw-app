@@ -119,30 +119,40 @@ class AcademicRepository(
             val first = rows.first()
             val grouped = rows.groupBy { it.semesterId }.map { (semId, items) ->
                 val head = items.first()
+                val domainLessons = items.map { g ->
+                    val details = runCatching {
+                        json.decodeFromString<List<StoredExamDetail>>(g.detailsJson)
+                    }.getOrDefault(emptyList()).map {
+                        ExamGradeDetail(it.type, it.scoreText, it.passed)
+                    }
+                    CourseGradeItem(
+                        id = g.lessonId,
+                        code = g.code,
+                        courseCode = g.courseCode,
+                        courseName = g.courseName,
+                        credit = g.credit,
+                        gpa = g.gpa,
+                        scoreText = g.scoreText,
+                        passed = g.passed,
+                        isDelay = g.isDelay,
+                        details = details
+                    )
+                }
+                val parsedGpa = head.semesterGpa.toDoubleOrNull() ?: 0.0
+                val resolvedGpa = if (parsedGpa > 0.0) {
+                    head.semesterGpa
+                } else {
+                    val gpaPairs = domainLessons.mapNotNull { l -> l.gpa?.let { l.credit to it } }
+                    val cSum = gpaPairs.sumOf { it.first }
+                    if (cSum > 0.0) "%.2f".format(gpaPairs.sumOf { it.first * it.second } / cSum)
+                    else head.semesterGpa
+                }
                 SemesterGradeGroup(
                     semesterId = semId,
                     semesterCode = head.semesterCode,
                     semesterCredits = head.semesterCredits,
-                    semesterGpa = head.semesterGpa,
-                    lessons = items.map { g ->
-                        val details = runCatching {
-                            json.decodeFromString<List<StoredExamDetail>>(g.detailsJson)
-                        }.getOrDefault(emptyList()).map {
-                            ExamGradeDetail(it.type, it.scoreText, it.passed)
-                        }
-                        CourseGradeItem(
-                            id = g.lessonId,
-                            code = g.code,
-                            courseCode = g.courseCode,
-                            courseName = g.courseName,
-                            credit = g.credit,
-                            gpa = g.gpa,
-                            scoreText = g.scoreText,
-                            passed = g.passed,
-                            isDelay = g.isDelay,
-                            details = details
-                        )
-                    }
+                    semesterGpa = resolvedGpa,
+                    lessons = domainLessons
                 )
             }
             GradeSummary(

@@ -26,9 +26,53 @@ class JwglHtmlParserTest {
         assertEquals(1.5, groups[0].subtotalCredits ?: 0.0, 0.01)
         assertEquals("高等数学", groups[0].courses[0].courseName)
         assertEquals(listOf(1), groups[0].courses[0].suggestedTerms)
+        assertEquals("考试", groups[0].courses[0].examMode)
         assertTrue(groups[0].courses[0].isRequired)
         assertFalse(groups[1].courses[0].isRequired)
         assertEquals(listOf(2), groups[1].courses[0].suggestedTerms)
+        assertEquals("考查", groups[1].courses[0].examMode)
+    }
+
+    @Test
+    fun `parseStudyPlan handles rowspan category and colspan multi-row headers with 8 semesters`() {
+        val html = """
+            <html><body>
+            <table class="planTable">
+              <tr>
+                <th rowspan="2">分类</th><th rowspan="2">课程代码</th><th rowspan="2">课程名称</th>
+                <th rowspan="2">学分</th><th rowspan="2">总学时</th>
+                <th colspan="5">学时分配</th><th colspan="8">建议修读学期</th>
+                <th rowspan="2">考核方式</th><th rowspan="2">是否必修</th><th rowspan="2">开课院系</th><th rowspan="2">开课教研室</th><th rowspan="2">备注</th>
+              </tr>
+              <tr>
+                <th>讲授</th><th>实验</th><th>实践</th><th>讨论</th><th>课外</th>
+                <th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th>
+              </tr>
+              <tr>
+                <td rowspan="2">通识教育</td>
+                <td>04004C17</td><td>1 高等数学</td><td>1.5</td><td>24</td>
+                <td>24</td><td>0</td><td>0</td><td>0</td><td>0</td>
+                <td>√</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>
+                <td>考试</td><td>是</td><td>公共学院</td><td>数学系</td><td></td>
+              </tr>
+              <tr>
+                <td>04001D01</td><td>2 大学英语（一）</td><td>2.0</td><td>32</td>
+                <td>32</td><td>0</td><td>0</td><td>0</td><td>0</td>
+                <td>√</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>
+                <td>考试</td><td>是</td><td>外语学院</td><td>大学英语</td><td></td>
+              </tr>
+            </table>
+            </body></html>
+        """.trimIndent()
+
+        val groups = JwglHtmlParser.parseStudyPlan(html)
+        assertEquals(1, groups.size)
+        assertEquals("通识教育", groups[0].category)
+        assertEquals(2, groups[0].courses.size)
+        assertEquals(listOf(1), groups[0].courses[0].suggestedTerms)
+        assertEquals("考试", groups[0].courses[0].examMode)
+        assertEquals(listOf(1), groups[0].courses[1].suggestedTerms)
+        assertEquals("考试", groups[0].courses[1].examMode)
     }
 
     @Test

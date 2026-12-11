@@ -29,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
@@ -74,6 +75,7 @@ fun TodayScreen(
     useGlassOnPage: Boolean,
     hasWallpaperOnPage: Boolean,
     preferLightHeaderInk: Boolean,
+    hiddenSourceRoute: SubRoute? = null,
     onNavigateTab: (MainTab) -> Unit,
     onNavigateSubWithBounds: (SubRoute, Rect?) -> Unit,
     onReloginClick: () -> Unit
@@ -123,13 +125,14 @@ fun TodayScreen(
                     Text(
                         text = "$weekdayName · 第 $weekNum 周",
                         style = TextStyle(
-                            fontSize = 26.sp,
+                            fontSize = 29.sp,
                             fontWeight = FontWeight.Bold,
+                            letterSpacing = (-0.5).sp,
                             color = headerInk,
                             shadow = headerShadow
                         )
                     )
-                    Spacer(modifier = Modifier.height(3.dp))
+                    Spacer(modifier = Modifier.height(7.dp))
                     val semTitle = currentSemester?.let { "${it.year} ${it.season}" } ?: "离线课程表"
                     Text(
                         text = "$semTitle · 今日共有 ${sortedToday.size} 节课",
@@ -445,7 +448,9 @@ fun TodayScreen(
                         effectiveGlass = effectiveGlass,
                         preferences = preferences,
                         useGlassOnPage = useGlassOnPage,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .alpha(if (hiddenSourceRoute == SubRoute.EMPTY_ROOMS) 0f else 1f),
                         onClickWithBounds = { rect -> onNavigateSubWithBounds(SubRoute.EMPTY_ROOMS, rect) }
                     )
                     HomeShortcutTile(
@@ -472,7 +477,9 @@ fun TodayScreen(
                         effectiveGlass = effectiveGlass,
                         preferences = preferences,
                         useGlassOnPage = useGlassOnPage,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .alpha(if (hiddenSourceRoute == SubRoute.STUDY_PLAN) 0f else 1f),
                         onClickWithBounds = { rect -> onNavigateSubWithBounds(SubRoute.STUDY_PLAN, rect) }
                     )
                     HomeShortcutTile(
@@ -483,7 +490,9 @@ fun TodayScreen(
                         effectiveGlass = effectiveGlass,
                         preferences = preferences,
                         useGlassOnPage = useGlassOnPage,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .alpha(if (hiddenSourceRoute == SubRoute.EXAMS_CALENDAR) 0f else 1f),
                         onClickWithBounds = { rect -> onNavigateSubWithBounds(SubRoute.EXAMS_CALENDAR, rect) }
                     )
                 }
@@ -500,7 +509,9 @@ fun TodayScreen(
             }
 
             GlassCard(
-                modifier = Modifier.onGloballyPositioned { countdownBounds = it.boundsInRoot() },
+                modifier = Modifier
+                    .onGloballyPositioned { countdownBounds = it.boundsInRoot() }
+                    .alpha(if (hiddenSourceRoute == SubRoute.COUNTDOWNS) 0f else 1f),
                 backdrop = backdrop,
                 glassLevel = effectiveGlass,
                 themeMode = preferences.themeMode,

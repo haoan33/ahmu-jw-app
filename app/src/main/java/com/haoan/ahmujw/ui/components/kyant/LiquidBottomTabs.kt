@@ -5,6 +5,7 @@ import androidx.compose.animation.core.EaseOut
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -22,11 +23,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,10 +35,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastCoerceIn
@@ -51,13 +52,12 @@ import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.colorControls
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.InnerShadow
 import com.kyant.backdrop.shadow.Shadow
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.sign
@@ -102,7 +102,7 @@ fun RowScope.LiquidBottomTab(
 
 @Composable
 fun LiquidBottomTabs(
-    selectedTabIndex: () -> Int,
+    selectedTabIndex: Int,
     onTabSelected: (index: Int) -> Unit,
     backdrop: Backdrop,
     tabsCount: Int,
@@ -110,10 +110,11 @@ fun LiquidBottomTabs(
     modifier: Modifier = Modifier,
     content: @Composable RowScope.() -> Unit
 ) {
-    val accentColor = if (isLightTheme) Color(0xFF007AFF) else Color(0xFF0A84FF)
-    val containerColor = if (isLightTheme) Color(0xFFFAFAFA).copy(0.42f) else Color(0xFF14171D).copy(0.45f)
+    val accentColor = if (isLightTheme) Color(0xFF2563EB) else Color(0xFF60A5FA)
+    val containerColor = if (isLightTheme) Color(0xFFFAFAFA).copy(0.45f) else Color(0xFF14171D).copy(0.48f)
 
     val tabsBackdrop = rememberLayerBackdrop()
+    val currentOnTabSelected by rememberUpdatedState(onTabSelected)
 
     BoxWithConstraints(
         modifier,
@@ -127,7 +128,7 @@ fun LiquidBottomTabs(
         val offsetAnimation = remember { Animatable(0f) }
         val panelOffset by remember(density) {
             derivedStateOf {
-                val fraction = (offsetAnimation.value / constraints.maxWidth).fastCoerceIn(-1f, 1f)
+                val fraction = (offsetAnimation.value / constraints.maxWidth.coerceAtLeast(1)).fastCoerceIn(-1f, 1f)
                 with(density) {
                     4f.dp.toPx() * fraction.sign * EaseOut.transform(abs(fraction))
                 }
@@ -136,53 +137,23 @@ fun LiquidBottomTabs(
 
         val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
         val animationScope = rememberCoroutineScope()
-        var currentIndex by remember(selectedTabIndex) {
-            mutableIntStateOf(selectedTabIndex())
-        }
         val dampedDragAnimation = remember(animationScope) {
             DampedDragAnimation(
                 animationScope = animationScope,
-                initialValue = selectedTabIndex().toFloat(),
+                initialValue = selectedTabIndex.toFloat(),
                 valueRange = 0f..(tabsCount - 1).toFloat(),
                 visibilityThreshold = 0.001f,
                 initialScale = 1f,
-                pressedScale = 78f / 56f,
+                pressedScale = 76f / 56f,
                 onDragStarted = {},
-                onDragStopped = {
-                    val targetIndex = targetValue.fastRoundToInt().fastCoerceIn(0, tabsCount - 1)
-                    currentIndex = targetIndex
-                    animateToValue(targetIndex.toFloat())
-                    animationScope.launch {
-                        offsetAnimation.animateTo(0f, spring(1f, 300f, 0.5f))
-                    }
-                },
-                onDrag = { _, dragAmount ->
-                    updateValue(
-                        (targetValue + dragAmount.x / tabWidth * if (isLtr) 1f else -1f)
-                            .fastCoerceIn(0f, (tabsCount - 1).toFloat())
-                    )
-                    animationScope.launch {
-                        offsetAnimation.snapTo(offsetAnimation.value + dragAmount.x)
-                    }
-                }
+                onDragStopped = {},
+                onDrag = { _, _ -> }
             )
         }
+
+        // Single source of truth: whenever parent selectedTabIndex changes, animate droplet smoothly
         LaunchedEffect(selectedTabIndex) {
-            snapshotFlow { selectedTabIndex() }
-                .collectLatest { index ->
-                    if (currentIndex != index) {
-                        currentIndex = index
-                        dampedDragAnimation.animateToValue(index.toFloat())
-                    }
-                }
-        }
-        LaunchedEffect(dampedDragAnimation) {
-            snapshotFlow { currentIndex }
-                .drop(1)
-                .collectLatest { index ->
-                    dampedDragAnimation.animateToValue(index.toFloat())
-                    onTabSelected(index)
-                }
+            dampedDragAnimation.animateToValue(selectedTabIndex.toFloat())
         }
 
         val interactiveHighlight = remember(animationScope) {
@@ -198,23 +169,63 @@ fun LiquidBottomTabs(
             )
         }
 
-        // Base glass pill bar
+        // Horizontal-only drag gesture on container so taps & long-presses ALWAYS pass straight to tabs
+        val barDragModifier = Modifier.pointerInput(tabsCount, tabWidth, isLtr) {
+            detectHorizontalDragGestures(
+                onDragStart = { dampedDragAnimation.press() },
+                onDragEnd = {
+                    val target = dampedDragAnimation.targetValue.fastRoundToInt().fastCoerceIn(0, tabsCount - 1)
+                    dampedDragAnimation.animateToValue(target.toFloat())
+                    dampedDragAnimation.release()
+                    currentOnTabSelected(target)
+                    animationScope.launch {
+                        offsetAnimation.animateTo(0f, spring(1f, 300f, 0.5f))
+                    }
+                },
+                onDragCancel = {
+                    val target = dampedDragAnimation.targetValue.fastRoundToInt().fastCoerceIn(0, tabsCount - 1)
+                    dampedDragAnimation.animateToValue(target.toFloat())
+                    dampedDragAnimation.release()
+                    animationScope.launch {
+                        offsetAnimation.animateTo(0f, spring(1f, 300f, 0.5f))
+                    }
+                },
+                onHorizontalDrag = { _, dragAmount ->
+                    dampedDragAnimation.updateValue(
+                        (dampedDragAnimation.targetValue + dragAmount / tabWidth * if (isLtr) 1f else -1f)
+                            .fastCoerceIn(0f, (tabsCount - 1).toFloat())
+                    )
+                    animationScope.launch {
+                        offsetAnimation.snapTo(offsetAnimation.value + dragAmount)
+                    }
+                }
+            )
+        }
+
+        // 1. Base Frosted Glass Pill Bar
         Row(
             Modifier
+                .then(barDragModifier)
                 .graphicsLayer { translationX = panelOffset }
                 .drawBackdrop(
                     backdrop = backdrop,
                     shape = { Capsule() },
                     effects = {
-                        vibrancy()
-                        blur(12f.dp.toPx())
-                        lens(24f.dp.toPx(), 24f.dp.toPx())
+                        colorControls(brightness = if (isLightTheme) 0.10f else -0.04f, saturation = 1.45f)
+                        blur(16f.dp.toPx())
+                        lens(20f.dp.toPx(), 24f.dp.toPx(), depthEffect = true)
                     },
-                    highlight = { Highlight.Ambient.copy(alpha = 0.25f) },
-                    shadow = { Shadow(radius = 16.dp, color = Color.Black.copy(alpha = if (isLightTheme) 0.10f else 0.35f)) },
+                    highlight = null,
+                    shadow = {
+                        Shadow(
+                            radius = 18.dp,
+                            offset = DpOffset(0.dp, 6.dp),
+                            color = Color.Black.copy(alpha = if (isLightTheme) 0.12f else 0.36f)
+                        )
+                    },
                     layerBlock = {
                         val progress = dampedDragAnimation.pressProgress
-                        val scale = lerp(1f, 1f + 12f.dp.toPx() / size.width, progress)
+                        val scale = lerp(1f, 1f + 10f.dp.toPx() / size.width, progress)
                         scaleX = scale
                         scaleY = scale
                     },
@@ -228,10 +239,10 @@ fun LiquidBottomTabs(
             content = content
         )
 
-        // Magnified accented layer recorded into tabsBackdrop for the sliding droplet lens
+        // 2. Hidden magnified accented layer recorded into tabsBackdrop for refractive lens droplet
         CompositionLocalProvider(
             LocalLiquidBottomTabScale provides {
-                lerp(1f, 1.2f, dampedDragAnimation.pressProgress)
+                lerp(1f, 1.22f, dampedDragAnimation.pressProgress)
             }
         ) {
             Row(
@@ -249,13 +260,9 @@ fun LiquidBottomTabs(
                             blur(10f.dp.toPx())
                             lens(24f.dp.toPx() * progress, 24f.dp.toPx() * progress)
                         },
-                        highlight = {
-                            val progress = dampedDragAnimation.pressProgress
-                            Highlight.Default.copy(alpha = progress)
-                        },
+                        highlight = null,
                         onDrawSurface = { drawRect(containerColor) }
                     )
-                    .then(interactiveHighlight.modifier)
                     .height(52f.dp)
                     .fillMaxWidth()
                     .padding(horizontal = 4f.dp)
@@ -265,7 +272,7 @@ fun LiquidBottomTabs(
             )
         }
 
-        // Sliding liquid lens droplet indicator (1:1 Kyant0)
+        // 3. Sliding Liquid Lens Droplet Indicator (visually refracts & magnifies underlying tabs)
         Box(
             Modifier
                 .padding(horizontal = 4f.dp)
@@ -276,30 +283,32 @@ fun LiquidBottomTabs(
                         size.width - (dampedDragAnimation.value + 1f) * tabWidth + panelOffset
                     }
                 }
-                .then(interactiveHighlight.gestureModifier)
-                .then(dampedDragAnimation.modifier)
                 .drawBackdrop(
                     backdrop = rememberCombinedBackdrop(backdrop, tabsBackdrop),
                     shape = { Capsule() },
                     effects = {
                         val progress = dampedDragAnimation.pressProgress
                         lens(
-                            10f.dp.toPx() * progress,
-                            14f.dp.toPx() * progress,
-                            chromaticAberration = true
+                            10f.dp.toPx() * (0.35f + 0.65f * progress),
+                            16f.dp.toPx() * (0.35f + 0.65f * progress),
+                            depthEffect = true,
+                            chromaticAberration = progress > 0.05f
                         )
                     },
                     highlight = {
                         val progress = dampedDragAnimation.pressProgress
-                        Highlight.Default.copy(alpha = progress)
+                        Highlight.Ambient.copy(alpha = 0.35f * progress)
                     },
                     shadow = {
-                        val progress = dampedDragAnimation.pressProgress
-                        Shadow(alpha = progress)
+                        Shadow(
+                            radius = 8.dp,
+                            offset = DpOffset(0.dp, 2.dp),
+                            color = Color.Black.copy(alpha = if (isLightTheme) 0.10f else 0.28f)
+                        )
                     },
                     innerShadow = {
                         val progress = dampedDragAnimation.pressProgress
-                        InnerShadow(radius = 8f.dp * progress, alpha = progress)
+                        InnerShadow(radius = 8f.dp * progress, alpha = 0.6f * progress)
                     },
                     layerBlock = {
                         scaleX = dampedDragAnimation.scaleX
@@ -311,10 +320,9 @@ fun LiquidBottomTabs(
                     onDrawSurface = {
                         val progress = dampedDragAnimation.pressProgress
                         drawRect(
-                            if (isLightTheme) Color.Black.copy(0.08f) else Color.White.copy(0.12f),
-                            alpha = 1f - progress
+                            if (isLightTheme) Color.White.copy(0.68f) else Color.White.copy(0.18f),
+                            alpha = 1f - 0.75f * progress
                         )
-                        drawRect(Color.Black.copy(alpha = 0.03f * progress))
                     }
                 )
                 .height(52f.dp)

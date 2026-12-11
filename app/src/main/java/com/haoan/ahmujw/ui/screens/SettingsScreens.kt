@@ -394,6 +394,19 @@ fun SettingsBackgroundScreen(
         }
     }
 
+    val legacyImagePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            onSaveBackground(
+                uri.toString(),
+                preferences.bgBrightness,
+                preferences.bgOpacity,
+                preferences.bgEnabledPages
+            )
+        }
+    }
+
     val pagesList = listOf(
         "today" to "今日",
         "schedule" to "课表",
@@ -430,7 +443,11 @@ fun SettingsBackgroundScreen(
                 ) {
                     Button(
                         onClick = {
-                            mediaPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                            runCatching {
+                                mediaPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                            }.onFailure {
+                                runCatching { legacyImagePicker.launch("image/*") }
+                            }
                         },
                         modifier = Modifier.weight(1f)
                     ) {
@@ -447,49 +464,59 @@ fun SettingsBackgroundScreen(
             }
 
             item {
-                val sliderBackdrop = rememberLayerBackdrop()
+                val sliderBgBackdrop = rememberLayerBackdrop()
                 val isLight = !isDarkPalette(preferences.themeMode)
-                Column(
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(18.dp))
-                        .background(MaterialTheme.colorScheme.surface)
-                        .layerBackdrop(sliderBackdrop)
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text(
-                        text = "背景亮度  ${(preferences.bgBrightness * 100).toInt()}%",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurface
+                    // Sibling background layer ONLY — never wrap LiquidSlider inside its own backdrop!
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .background(MaterialTheme.colorScheme.surface)
+                            .layerBackdrop(sliderBgBackdrop)
                     )
-                    LiquidSlider(
-                        value = { preferences.bgBrightness },
-                        onValueChange = { b ->
-                            onSaveBackground(preferences.customBgUri, b, preferences.bgOpacity, preferences.bgEnabledPages)
-                        },
-                        valueRange = 0.35f..1.20f,
-                        visibilityThreshold = 0.01f,
-                        backdrop = sliderBackdrop,
-                        isLightTheme = isLight
-                    )
-                    Text(
-                        text = "不透明度  ${(preferences.bgOpacity * 100).toInt()}%",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    LiquidSlider(
-                        value = { preferences.bgOpacity },
-                        onValueChange = { op ->
-                            onSaveBackground(preferences.customBgUri, preferences.bgBrightness, op, preferences.bgEnabledPages)
-                        },
-                        valueRange = 0.15f..1.0f,
-                        visibilityThreshold = 0.01f,
-                        backdrop = sliderBackdrop,
-                        isLightTheme = isLight
-                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text(
+                            text = "背景亮度  ${(preferences.bgBrightness * 100).toInt()}%",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        LiquidSlider(
+                            value = { preferences.bgBrightness },
+                            onValueChange = { b ->
+                                onSaveBackground(preferences.customBgUri, b, preferences.bgOpacity, preferences.bgEnabledPages)
+                            },
+                            valueRange = 0.35f..1.20f,
+                            visibilityThreshold = 0.01f,
+                            backdrop = sliderBgBackdrop,
+                            isLightTheme = isLight
+                        )
+                        Text(
+                            text = "不透明度  ${(preferences.bgOpacity * 100).toInt()}%",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        LiquidSlider(
+                            value = { preferences.bgOpacity },
+                            onValueChange = { op ->
+                                onSaveBackground(preferences.customBgUri, preferences.bgBrightness, op, preferences.bgEnabledPages)
+                            },
+                            valueRange = 0.15f..1.0f,
+                            visibilityThreshold = 0.01f,
+                            backdrop = sliderBgBackdrop,
+                            isLightTheme = isLight
+                        )
+                    }
                 }
             }
 

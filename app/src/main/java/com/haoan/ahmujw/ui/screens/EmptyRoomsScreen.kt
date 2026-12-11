@@ -32,7 +32,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -47,7 +51,16 @@ import com.haoan.ahmujw.ui.components.GlassCircleButton
 import com.haoan.ahmujw.ui.components.isDarkPalette
 import com.haoan.ahmujw.ui.theme.AhmuColors
 import com.kyant.backdrop.backdrops.LayerBackdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import java.time.LocalDate
+
+private enum class RoomPeriodPreset(val label: String, val range: IntRange?) {
+    ALL("全部节次", null),
+    MORNING("1–4 节", 1..4),
+    AFTERNOON("5–8 节", 5..8),
+    EVENING("9–13 节", 9..13)
+}
 
 @Composable
 fun EmptyRoomsScreen(
@@ -61,6 +74,12 @@ fun EmptyRoomsScreen(
     onEnterScreen: () -> Unit,
     onSelectBuilding: (String) -> Unit,
     onSelectDate: (String) -> Unit,
+    onOpenCampusPopup: (
+        anchorBounds: Rect?,
+        selectedCampusId: String,
+        options: List<Pair<String, String>>,
+        onSelect: (String) -> Unit
+    ) -> Unit,
     onBack: () -> Unit
 ) {
     LaunchedEffect(Unit) { onEnterScreen() }
@@ -71,7 +90,8 @@ fun EmptyRoomsScreen(
         mutableStateOf(matched)
     }
     var selectedFloor by remember { mutableStateOf("ALL") }
-    var onlyCurrentlyFreeUnit by remember { mutableStateOf<Int?>(null) }
+    var periodPreset by remember { mutableStateOf(RoomPeriodPreset.ALL) }
+    var campusTriggerBounds by remember { mutableStateOf<Rect?>(null) }
 
     val activeCampus = campuses.firstOrNull { it.id == selectedCampusId } ?: campuses.firstOrNull()
     val buildings = activeCampus?.buildings.orEmpty()
@@ -82,11 +102,11 @@ fun EmptyRoomsScreen(
             .sortedBy { it.filter(Char::isDigit).toIntOrNull() ?: 99 }
     }
 
-    val filteredRooms = remember(rooms, selectedFloor, onlyCurrentlyFreeUnit) {
+    val filteredRooms = remember(rooms, selectedFloor, periodPreset) {
         rooms.filter { r ->
             val floorMatch = selectedFloor == "ALL" || r.floor.trim() == selectedFloor
-            val unitMatch = onlyCurrentlyFreeUnit == null || r.isFreeAt(onlyCurrentlyFreeUnit!!)
-            floorMatch && unitMatch
+            val rangeMatch = periodPreset.range?.let { rng -> r.isFreeInRange(rng.first, rng.last) } ?: true
+            floorMatch && rangeMatch
         }
     }
 
@@ -100,54 +120,23 @@ fun EmptyRoomsScreen(
     }
 
     val isDark = isDarkPalette(preferences.themeMode)
+    val scrollBackdrop = rememberLayerBackdrop()
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .statusBarsPadding()
-    ) {
-        SubpageTopBar(
-            title = "空教室查询",
-            preferences = preferences,
-            backdrop = backdrop,
-            effectiveGlass = effectiveGlass,
-            onBack = onBack
-        )
-
+    Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 36.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .layerBackdrop(scrollBackdrop),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 74.dp, bottom = 36.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // Campus switcher
-            if (campuses.isNotEmpty()) {
-                item {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(campuses, key = { it.id }) { campus ->
-                            val selected = campus.id == activeCampus?.id
-                            FilterPillChip(
-                                label = campus.name,
-                                selected = selected,
-                                onClick = {
-                                    selectedCampusId = campus.id
-                                    selectedFloor = "ALL"
-                                    campus.buildings.firstOrNull()?.id?.let(onSelectBuilding)
-                                }
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Building switcher
             if (buildings.isNotEmpty()) {
                 item {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(buildings, key = { it.id }) { b ->
-                            val selected = b.id == selectedBuildingId
                             FilterPillChip(
                                 label = b.name,
-                                selected = selected,
+                                selected = b.id == selectedBuildingId,
                                 onClick = {
                                     selectedFloor = "ALL"
                                     onSelectBuilding(b.id)
@@ -158,14 +147,16 @@ fun EmptyRoomsScreen(
                 }
             }
 
-            // Date + Floor selectors
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    dateOptions.forEach { (label, dateStr) ->
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(RoomPeriodPreset.entries) { preset ->
+                        FilterPillChip(
+                            label = preset.label,
+                            selected = periodPreset == preset,
+                            onClick = { periodPreset = preset }
+                        )
+                    }
+                    items(dateOptions) { (label, dateStr) ->
                         FilterPillChip(
                             label = label,
                             selected = selectedDate == dateStr,
@@ -186,7 +177,7 @@ fun EmptyRoomsScreen(
                             )
                         }
                         items(floors) { floor ->
-                            val label = if (floor.endsWith("层") || floor.endsWith("F")) floor else "${floor}F"
+                            val label = if (floor.endsWith("层") || floor.endsWith("F")) floor else "${floor}楼"
                             FilterPillChip(
                                 label = label,
                                 selected = selectedFloor == floor,
@@ -197,32 +188,11 @@ fun EmptyRoomsScreen(
                 }
             }
 
-            // Period filter quick strip
-            item {
-                val maxU = preferences.dailyUnits.coerceIn(10, 14)
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    item {
-                        FilterPillChip(
-                            label = "全天视图",
-                            selected = onlyCurrentlyFreeUnit == null,
-                            onClick = { onlyCurrentlyFreeUnit = null }
-                        )
-                    }
-                    items((1..maxU).toList()) { u ->
-                        FilterPillChip(
-                            label = "第${u}节空",
-                            selected = onlyCurrentlyFreeUnit == u,
-                            onClick = { onlyCurrentlyFreeUnit = if (onlyCurrentlyFreeUnit == u) null else u }
-                        )
-                    }
-                }
-            }
-
             if (filteredRooms.isEmpty()) {
                 item {
                     GlassCard(
                         backdrop = backdrop,
-                        glassLevel = effectiveGlass,
+                        glassLevel = GlassLevel.OFF,
                         themeMode = preferences.themeMode,
                         useGlassOnCard = false,
                         cornerRadius = 20.dp
@@ -245,6 +215,45 @@ fun EmptyRoomsScreen(
                 }
             }
         }
+
+        // Top Bar with Liquid Glass Back button + right-anchored Liquid Glass Campus Picker
+        Box(modifier = Modifier.statusBarsPadding()) {
+            SubpageTopBar(
+                title = "空教室查询",
+                preferences = preferences,
+                backdrop = scrollBackdrop,
+                effectiveGlass = effectiveGlass,
+                onBack = onBack,
+                trailing = if (campuses.isNotEmpty()) {
+                    {
+                        GlassCard(
+                            modifier = Modifier.onGloballyPositioned { campusTriggerBounds = it.boundsInRoot() },
+                            backdrop = scrollBackdrop,
+                            glassLevel = effectiveGlass,
+                            themeMode = preferences.themeMode,
+                            useGlassOnCard = effectiveGlass != GlassLevel.OFF,
+                            cornerRadius = 18.dp,
+                            onClick = {
+                                val opts = campuses.map { it.id to it.name }
+                                onOpenCampusPopup(campusTriggerBounds, activeCampus?.id.orEmpty(), opts) { cId ->
+                                    selectedCampusId = cId
+                                    selectedFloor = "ALL"
+                                    campuses.firstOrNull { it.id == cId }?.buildings?.firstOrNull()?.id?.let(onSelectBuilding)
+                                }
+                            }
+                        ) {
+                            Text(
+                                text = "${activeCampus?.name ?: "选择校区"} ▾",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                            )
+                        }
+                    }
+                } else null
+            )
+        }
     }
 }
 
@@ -258,35 +267,50 @@ private fun RoomOccupancyCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
+            .shadow(6.dp, RoundedCornerShape(20.dp), clip = false, ambientColor = Color.Black.copy(alpha = 0.08f))
+            .clip(RoundedCornerShape(20.dp))
             .background(MaterialTheme.colorScheme.surface)
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = room.roomName,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f)
-            )
-            val meta = buildList {
-                if (room.floor.isNotBlank()) add("${room.floor}F")
-                if (room.capacity > 0) add("${room.capacity}座")
-                if (room.roomType.isNotBlank()) add(room.roomType)
-            }.joinToString(" · ")
-            Text(
-                text = "$meta · 空 $freeCount 节",
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                val buildingPrefix = room.buildingName.takeIf { it.isNotBlank() }?.let { "$it · " }.orEmpty()
+                Text(
+                    text = "$buildingPrefix${room.roomName}",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                val meta = buildList {
+                    if (room.roomType.isNotBlank()) add(room.roomType)
+                    if (room.floor.isNotBlank()) add("${room.floor}楼")
+                    if (room.capacity > 0) add("${room.capacity}座")
+                }.joinToString(" · ")
+                Text(
+                    text = meta,
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(AhmuColors.AccentBlue.copy(alpha = 0.12f))
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
+            ) {
+                Text(
+                    text = "$freeCount 节空",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = AhmuColors.AccentBlue
+                )
+            }
         }
 
-        // Visual occupancy grid across periods
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(3.dp)
@@ -294,26 +318,26 @@ private fun RoomOccupancyCard(
             (1..units).forEach { unit ->
                 val isFree = room.isFreeAt(unit)
                 val bg = if (isFree) {
-                    if (isDark) Color(0xFF065F46) else Color(0xFFDCFCE7)
+                    if (isDark) Color(0xFF1E3A8A) else Color(0xFFE0ECFF)
                 } else {
-                    if (isDark) Color(0xFF7F1D1D) else Color(0xFFFEE2E2)
+                    if (isDark) Color(0xFF1F242D) else Color(0xFFF3F4F6)
                 }
                 val fg = if (isFree) {
-                    if (isDark) Color(0xFFA7F3D0) else Color(0xFF166534)
+                    if (isDark) Color(0xFF93C5FD) else AhmuColors.AccentBlue
                 } else {
-                    if (isDark) Color(0xFFFCA5A5) else Color(0xFF991B1B)
+                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
                 }
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .height(24.dp)
+                        .height(25.dp)
                         .clip(RoundedCornerShape(6.dp))
                         .background(bg),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = "$unit",
-                        fontSize = 10.sp,
+                        fontSize = 10.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = fg,
                         textAlign = TextAlign.Center
@@ -332,16 +356,22 @@ internal fun FilterPillChip(
 ) {
     Box(
         modifier = Modifier
+            .shadow(
+                elevation = if (selected) 4.dp else 2.dp,
+                shape = CircleShape,
+                clip = false,
+                ambientColor = Color.Black.copy(alpha = 0.08f)
+            )
             .clip(CircleShape)
             .background(
-                if (selected) AhmuColors.AccentBlue else MaterialTheme.colorScheme.surface
+                if (selected) Color(0xFF0F172A) else MaterialTheme.colorScheme.surface
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 13.dp, vertical = 7.dp)
+            .padding(horizontal = 14.dp, vertical = 7.dp)
     ) {
         Text(
             text = label,
-            fontSize = 12.sp,
+            fontSize = 12.5.sp,
             fontWeight = FontWeight.Medium,
             color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface
         )

@@ -29,14 +29,65 @@ object JwglHtmlParser {
             }
             ?: return emptyList()
 
+        val matrix = expandTableWithSpans(table)
+        if (matrix.isEmpty()) return emptyList()
+
+        // Detect header rows at the top (before first real course row)
+        val headerRowEndIdx = matrix.indexOfFirst { row ->
+            row.any { it.contains("课程代码") || it.contains("课程名称") }
+        }.let { start ->
+            if (start < 0) 0 else {
+                var end = start + 1
+                while (end < matrix.size && end <= start + 2) {
+                    val row = matrix[end]
+                    val looksLikeSubHeader = row.any { c ->
+                        c == "1" || c == "讲授" || c == "讲授学时" || c == "理论" || c == "实验"
+                    }
+                    if (looksLikeSubHeader) end++ else break
+                }
+                end
+            }
+        }
+
+        val colCount = matrix.maxOfOrNull { it.size } ?: 0
+        val headerLabels = Array(colCount) { col ->
+            (0 until headerRowEndIdx)
+                .mapNotNull { r -> matrix[r].getOrNull(col)?.trim()?.takeIf { it.isNotEmpty() } }
+                .distinct()
+        }
+
+        val catCol = findColIndex(headerLabels) { it.contains("分类") || it.contains("类别") } ?: 0
+        val codeCol = findColIndex(headerLabels) { it.contains("课程代码") || it == "代码" } ?: 1
+        val nameCol = findColIndex(headerLabels) { it.contains("课程名称") } ?: 2
+        val creditCol = findColIndex(headerLabels) { it == "学分" } ?: 3
+        val totalHoursCol = findColIndex(headerLabels) { it.contains("总学时") } ?: 4
+        val lectureCol = findColIndex(headerLabels) { it.contains("讲授") || it.contains("理论") } ?: 5
+        val labCol = findColIndex(headerLabels) { it.contains("实验") } ?: 6
+        val practiceCol = findColIndex(headerLabels) { it.contains("实践") || it.contains("实习") } ?: 7
+        val discCol = findColIndex(headerLabels) { it.contains("讨论") } ?: 8
+        val outsideCol = findColIndex(headerLabels) { it.contains("课外") } ?: 9
+
+        val termCols = mutableListOf<Pair<Int, Int>>()
+        for (col in 0 until colCount) {
+            val digitTerm = headerLabels[col].lastOrNull()?.toIntOrNull()
+            if (digitTerm != null && digitTerm in 1..12) {
+                termCols.add(col to digitTerm)
+            }
+        }
+
+        val examCol = findColIndex(headerLabels) { it.contains("考核") || it.contains("考试方式") }
+        val reqCol = findColIndex(headerLabels) { it.contains("必修") || it.contains("性质") }
+        val deptCol = findColIndex(headerLabels) { it.contains("院系") || it.contains("开课单位") || it.contains("学院") }
+        val groupCol = findColIndex(headerLabels) { it.contains("教研室") }
+
         val groups = LinkedHashMap<String, MutableList<StudyPlanCourse>>()
         val subtotals = HashMap<String, Pair<Double?, Int?>>()
 
-        for (row in table.select("tr")) {
-            val cells = row.children().map { it.cleanText() }
+        for (rowIdx in headerRowEndIdx until matrix.size) {
+            val cells = matrix[rowIdx]
             if (cells.isEmpty()) continue
             val first = cells.firstOrNull().orEmpty()
-            if (first == "分类" || first == "讲授学时" || cells.any { it == "学时分配" }) {
+            if (first == "分类" || first == "讲授学时" || cells.any { it == "学时分配" || it == "课程代码" }) {
                 continue
             }
             if (cells.any { it.contains("学分小计") || it.contains("应修学分") }) {
@@ -48,33 +99,52 @@ object JwglHtmlParser {
             if (cells.any { it.contains("学分总计") || it.contains("学时总计") }) {
                 continue
             }
-            if (cells.size < 12) continue
+            if (cells.size < 8) continue
 
-            val category = cells[0].ifBlank { "未分类" }
-            val courseCode = cells[1]
-            val rawNameCell = cells[2]
+            val category = cells.getOrNull(catCol).orEmpty().ifBlank { "未分类" }
+            val courseCode = cells.getOrNull(codeCol).orEmpty()
+            val rawNameCell = cells.getOrNull(nameCol).orEmpty()
+            if (courseCode.isBlank() && rawNameCell.isBlank()) continue
             val (seqIndex, courseName) = splitSeqAndName(rawNameCell)
-            val credits = cells[3].toDoubleOrNull() ?: 0.0
-            val totalHours = cells[4].toIntOrNull() ?: 0
-            val lectureHours = cells.getOrNull(5)?.toIntOrNull() ?: 0
-            val labHours = cells.getOrNull(6)?.toIntOrNull() ?: 0
-            val practiceHours = cells.getOrNull(7)?.toIntOrNull() ?: 0
-            val discussionHours = cells.getOrNull(8)?.toIntOrNull() ?: 0
-            val outsideHours = cells.getOrNull(9)?.toIntOrNull() ?: 0
+            val credits = cells.getOrNull(creditCol)?.toDoubleOrNull() ?: 0.0
+            val totalHours = cells.getOrNull(totalHoursCol)?.toIntOrNull() ?: 0
+            val lectureHours = cells.getOrNull(lectureCol)?.toIntOrNull() ?: 0
+            val labHours = cells.getOrNull(labCol)?.toIntOrNull() ?: 0
+            val practiceHours = cells.getOrNull(practiceCol)?.toIntOrNull() ?: 0
+            val discussionHours = cells.getOrNull(discCol)?.toIntOrNull() ?: 0
+            val outsideHours = cells.getOrNull(outsideCol)?.toIntOrNull() ?: 0
 
-            // Columns 10..19 correspond to semesters 1..10 ("√" marks suggested term)
             val suggestedTerms = mutableListOf<Int>()
-            val termEndIdx = minOf(cells.size - 4, 20)
-            for (idx in 10 until termEndIdx) {
-                if (cells[idx].contains("√")) {
-                    suggestedTerms.add(idx - 9)
+            if (termCols.isNotEmpty()) {
+                for ((colIdx, termNum) in termCols) {
+                    val mark = cells.getOrNull(colIdx).orEmpty().trim()
+                    if (mark.contains("√") || mark.contains("✓") || mark.contains("✔") || mark == "*" || mark == "是") {
+                        suggestedTerms.add(termNum)
+                    }
+                }
+            } else {
+                val termEndIdx = minOf(cells.size - 4, 20)
+                for (idx in 10 until termEndIdx) {
+                    if (cells[idx].contains("√") || cells[idx].contains("✓")) {
+                        suggestedTerms.add(idx - 9)
+                    }
                 }
             }
-            val tailStart = maxOf(termEndIdx, cells.size - 4)
-            val examMode = cells.getOrNull(tailStart).orEmpty()
-            val isRequired = cells.getOrNull(tailStart + 1)?.trim() == "是"
-            val department = cells.getOrNull(tailStart + 2).orEmpty()
-            val teachingGroup = cells.getOrNull(tailStart + 3).orEmpty()
+
+            val fallbackTailStart = maxOf(10 + termCols.size, cells.size - 4)
+            val rawExam = (examCol?.let { cells.getOrNull(it) } ?: cells.getOrNull(fallbackTailStart)).orEmpty().trim()
+            val examMode = when {
+                rawExam.contains("考试") -> "考试"
+                rawExam.contains("考查") || rawExam.contains("考察") -> "考查"
+                rawExam.isNotBlank() && !rawExam.matches(Regex("[√✓是否]")) -> rawExam
+                courseCode.length >= 6 && courseCode[5].uppercaseChar() == 'C' -> "考试"
+                else -> "考查"
+            }
+
+            val rawReq = (reqCol?.let { cells.getOrNull(it) } ?: cells.getOrNull(fallbackTailStart + 1)).orEmpty().trim()
+            val isRequired = rawReq == "是" || rawReq.contains("必修")
+            val department = (deptCol?.let { cells.getOrNull(it) } ?: cells.getOrNull(fallbackTailStart + 2)).orEmpty()
+            val teachingGroup = (groupCol?.let { cells.getOrNull(it) } ?: cells.getOrNull(fallbackTailStart + 3)).orEmpty()
 
             groups.getOrPut(category) { mutableListOf() }.add(
                 StudyPlanCourse(
@@ -89,7 +159,7 @@ object JwglHtmlParser {
                     practiceHours = practiceHours,
                     discussionHours = discussionHours,
                     outsideHours = outsideHours,
-                    suggestedTerms = suggestedTerms,
+                    suggestedTerms = suggestedTerms.distinct().sorted(),
                     examMode = examMode,
                     isRequired = isRequired,
                     department = department,
@@ -107,6 +177,48 @@ object JwglHtmlParser {
                 courses = courses
             )
         }
+    }
+
+    private fun findColIndex(
+        headerLabels: Array<List<String>>,
+        predicate: (String) -> Boolean
+    ): Int? {
+        for (i in headerLabels.indices) {
+            if (headerLabels[i].any(predicate)) return i
+        }
+        return null
+    }
+
+    /**
+     * Expands HTML table `rowspan` and `colspan` attributes into a dense 2D string grid
+     * so grouped rows like AHMU's `myPlan.action` keep aligned column indices.
+     */
+    private fun expandTableWithSpans(table: Element): List<List<String>> {
+        val grid = mutableListOf<MutableList<String?>>()
+        val rows = table.select("tr")
+        rows.forEachIndexed { rowIdx, tr ->
+            while (grid.size <= rowIdx) grid.add(mutableListOf())
+            var colIdx = 0
+            for (cell in tr.children()) {
+                val text = cell.cleanText()
+                val rowspan = cell.attr("rowspan").toIntOrNull()?.coerceAtLeast(1) ?: 1
+                val colspan = cell.attr("colspan").toIntOrNull()?.coerceAtLeast(1) ?: 1
+                while (colIdx < grid[rowIdx].size && grid[rowIdx][colIdx] != null) {
+                    colIdx++
+                }
+                for (rOffset in 0 until rowspan) {
+                    val targetRow = rowIdx + rOffset
+                    while (grid.size <= targetRow) grid.add(mutableListOf())
+                    for (cOffset in 0 until colspan) {
+                        val targetCol = colIdx + cOffset
+                        while (grid[targetRow].size <= targetCol) grid[targetRow].add(null)
+                        grid[targetRow][targetCol] = text
+                    }
+                }
+                colIdx += colspan
+            }
+        }
+        return grid.map { row -> row.map { it.orEmpty() } }
     }
 
     fun parsePlanCompletion(html: String): PlanCompletionSummary {

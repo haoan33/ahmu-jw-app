@@ -89,6 +89,13 @@ class AhmuAppViewModel(application: Application) : AndroidViewModel(application)
         else repository.observeCoursesInRange(range.first.toString(), range.second.toString())
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    fun observeWeekCourses(week: Int): kotlinx.coroutines.flow.Flow<List<CourseScheduleItem>> =
+        currentSemester.flatMapLatest { sem ->
+            val range = sem?.let { ScheduleCalculator.weekDateRange(it.startDate, week) }
+            if (range == null) flowOf(emptyList())
+            else repository.observeCoursesInRange(range.first.toString(), range.second.toString())
+        }
+
     val todayCourses: StateFlow<List<CourseScheduleItem>> =
         repository.observeCoursesInRange(LocalDate.now().toString(), LocalDate.now().toString())
             .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())

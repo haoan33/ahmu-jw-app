@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -35,14 +34,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import com.haoan.ahmujw.core.storage.AppPreferences
 import com.haoan.ahmujw.data.repository.StudyPlanBundle
 import com.haoan.ahmujw.domain.grade.GradeMetrics
@@ -70,19 +71,26 @@ fun GradesScreen(
     effectiveGlass: GlassLevel,
     useGlassOnPage: Boolean,
     preferLightHeaderInk: Boolean,
-    onEnterScreen: () -> Unit
+    onEnterScreen: () -> Unit,
+    onOpenSemesterPopup: (
+        anchorBounds: Rect?,
+        selectedCode: String,
+        options: List<Pair<String, String>>,
+        onSelect: (String) -> Unit
+    ) -> Unit
 ) {
     LaunchedEffect(Unit) { onEnterScreen() }
 
     val headerInk = if (preferLightHeaderInk) Color.White else MaterialTheme.colorScheme.onBackground
+    val subInk = headerInk.copy(alpha = 0.78f)
     val headerShadow = if (preferLightHeaderInk) {
         Shadow(Color.Black.copy(alpha = 0.45f), Offset(0f, 1.5f), 6f)
     } else null
 
     var selectedSemesterCode by remember { mutableStateOf("ALL") }
-    var showSemesterPicker by remember { mutableStateOf(false) }
     var filter by remember { mutableStateOf(GradeFilter.ALL) }
     var inspectedGrade by remember { mutableStateOf<CourseGradeItem?>(null) }
+    var triggerBounds by remember { mutableStateOf<Rect?>(null) }
 
     val examCodesFromPlan = remember(studyPlanBundle) {
         studyPlanBundle?.groups
@@ -95,16 +103,19 @@ fun GradesScreen(
 
     val semesterGroups = remember(grades) { grades?.semesters.orEmpty() }
 
+    // Map each lesson alongside its semester code so merged card rows show semester tag like prototype
     val displayedLessons = remember(semesterGroups, selectedSemesterCode, filter, examCodesFromPlan) {
         val rawList = if (selectedSemesterCode == "ALL") {
-            semesterGroups.flatMap { it.lessons }
+            semesterGroups.flatMap { sem -> sem.lessons.map { it to sem.semesterCode } }
         } else {
-            semesterGroups.firstOrNull { it.semesterCode == selectedSemesterCode }?.lessons.orEmpty()
+            semesterGroups.firstOrNull { it.semesterCode == selectedSemesterCode }
+                ?.let { sem -> sem.lessons.map { it to sem.semesterCode } }
+                .orEmpty()
         }
         when (filter) {
             GradeFilter.ALL -> rawList
-            GradeFilter.EXAM -> rawList.filter { GradeMetricsCalculator.isExamCourse(it, examCodesFromPlan) }
-            GradeFilter.NON_EXAM -> rawList.filter { !GradeMetricsCalculator.isExamCourse(it, examCodesFromPlan) }
+            GradeFilter.EXAM -> rawList.filter { GradeMetricsCalculator.isExamCourse(it.first, examCodesFromPlan) }
+            GradeFilter.NON_EXAM -> rawList.filter { !GradeMetricsCalculator.isExamCourse(it.first, examCodesFromPlan) }
         }
     }
 
@@ -117,39 +128,58 @@ fun GradesScreen(
         modifier = Modifier
             .fillMaxSize()
             .statusBarsPadding(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 108.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 108.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Header row with top-right Semester rounded pill trigger
+        // Larger header + spacing + top-right anchored liquid-glass semester selector
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "成绩与绩点",
-                    style = TextStyle(
-                        fontSize = 25.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = headerInk,
-                        shadow = headerShadow
-                    ),
-                    modifier = Modifier.weight(1f)
-                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "我的成绩",
+                        style = TextStyle(
+                            fontSize = 29.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = (-0.5).sp,
+                            color = headerInk,
+                            shadow = headerShadow
+                        )
+                    )
+                    Spacer(modifier = Modifier.height(7.dp))
+                    Text(
+                        text = "累计学分 ${grades?.totalCredits ?: "--"} · 共 ${gradeMetrics.totalPassedCount + gradeMetrics.totalFailedCount} 门",
+                        style = TextStyle(
+                            fontSize = 13.sp,
+                            color = subInk,
+                            shadow = headerShadow
+                        )
+                    )
+                }
                 GlassCard(
+                    modifier = Modifier.onGloballyPositioned { triggerBounds = it.boundsInRoot() },
                     backdrop = backdrop,
                     glassLevel = effectiveGlass,
                     themeMode = preferences.themeMode,
-                    useGlassOnCard = useGlassOnPage,
+                    useGlassOnCard = useGlassOnPage || effectiveGlass != GlassLevel.OFF,
                     cornerRadius = 20.dp,
-                    onClick = { showSemesterPicker = true }
+                    onClick = {
+                        val options = listOf("ALL" to "全部学期") + semesterGroups.map { sem ->
+                            sem.semesterCode to "${sem.semesterCode} (GPA ${sem.semesterGpa})"
+                        }
+                        onOpenSemesterPopup(triggerBounds, selectedSemesterCode, options) { code ->
+                            selectedSemesterCode = code
+                        }
+                    }
                 ) {
                     Text(
                         text = if (selectedSemesterCode == "ALL") "全部学期 ▾" else "$selectedSemesterCode ▾",
-                        fontSize = 12.sp,
+                        fontSize = 12.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                     )
                 }
             }
@@ -233,7 +263,7 @@ fun GradesScreen(
                     Box(
                         modifier = Modifier
                             .shadow(
-                                elevation = if (selected) 4.dp else 2.dp,
+                                elevation = if (selected) 5.dp else 2.dp,
                                 shape = CircleShape,
                                 clip = false,
                                 ambientColor = Color.Black.copy(alpha = 0.08f)
@@ -244,7 +274,7 @@ fun GradesScreen(
                                 else MaterialTheme.colorScheme.surface
                             )
                             .clickable { filter = entry }
-                            .padding(horizontal = 14.dp, vertical = 7.dp)
+                            .padding(horizontal = 15.dp, vertical = 7.dp)
                     ) {
                         Text(
                             text = entry.label,
@@ -257,122 +287,92 @@ fun GradesScreen(
             }
         }
 
-        if (displayedLessons.isEmpty()) {
-            item {
-                GlassCard(
-                    backdrop = backdrop,
-                    glassLevel = effectiveGlass,
-                    themeMode = preferences.themeMode,
-                    useGlassOnCard = useGlassOnPage,
-                    cornerRadius = 20.dp
-                ) {
+        // All grades merged into ONE unified rounded card with thin hairline dividers (like prototype screenshot)
+        item {
+            GlassCard(
+                backdrop = backdrop,
+                glassLevel = effectiveGlass,
+                themeMode = preferences.themeMode,
+                useGlassOnCard = useGlassOnPage,
+                cornerRadius = 22.dp
+            ) {
+                if (displayedLessons.isEmpty()) {
                     Text(
                         text = if (grades == null) "暂无已同步成绩，登录后将自动同步" else "当前筛选下暂无成绩记录",
                         fontSize = 14.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(18.dp)
+                        modifier = Modifier.fillMaxWidth().padding(20.dp)
                     )
-                }
-            }
-        } else {
-            items(displayedLessons, key = { "${it.id}_${it.code}_${it.courseCode}" }) { item ->
-                val isExam = GradeMetricsCalculator.isExamCourse(item, examCodesFromPlan)
-                GlassCard(
-                    backdrop = backdrop,
-                    glassLevel = effectiveGlass,
-                    themeMode = preferences.themeMode,
-                    useGlassOnCard = useGlassOnPage,
-                    cornerRadius = 18.dp,
-                    onClick = { inspectedGrade = item }
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 13.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = item.courseName,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Text(
-                                    text = if (isExam) "考试课" else "非考试课",
-                                    fontSize = 10.sp,
-                                    color = if (isExam) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .background(
-                                            if (isExam) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
-                                            else MaterialTheme.colorScheme.surfaceVariant
-                                        )
-                                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                                )
-                                Text(
-                                    text = "${item.credit} 学分 · 绩点 ${item.gpa?.let { "%.2f".format(it) } ?: "--"}",
-                                    fontSize = 12.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                } else {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        displayedLessons.forEachIndexed { idx, (item, semCode) ->
+                            if (idx > 0) {
+                                HorizontalDivider(
+                                    thickness = 0.6.dp,
+                                    color = MaterialTheme.colorScheme.outline,
+                                    modifier = Modifier.padding(horizontal = 16.dp)
                                 )
                             }
+                            val isExam = GradeMetricsCalculator.isExamCourse(item, examCodesFromPlan)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { inspectedGrade = item }
+                                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text(
+                                            text = item.courseName,
+                                            fontSize = 15.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f, fill = false)
+                                        )
+                                        Text(
+                                            text = if (isExam) "考试课" else "考查课",
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = if (isExam) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(6.dp))
+                                                .background(
+                                                    if (isExam) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                                                    else MaterialTheme.colorScheme.surfaceVariant
+                                                )
+                                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = "$semCode · ${item.credit} 学分",
+                                        fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Text(
+                                        text = item.scoreText,
+                                        fontSize = 18.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (item.passed) MaterialTheme.colorScheme.onSurface else AhmuColors.DangerRed
+                                    )
+                                    Text(
+                                        text = "绩点 ${item.gpa?.let { "%.2f".format(it).trimEnd('0').trimEnd('.') } ?: "--"}",
+                                        fontSize = 11.5.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
                         }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = item.scoreText,
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (item.passed) MaterialTheme.colorScheme.primary else AhmuColors.DangerRed
-                        )
                     }
-                }
-            }
-        }
-    }
-
-    // Rounded pill-card Semester Picker matching the app's unified rounded language
-    if (showSemesterPicker) {
-        Dialog(onDismissRequest = { showSemesterPicker = false }) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .shadow(20.dp, RoundedCornerShape(26.dp), clip = false)
-                    .clip(RoundedCornerShape(26.dp))
-                    .background(MaterialTheme.colorScheme.surface)
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Text(
-                    text = "选择学期",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
-                )
-                SemesterOptionPill(
-                    label = "全部学期",
-                    selected = selectedSemesterCode == "ALL",
-                    onClick = {
-                        selectedSemesterCode = "ALL"
-                        showSemesterPicker = false
-                    }
-                )
-                semesterGroups.forEach { sem ->
-                    SemesterOptionPill(
-                        label = "${sem.semesterCode}  (GPA ${sem.semesterGpa})",
-                        selected = selectedSemesterCode == sem.semesterCode,
-                        onClick = {
-                            selectedSemesterCode = sem.semesterCode
-                            showSemesterPicker = false
-                        }
-                    )
                 }
             }
         }
@@ -384,42 +384,6 @@ fun GradesScreen(
             isExam = GradeMetricsCalculator.isExamCourse(item, examCodesFromPlan),
             onDismiss = { inspectedGrade = null }
         )
-    }
-}
-
-@Composable
-private fun SemesterOptionPill(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(
-                if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
-                else Color.Transparent
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = label,
-            fontSize = 14.5.sp,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-        )
-        if (selected) {
-            Text(
-                text = "✓",
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
-            )
-        }
     }
 }
 
