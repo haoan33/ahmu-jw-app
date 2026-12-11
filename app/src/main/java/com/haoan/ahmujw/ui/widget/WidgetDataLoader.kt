@@ -177,7 +177,7 @@ internal object WidgetDataLoader {
         roomName = roomName,
         buildingName = buildingName,
         fullAddress = fullAddress,
-        teacherNames = teacherNamesRaw.split(',').map { it.trim() }.filter { it.isNotEmpty() },
+        teacherNames = teacherNamesJoined.split(',').map { it.trim() }.filter { it.isNotEmpty() },
         weeksText = weeksText,
         weekState = weekState
     )

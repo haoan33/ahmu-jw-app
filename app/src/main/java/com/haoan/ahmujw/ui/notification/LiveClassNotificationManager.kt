@@ -1,7 +1,6 @@
 package com.haoan.ahmujw.ui.notification
 
 import android.Manifest
-import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -22,8 +21,8 @@ import java.time.LocalTime
 
 /**
  * Manages class reminder notifications using Android 16+ Promoted Live Updates
- * (`Notification.ProgressStyle` + `setRequestPromotedOngoing(true)`) when running on
- * API 36+ and gracefully falling back to standard `NotificationCompat` on Android 13–15.
+ * (`NotificationCompat.ProgressStyle` + `setRequestPromotedOngoing(true)`) with seamless
+ * fallback on Android 13–15.
  */
 object LiveClassNotificationManager {
 
@@ -86,48 +85,32 @@ object LiveClassNotificationManager {
 
         val progressPercent = computeProgressPercent(nextOrCurrent)
 
-        if (Build.VERSION.SDK_INT >= 36 && manager.canPostPromotedNotifications()) {
-            val style = Notification.ProgressStyle()
-                .setStyledByProgress(true)
-                .setProgress(progressPercent)
-                .setProgressSegments(
-                    listOf(
-                        Notification.ProgressStyle.Segment(progressPercent.coerceAtLeast(1))
-                            .setColor(Color.parseColor("#2563EB")),
-                        Notification.ProgressStyle.Segment((100 - progressPercent).coerceAtLeast(1))
-                            .setColor(Color.parseColor("#CBD5E1"))
-                    )
+        val progressStyle = NotificationCompat.ProgressStyle()
+            .setStyledByProgress(true)
+            .setProgress(progressPercent)
+            .setProgressSegments(
+                listOf(
+                    NotificationCompat.ProgressStyle.Segment(progressPercent.coerceAtLeast(1))
+                        .setColor(Color.parseColor("#2563EB")),
+                    NotificationCompat.ProgressStyle.Segment((100 - progressPercent).coerceAtLeast(1))
+                        .setColor(Color.parseColor("#CBD5E1"))
                 )
+            )
 
-            val notification = Notification.Builder(context, CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_notification_class)
-                .setContentTitle(title)
-                .setContentText(detailLine)
-                .setContentIntent(contentIntent)
-                .setOngoing(true)
-                .setOnlyAlertOnce(true)
-                .setCategory(Notification.CATEGORY_PROGRESS)
-                .setRequestPromotedOngoing(true)
-                .setShortCriticalText(shortText)
-                .setStyle(style)
-                .build()
-
-            manager.notify(NOTIFICATION_ID, notification)
-            return
-        }
-
-        val fallback = NotificationCompat.Builder(context, CHANNEL_ID)
+        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification_class)
             .setContentTitle(title)
-            .setContentText("$shortText · $detailLine")
+            .setContentText(detailLine)
             .setContentIntent(contentIntent)
-            .setOngoing(nextOrCurrent.isOngoing)
+            .setOngoing(true)
             .setOnlyAlertOnce(true)
+            .setCategory(NotificationCompat.CATEGORY_PROGRESS)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-            .setProgress(100, progressPercent, false)
-            .build()
+            .setRequestPromotedOngoing(true)
+            .setShortCriticalText(shortText)
+            .setStyle(progressStyle)
 
-        manager.notify(NOTIFICATION_ID, fallback)
+        manager.notify(NOTIFICATION_ID, builder.build())
     }
 
     private fun computeProgressPercent(target: NextOrCurrentCourse): Int {
