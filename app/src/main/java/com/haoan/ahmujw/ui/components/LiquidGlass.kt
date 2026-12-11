@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -24,14 +25,22 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.fastCoerceAtMost
+import androidx.compose.ui.util.lerp
 import com.haoan.ahmujw.domain.model.GlassLevel
 import com.haoan.ahmujw.domain.model.ThemeMode
+import com.haoan.ahmujw.ui.components.kyant.InteractiveHighlight
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.colorControls
 import com.kyant.backdrop.effects.lens
-import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.shadow.Shadow
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.math.tanh
 
 @Composable
 fun rememberEffectiveGlassLevel(requested: GlassLevel): GlassLevel {
@@ -54,8 +63,8 @@ fun isDarkPalette(themeMode: ThemeMode): Boolean {
 }
 
 /**
- * Applies hardware-accelerated `Kyant0/AndroidLiquidGlass` optical blur, vibrancy, and lens refraction
- * with `highlight = null` (eliminating harsh specular rim artifacts) and subtle surface tinting.
+ * Renders either genuine `Kyant0/AndroidLiquidGlass` frosted refractive cards (with color saturation,
+ * blur, optical lens depth, `highlight = null`, and soft drop shadows) or elevated solid cards.
  */
 fun Modifier.ahmuLiquidGlass(
     backdrop: LayerBackdrop?,
@@ -66,26 +75,26 @@ fun Modifier.ahmuLiquidGlass(
     tintAlphaOverride: Float? = null
 ): Modifier {
     if (backdrop == null || glassLevel == GlassLevel.OFF) {
-        val borderColor = if (isDark) Color.White.copy(alpha = 0.07f) else Color(0xFF0F172A).copy(alpha = 0.06f)
+        val borderColor = if (isDark) Color.White.copy(alpha = 0.08f) else Color(0xFF0F172A).copy(alpha = 0.055f)
         return this
             .shadow(
-                elevation = 4.dp,
+                elevation = 8.dp,
                 shape = shape,
                 clip = false,
-                ambientColor = Color.Black.copy(alpha = if (isDark) 0.35f else 0.06f),
-                spotColor = Color.Black.copy(alpha = if (isDark) 0.35f else 0.06f)
+                ambientColor = Color.Black.copy(alpha = if (isDark) 0.42f else 0.11f),
+                spotColor = Color.Black.copy(alpha = if (isDark) 0.42f else 0.11f)
             )
             .clip(shape)
             .background(fallbackSurfaceColor)
             .border(0.75.dp, borderColor, shape)
     }
 
-    val blurDp = if (glassLevel == GlassLevel.FULL) 24f else 11f
-    val refractionH = if (glassLevel == GlassLevel.FULL) 16f else 8f
-    val refractionAmt = if (glassLevel == GlassLevel.FULL) 32f else 14f
+    val blurDp = if (glassLevel == GlassLevel.FULL) 22f else 10f
+    val refractionH = if (glassLevel == GlassLevel.FULL) 14f else 7f
+    val refractionAmt = if (glassLevel == GlassLevel.FULL) 28f else 12f
     val surfaceAlpha = tintAlphaOverride ?: when (glassLevel) {
-        GlassLevel.FULL -> if (isDark) 0.32f else 0.24f
-        GlassLevel.MEDIUM -> if (isDark) 0.56f else 0.50f
+        GlassLevel.FULL -> if (isDark) 0.48f else 0.56f
+        GlassLevel.MEDIUM -> if (isDark) 0.70f else 0.76f
         GlassLevel.OFF -> 1f
     }
     val surfaceTint = if (isDark) {
@@ -98,16 +107,19 @@ fun Modifier.ahmuLiquidGlass(
         backdrop = backdrop,
         shape = { shape },
         effects = {
-            vibrancy()
+            colorControls(
+                brightness = if (isDark) -0.04f else 0.12f,
+                saturation = 1.48f
+            )
             blur(blurDp.dp.toPx())
-            lens(refractionH.dp.toPx(), refractionAmt.dp.toPx())
+            lens(refractionH.dp.toPx(), refractionAmt.dp.toPx(), depthEffect = true)
         },
         highlight = null,
         shadow = {
             Shadow(
-                radius = 14.dp,
-                offset = DpOffset(0.dp, 5.dp),
-                color = Color.Black.copy(alpha = if (isDark) 0.34f else 0.08f)
+                radius = 16.dp,
+                offset = DpOffset(0.dp, 6.dp),
+                color = Color.Black.copy(alpha = if (isDark) 0.36f else 0.12f)
             )
         },
         innerShadow = null,
@@ -157,20 +169,63 @@ fun GlassCircleButton(
     content: @Composable BoxScope.() -> Unit
 ) {
     val isDark = isDarkPalette(themeMode)
-    Box(
-        modifier = modifier
-            .size(size)
-            .ahmuLiquidGlass(
+    val animationScope = rememberCoroutineScope()
+    val interactiveHighlight = remember(animationScope) { InteractiveHighlight(animationScope) }
+
+    val baseMod = modifier.size(size)
+    val styledMod = if (backdrop != null && glassLevel != GlassLevel.OFF) {
+        val blurDp = if (glassLevel == GlassLevel.FULL) 18f else 8f
+        val surfaceTint = if (isDark) Color(0xFF14171D).copy(alpha = 0.44f) else Color.White.copy(alpha = 0.48f)
+        baseMod
+            .drawBackdrop(
                 backdrop = backdrop,
-                glassLevel = glassLevel,
+                shape = { CircleShape },
+                effects = {
+                    colorControls(brightness = if (isDark) -0.02f else 0.12f, saturation = 1.45f)
+                    blur(blurDp.dp.toPx())
+                    lens(12f.dp.toPx(), 24f.dp.toPx())
+                },
+                highlight = null,
+                shadow = {
+                    Shadow(
+                        radius = 12.dp,
+                        offset = DpOffset(0.dp, 4.dp),
+                        color = Color.Black.copy(alpha = if (isDark) 0.34f else 0.12f)
+                    )
+                },
+                layerBlock = {
+                    val width = size.width
+                    val heightPx = size.height
+                    val progress = interactiveHighlight.pressProgress
+                    val scale = lerp(1f, 1f + 4f.dp.toPx() / heightPx, progress)
+                    val maxOffset = size.minDimension
+                    val offset = interactiveHighlight.offset
+                    translationX = maxOffset * tanh(0.05f * offset.x / maxOffset)
+                    translationY = maxOffset * tanh(0.05f * offset.y / maxOffset)
+                    val maxDragScale = 4f.dp.toPx() / heightPx
+                    val offsetAngle = atan2(offset.y, offset.x)
+                    scaleX = scale + maxDragScale * abs(cos(offsetAngle) * offset.x / size.maxDimension) * (width / heightPx).fastCoerceAtMost(1f)
+                    scaleY = scale + maxDragScale * abs(sin(offsetAngle) * offset.y / size.maxDimension) * (heightPx / width).fastCoerceAtMost(1f)
+                },
+                onDrawSurface = { drawRect(surfaceTint) }
+            )
+            .then(interactiveHighlight.modifier)
+            .then(interactiveHighlight.gestureModifier)
+            .clickable(interactionSource = null, indication = null, onClick = onClick)
+    } else {
+        baseMod
+            .ahmuLiquidGlass(
+                backdrop = null,
+                glassLevel = GlassLevel.OFF,
                 shape = CircleShape,
                 fallbackSurfaceColor = MaterialTheme.colorScheme.surface,
-                isDark = isDark,
-                tintAlphaOverride = if (glassLevel == GlassLevel.FULL) {
-                    if (isDark) 0.36f else 0.28f
-                } else null
+                isDark = isDark
             )
-            .clickable(onClick = onClick),
+            .clickable(onClick = onClick)
+    }
+
+    Box(
+        modifier = styledMod,
         contentAlignment = Alignment.Center,
         content = content
     )

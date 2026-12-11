@@ -18,8 +18,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -35,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
@@ -43,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import com.haoan.ahmujw.core.storage.AppPreferences
 import com.haoan.ahmujw.data.repository.StudyPlanBundle
 import com.haoan.ahmujw.domain.grade.GradeMetrics
@@ -51,7 +51,6 @@ import com.haoan.ahmujw.domain.model.CourseGradeItem
 import com.haoan.ahmujw.domain.model.GlassLevel
 import com.haoan.ahmujw.domain.model.GradeSummary
 import com.haoan.ahmujw.ui.components.GlassCard
-import com.haoan.ahmujw.ui.components.isDarkPalette
 import com.haoan.ahmujw.ui.theme.AhmuColors
 import com.kyant.backdrop.backdrops.LayerBackdrop
 
@@ -76,12 +75,12 @@ fun GradesScreen(
     LaunchedEffect(Unit) { onEnterScreen() }
 
     val headerInk = if (preferLightHeaderInk) Color.White else MaterialTheme.colorScheme.onBackground
-    val headerShadow = if (useGlassOnPage && preferLightHeaderInk) {
-        Shadow(Color.Black.copy(alpha = 0.42f), Offset(0f, 2f), 8f)
+    val headerShadow = if (preferLightHeaderInk) {
+        Shadow(Color.Black.copy(alpha = 0.45f), Offset(0f, 1.5f), 6f)
     } else null
 
     var selectedSemesterCode by remember { mutableStateOf("ALL") }
-    var showSemesterMenu by remember { mutableStateOf(false) }
+    var showSemesterPicker by remember { mutableStateOf(false) }
     var filter by remember { mutableStateOf(GradeFilter.ALL) }
     var inspectedGrade by remember { mutableStateOf<CourseGradeItem?>(null) }
 
@@ -121,7 +120,7 @@ fun GradesScreen(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 108.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Header row with top-right Semester Dropdown selector
+        // Header row with top-right Semester rounded pill trigger
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -137,44 +136,21 @@ fun GradesScreen(
                     ),
                     modifier = Modifier.weight(1f)
                 )
-                Box {
-                    GlassCard(
-                        backdrop = backdrop,
-                        glassLevel = effectiveGlass,
-                        themeMode = preferences.themeMode,
-                        useGlassOnCard = useGlassOnPage,
-                        cornerRadius = 18.dp,
-                        onClick = { showSemesterMenu = true }
-                    ) {
-                        Text(
-                            text = if (selectedSemesterCode == "ALL") "全部学期 ▾" else "$selectedSemesterCode ▾",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-                        )
-                    }
-                    DropdownMenu(
-                        expanded = showSemesterMenu,
-                        onDismissRequest = { showSemesterMenu = false }
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text("全部学期") },
-                            onClick = {
-                                selectedSemesterCode = "ALL"
-                                showSemesterMenu = false
-                            }
-                        )
-                        semesterGroups.forEach { sem ->
-                            DropdownMenuItem(
-                                text = { Text("${sem.semesterCode} (GPA ${sem.semesterGpa})") },
-                                onClick = {
-                                    selectedSemesterCode = sem.semesterCode
-                                    showSemesterMenu = false
-                                }
-                            )
-                        }
-                    }
+                GlassCard(
+                    backdrop = backdrop,
+                    glassLevel = effectiveGlass,
+                    themeMode = preferences.themeMode,
+                    useGlassOnCard = useGlassOnPage,
+                    cornerRadius = 20.dp,
+                    onClick = { showSemesterPicker = true }
+                ) {
+                    Text(
+                        text = if (selectedSemesterCode == "ALL") "全部学期 ▾" else "$selectedSemesterCode ▾",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)
+                    )
                 }
             }
         }
@@ -256,6 +232,12 @@ fun GradesScreen(
                     val selected = entry == filter
                     Box(
                         modifier = Modifier
+                            .shadow(
+                                elevation = if (selected) 4.dp else 2.dp,
+                                shape = CircleShape,
+                                clip = false,
+                                ambientColor = Color.Black.copy(alpha = 0.08f)
+                            )
                             .clip(CircleShape)
                             .background(
                                 if (selected) MaterialTheme.colorScheme.primary
@@ -355,12 +337,89 @@ fun GradesScreen(
         }
     }
 
+    // Rounded pill-card Semester Picker matching the app's unified rounded language
+    if (showSemesterPicker) {
+        Dialog(onDismissRequest = { showSemesterPicker = false }) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .shadow(20.dp, RoundedCornerShape(26.dp), clip = false)
+                    .clip(RoundedCornerShape(26.dp))
+                    .background(MaterialTheme.colorScheme.surface)
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = "选择学期",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
+                )
+                SemesterOptionPill(
+                    label = "全部学期",
+                    selected = selectedSemesterCode == "ALL",
+                    onClick = {
+                        selectedSemesterCode = "ALL"
+                        showSemesterPicker = false
+                    }
+                )
+                semesterGroups.forEach { sem ->
+                    SemesterOptionPill(
+                        label = "${sem.semesterCode}  (GPA ${sem.semesterGpa})",
+                        selected = selectedSemesterCode == sem.semesterCode,
+                        onClick = {
+                            selectedSemesterCode = sem.semesterCode
+                            showSemesterPicker = false
+                        }
+                    )
+                }
+            }
+        }
+    }
+
     inspectedGrade?.let { item ->
         GradeDetailBottomSheet(
             grade = item,
             isExam = GradeMetricsCalculator.isExamCourse(item, examCodesFromPlan),
             onDismiss = { inspectedGrade = null }
         )
+    }
+}
+
+@Composable
+private fun SemesterOptionPill(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(
+                if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                else Color.Transparent
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            fontSize = 14.5.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+        )
+        if (selected) {
+            Text(
+                text = "✓",
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
     }
 }
 

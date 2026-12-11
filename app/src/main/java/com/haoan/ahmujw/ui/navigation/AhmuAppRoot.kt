@@ -1,39 +1,34 @@
 package com.haoan.ahmujw.ui.navigation
 
+import android.app.Activity
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredSize
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -43,14 +38,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
@@ -58,17 +58,20 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
+import androidx.core.view.WindowCompat
 import com.haoan.ahmujw.domain.model.GlassLevel
 import com.haoan.ahmujw.ui.auth.LoginChannel
 import com.haoan.ahmujw.ui.auth.UnifiedLoginWebView
 import com.haoan.ahmujw.ui.components.ahmuLiquidGlass
 import com.haoan.ahmujw.ui.components.isDarkPalette
+import com.haoan.ahmujw.ui.components.kyant.LiquidBottomTab
+import com.haoan.ahmujw.ui.components.kyant.LiquidBottomTabs
 import com.haoan.ahmujw.ui.components.rememberEffectiveGlassLevel
 import com.haoan.ahmujw.ui.screens.CountdownsScreen
 import com.haoan.ahmujw.ui.screens.ElectiveStatusScreen
@@ -85,13 +88,13 @@ import com.haoan.ahmujw.ui.screens.TodayScreen
 import com.haoan.ahmujw.ui.state.AhmuAppViewModel
 import com.haoan.ahmujw.ui.state.MainTab
 import com.haoan.ahmujw.ui.state.SubRoute
-import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import kotlin.math.roundToInt
 
 private data class WallpaperDecoded(
     val bitmap: Bitmap,
@@ -103,6 +106,8 @@ private data class SubNavEntry(
     val sourceBounds: Rect?,
     val cornerRadiusDp: Float = 22f
 )
+
+private val AppleContainerEasing = CubicBezierEasing(0.22f, 1.0f, 0.36f, 1.0f)
 
 @Composable
 fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
@@ -149,12 +154,12 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
         if (subStack.isNotEmpty() && !isSubClosing) {
             morphProgress.animateTo(
                 targetValue = 1f,
-                animationSpec = spring(dampingRatio = 0.88f, stiffness = 360f)
+                animationSpec = tween(durationMillis = 360, easing = AppleContainerEasing)
             )
         } else if (isSubClosing) {
             morphProgress.animateTo(
                 targetValue = 0f,
-                animationSpec = spring(dampingRatio = 0.92f, stiffness = 420f)
+                animationSpec = tween(durationMillis = 300, easing = AppleContainerEasing)
             )
             subStack.clear()
             isSubClosing = false
@@ -169,6 +174,8 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
     val isDark = isDarkPalette(preferences.themeMode)
     val context = LocalContext.current
     val density = LocalDensity.current
+    val haptics = LocalHapticFeedback.current
+    val view = LocalView.current
 
     // Decode wallpaper + measure perceived luminance off the main thread
     val wallpaperDecoded by produceState<WallpaperDecoded?>(initialValue = null, preferences.customBgUri) {
@@ -214,10 +221,23 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
         MainTab.MINE -> "mine"
     }
     val hasWallpaperOnPage = wallpaperDecoded != null && activePageKey in preferences.bgEnabledPages
-    val effectiveWallpaperLuminance = (wallpaperDecoded?.averageLuminance ?: 1f) * preferences.bgBrightness
-    val preferLightHeaderInk = isDark || (hasWallpaperOnPage && effectiveWallpaperLuminance < 0.62f)
 
-    // LayerBackdrops: bgBackdrop wraps canvas + wallpaper INSIDE its child box so background + photo are captured
+    // Composite perceived background luminance factoring in opacity + brightness over light/dark canvas
+    val baseLum = if (isDark) 0.05f else 0.96f
+    val wallLum = (wallpaperDecoded?.averageLuminance ?: 1f) * preferences.bgBrightness
+    val perceivedBgLum = lerp(baseLum, wallLum, preferences.bgOpacity)
+    val preferLightHeaderInk = isDark || (hasWallpaperOnPage && perceivedBgLum < 0.64f)
+
+    if (!view.isInEditMode) {
+        val statusIconLight = subStack.isEmpty() && preferLightHeaderInk
+        SideEffect {
+            val window = (view.context as? Activity)?.window ?: return@SideEffect
+            val controller = WindowCompat.getInsetsController(window, view)
+            controller.isAppearanceLightStatusBars = if (isDark) false else !statusIconLight
+            controller.isAppearanceLightNavigationBars = !isDark
+        }
+    }
+
     val bgBackdrop = rememberLayerBackdrop()
     val navBackdrop = rememberLayerBackdrop()
 
@@ -234,21 +254,20 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(if (isDark) Color.Black else Color(0xFF0F172A).copy(alpha = 0.08f))
+            .background(MaterialTheme.colorScheme.background)
             .onSizeChanged { rootSize = it }
     ) {
-        // 1. Primary Layer (Wallpaper + Main Tabs) — recedes, shrinks & Gaussian-blurs when a subpage opens
+        // 1. Primary Layer (Wallpaper + Main Tabs) — 120Hz pure GPU scale-down without black flash
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    val s = 1f - 0.085f * p
+                    val s = lerp(1f, 0.93f, p)
                     scaleX = s
                     scaleY = s
                     shape = RoundedCornerShape((28f * p).dp)
-                    clip = p > 0.01f
+                    clip = p > 0.005f
                 }
-                .let { mod -> if (p > 0.01f) mod.blur((18f * p).dp) else mod }
                 .layerBackdrop(navBackdrop)
         ) {
             // Canvas + Wallpaper recorded inside bgBackdrop
@@ -287,7 +306,7 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                 }
             }
 
-            // Primary Tabs (fast smooth fade without re-animating child controls)
+            // Primary Tabs (fast crossfade; child lists stay stable without replaying screen anims)
             AnimatedContent(
                 targetState = activeTab,
                 transitionSpec = {
@@ -337,7 +356,6 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                     MainTab.MINE -> MineScreen(
                         preferences = preferences,
                         backdrop = bgBackdrop,
-                        overlayBackdrop = navBackdrop,
                         effectiveGlass = effectiveGlass,
                         useGlassOnPage = hasWallpaperOnPage,
                         preferLightHeaderInk = preferLightHeaderInk,
@@ -347,175 +365,260 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                     )
                 }
             }
+        }
 
-            // Dim scrim on receding main layer
-            if (p > 0.01f) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.16f * p))
+        // 2. 1:1 Kyant0 LiquidBottomTabs with Sliding Refractive Liquid Glass Droplet
+        if (activeLoginChannel == null && p < 0.85f) {
+            val tabItems = remember {
+                listOf(
+                    MainTab.TODAY to "今日",
+                    MainTab.SCHEDULE to "课表",
+                    MainTab.GRADES to "成绩",
+                    MainTab.MINE to "我的"
                 )
             }
-        }
+            val selectedIndex = tabItems.indexOfFirst { it.first == activeTab }.coerceAtLeast(0)
+            val navMod = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(horizontal = 24.dp, vertical = 14.dp)
+                .widthIn(max = 360.dp)
+                .graphicsLayer {
+                    alpha = (1f - p * 3f).coerceIn(0f, 1f)
+                    translationY = 44f * p
+                }
 
-        // 2. Floating Snug Liquid-Glass Bottom Capsule
-        if (activeLoginChannel == null && p < 0.85f) {
-            FloatingBottomCapsule(
-                activeTab = activeTab,
-                navBackdrop = navBackdrop,
-                effectiveGlass = effectiveGlass,
-                isDark = isDark,
-                onSelectTab = { activeTab = it },
-                onLongPressToday = { viewModel.syncAllNow(silent = false) },
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .padding(bottom = 14.dp)
-                    .graphicsLayer {
-                        alpha = (1f - p * 3f).coerceIn(0f, 1f)
-                        translationY = 44f * p
-                    }
-            )
-        }
-
-        // 3. Container-Transform Morphing Subpage Overlay
-        if (subVisible && subStack.isNotEmpty() && rootSize.width > 0 && rootSize.height > 0) {
-            val rootEntry = subStack.first()
-            val activeEntry = subStack.last()
-            val startRect = rootEntry.sourceBounds
-
-            val rootW = rootSize.width.toFloat()
-            val rootH = rootSize.height.toFloat()
-            val rootWDp = with(density) { rootSize.width.toDp() }
-            val rootHDp = with(density) { rootSize.height.toDp() }
-
-            val curLeft = if (startRect != null) lerp(startRect.left, 0f, p) else 0f
-            val curTop = if (startRect != null) lerp(startRect.top, 0f, p) else lerp(rootH * 0.08f, 0f, p)
-            val curWidth = if (startRect != null) lerp(startRect.width, rootW, p) else rootW
-            val curHeight = if (startRect != null) lerp(startRect.height, rootH, p) else rootH
-            val curCorner = if (startRect != null) lerp(rootEntry.cornerRadiusDp, 0f, p).dp else 0.dp
-            val contentAlpha = if (startRect != null) ((p - 0.06f) / 0.36f).coerceIn(0f, 1f) else p
-
-            Box(
-                modifier = Modifier
-                    .offset { IntOffset(curLeft.roundToInt(), curTop.roundToInt()) }
-                    .size(
-                        width = with(density) { curWidth.coerceAtLeast(1f).toDp() },
-                        height = with(density) { curHeight.coerceAtLeast(1f).toDp() }
-                    )
-                    .shadow(
-                        elevation = (18f * (1f - p * 0.5f)).dp,
-                        shape = RoundedCornerShape(curCorner),
-                        clip = false
-                    )
-                    .clip(RoundedCornerShape(curCorner))
-                    .background(MaterialTheme.colorScheme.background)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .requiredSize(rootWDp, rootHDp)
-                        .graphicsLayer {
-                            alpha = contentAlpha
-                            val innerScale = lerp(0.95f, 1f, p)
-                            scaleX = innerScale
-                            scaleY = innerScale
-                        }
+            if (effectiveGlass != GlassLevel.OFF) {
+                LiquidBottomTabs(
+                    selectedTabIndex = { selectedIndex },
+                    onTabSelected = { idx -> activeTab = tabItems[idx].first },
+                    backdrop = navBackdrop,
+                    tabsCount = tabItems.size,
+                    isLightTheme = !isDark,
+                    modifier = navMod
                 ) {
-                    AnimatedContent(
-                        targetState = activeEntry.route,
-                        transitionSpec = {
-                            if (subStack.size > 1) {
-                                (slideInHorizontally(tween(220, easing = FastOutSlowInEasing)) { it / 4 } + fadeIn(tween(180))) togetherWith
-                                    fadeOut(tween(140))
-                            } else {
-                                fadeIn(tween(140)) togetherWith
-                                    (slideOutHorizontally(tween(200, easing = FastOutSlowInEasing)) { it / 4 } + fadeOut(tween(160)))
+                    tabItems.forEachIndexed { idx, (tab, label) ->
+                        val selected = idx == selectedIndex
+                        LiquidBottomTab(
+                            onClick = { activeTab = tab },
+                            onLongClick = if (tab == MainTab.TODAY) {
+                                {
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    viewModel.syncAllNow(silent = false)
+                                }
+                            } else null
+                        ) {
+                            Text(
+                                text = label,
+                                fontSize = 13.5.sp,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (selected) {
+                                    if (isDark) Color.White else Color(0xFF007AFF)
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                }
+                            )
+                        }
+                    }
+                }
+            } else {
+                Box(
+                    modifier = navMod.ahmuLiquidGlass(
+                        backdrop = null,
+                        glassLevel = GlassLevel.OFF,
+                        shape = CircleShape,
+                        fallbackSurfaceColor = MaterialTheme.colorScheme.surface,
+                        isDark = isDark
+                    )
+                ) {
+                    androidx.compose.foundation.layout.Row(
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp)
+                    ) {
+                        tabItems.forEach { (tab, label) ->
+                            val selected = tab == activeTab
+                            LiquidBottomTab(
+                                onClick = { activeTab = tab },
+                                onLongClick = if (tab == MainTab.TODAY) {
+                                    {
+                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        viewModel.syncAllNow(silent = false)
+                                    }
+                                } else null
+                            ) {
+                                Text(
+                                    text = label,
+                                    fontSize = 13.5.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.padding(vertical = 8.dp)
+                                )
                             }
-                        },
-                        label = "nested_subroute"
-                    ) { route ->
-                        when (route) {
-                            SubRoute.EMPTY_ROOMS -> EmptyRoomsScreen(
-                                preferences = preferences,
-                                campuses = campuses,
-                                selectedBuildingId = selectedBuildingId,
-                                selectedDate = selectedRoomDate,
-                                rooms = emptyRooms,
-                                backdrop = null,
-                                effectiveGlass = GlassLevel.OFF,
-                                onEnterScreen = { viewModel.onEnterEmptyRoomsScreen() },
-                                onSelectBuilding = viewModel::selectBuilding,
-                                onSelectDate = viewModel::selectRoomDate,
-                                onBack = closeTopSub
-                            )
-                            SubRoute.STUDY_PLAN -> StudyPlanScreen(
-                                preferences = preferences,
-                                bundle = studyPlanBundle,
-                                backdrop = null,
-                                effectiveGlass = GlassLevel.OFF,
-                                onEnterScreen = viewModel::onEnterStudyPlan,
-                                onOpenLogin = viewModel::openLogin,
-                                onBack = closeTopSub
-                            )
-                            SubRoute.EXAMS_CALENDAR -> ExamsAndCalendarScreen(
-                                preferences = preferences,
-                                examTasks = examTasks,
-                                otherExams = otherExams,
-                                schoolCalendar = schoolCalendar,
-                                backdrop = null,
-                                effectiveGlass = GlassLevel.OFF,
-                                onEnterScreen = viewModel::onEnterExamsAndCalendar,
-                                onOpenLogin = viewModel::openLogin,
-                                onBack = closeTopSub
-                            )
-                            SubRoute.COUNTDOWNS -> CountdownsScreen(
-                                preferences = preferences,
-                                backdrop = null,
-                                effectiveGlass = GlassLevel.OFF,
-                                onSaveCountdowns = viewModel::saveCountdowns,
-                                onBack = closeTopSub
-                            )
-                            SubRoute.ELECTIVE -> ElectiveStatusScreen(
-                                preferences = preferences,
-                                status = electiveStatus,
-                                backdrop = null,
-                                effectiveGlass = GlassLevel.OFF,
-                                onEnterScreen = viewModel::onEnterElective,
-                                onOpenLogin = viewModel::openLogin,
-                                onBack = closeTopSub
-                            )
-                            SubRoute.SETTINGS -> SettingsHomeScreen(
-                                preferences = preferences,
-                                backdrop = null,
-                                effectiveGlass = GlassLevel.OFF,
-                                onToggleWeekend = viewModel::setShowWeekend,
-                                onSetGlassLevel = viewModel::setGlassLevel,
-                                onSetThemeMode = viewModel::setThemeMode,
-                                onNavigateSub = { nested -> openSub(nested, null, 20f) },
-                                onBack = closeTopSub
-                            )
-                            SubRoute.SETTINGS_BELLS -> SettingsBellsScreen(
-                                preferences = preferences,
-                                backdrop = null,
-                                effectiveGlass = GlassLevel.OFF,
-                                onSetDailyUnits = viewModel::setDailyUnits,
-                                onSetCustomBells = viewModel::setCustomBells,
-                                onBack = closeTopSub
-                            )
-                            SubRoute.SETTINGS_BG -> SettingsBackgroundScreen(
-                                preferences = preferences,
-                                backdrop = null,
-                                effectiveGlass = GlassLevel.OFF,
-                                onSaveBackground = viewModel::setBackgroundSettings,
-                                onBack = closeTopSub
-                            )
                         }
                     }
                 }
             }
         }
 
-        // 4. Unified Identity Authentication WebView Overlay
+        // 3. Constant-radius 120Hz Gaussian Blur + Dim Overlay behind opening subpage
+        if (p > 0.005f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { alpha = p }
+                    .drawBackdrop(
+                        backdrop = navBackdrop,
+                        shape = { RectangleShape },
+                        effects = { blur(20f.dp.toPx()) },
+                        highlight = null,
+                        shadow = null,
+                        onDrawSurface = {
+                            drawRect(Color.Black.copy(alpha = if (isDark) 0.30f else 0.12f))
+                        }
+                    )
+            )
+        }
+
+        // 4. 120Hz GPU Clip-Path Container-Transform Subpage Overlay (Zero relayout, Zero black flash)
+        if (subVisible && subStack.isNotEmpty() && rootSize.width > 0 && rootSize.height > 0) {
+            val rootEntry = subStack.first()
+            val activeEntry = subStack.last()
+            val startRect = rootEntry.sourceBounds
+            val rootW = rootSize.width.toFloat()
+            val rootH = rootSize.height.toFloat()
+
+            val originX = startRect?.let { (it.left + it.width / 2f) / rootW } ?: 0.5f
+            val originY = startRect?.let { (it.top + it.height / 2f) / rootH } ?: 0.5f
+            val contentAlpha = if (startRect != null) ((p - 0.04f) / 0.32f).coerceIn(0f, 1f) else p
+
+            val clipModifier = if (startRect != null && p < 0.998f) {
+                Modifier.drawWithContent {
+                    val l = lerp(startRect.left, 0f, p)
+                    val t = lerp(startRect.top, 0f, p)
+                    val r = lerp(startRect.right, rootW, p)
+                    val b = lerp(startRect.bottom, rootH, p)
+                    val cornerPx = with(density) { lerp(rootEntry.cornerRadiusDp, 0f, p).dp.toPx() }
+                    val path = Path().apply {
+                        addRoundRect(RoundRect(l, t, r, b, CornerRadius(cornerPx, cornerPx)))
+                    }
+                    clipPath(path) {
+                        this@drawWithContent.drawContent()
+                    }
+                }
+            } else {
+                Modifier
+            }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(clipModifier)
+                    .graphicsLayer {
+                        alpha = contentAlpha
+                        if (startRect != null) {
+                            val s = lerp(0.92f, 1f, p)
+                            scaleX = s
+                            scaleY = s
+                            transformOrigin = TransformOrigin(originX, originY)
+                        } else {
+                            translationY = (1f - p) * rootH * 0.06f
+                        }
+                    }
+                    .background(MaterialTheme.colorScheme.background)
+            ) {
+                AnimatedContent(
+                    targetState = activeEntry.route,
+                    transitionSpec = {
+                        if (subStack.size > 1) {
+                            (slideInHorizontally(tween(240, easing = AppleContainerEasing)) { it / 4 } + fadeIn(tween(180))) togetherWith
+                                fadeOut(tween(140))
+                        } else {
+                            fadeIn(tween(140)) togetherWith
+                                (slideOutHorizontally(tween(220, easing = AppleContainerEasing)) { it / 4 } + fadeOut(tween(160)))
+                        }
+                    },
+                    label = "nested_subroute"
+                ) { route ->
+                    when (route) {
+                        SubRoute.EMPTY_ROOMS -> EmptyRoomsScreen(
+                            preferences = preferences,
+                            campuses = campuses,
+                            selectedBuildingId = selectedBuildingId,
+                            selectedDate = selectedRoomDate,
+                            rooms = emptyRooms,
+                            backdrop = null,
+                            effectiveGlass = GlassLevel.OFF,
+                            onEnterScreen = { viewModel.onEnterEmptyRoomsScreen() },
+                            onSelectBuilding = viewModel::selectBuilding,
+                            onSelectDate = viewModel::selectRoomDate,
+                            onBack = closeTopSub
+                        )
+                        SubRoute.STUDY_PLAN -> StudyPlanScreen(
+                            preferences = preferences,
+                            bundle = studyPlanBundle,
+                            backdrop = null,
+                            effectiveGlass = GlassLevel.OFF,
+                            onEnterScreen = viewModel::onEnterStudyPlan,
+                            onOpenLogin = viewModel::openLogin,
+                            onBack = closeTopSub
+                        )
+                        SubRoute.EXAMS_CALENDAR -> ExamsAndCalendarScreen(
+                            preferences = preferences,
+                            examTasks = examTasks,
+                            otherExams = otherExams,
+                            schoolCalendar = schoolCalendar,
+                            backdrop = null,
+                            effectiveGlass = GlassLevel.OFF,
+                            onEnterScreen = viewModel::onEnterExamsAndCalendar,
+                            onOpenLogin = viewModel::openLogin,
+                            onBack = closeTopSub
+                        )
+                        SubRoute.COUNTDOWNS -> CountdownsScreen(
+                            preferences = preferences,
+                            backdrop = null,
+                            effectiveGlass = GlassLevel.OFF,
+                            onSaveCountdowns = viewModel::saveCountdowns,
+                            onBack = closeTopSub
+                        )
+                        SubRoute.ELECTIVE -> ElectiveStatusScreen(
+                            preferences = preferences,
+                            status = electiveStatus,
+                            backdrop = null,
+                            effectiveGlass = GlassLevel.OFF,
+                            onEnterScreen = viewModel::onEnterElective,
+                            onOpenLogin = viewModel::openLogin,
+                            onBack = closeTopSub
+                        )
+                        SubRoute.SETTINGS -> SettingsHomeScreen(
+                            preferences = preferences,
+                            backdrop = null,
+                            effectiveGlass = GlassLevel.OFF,
+                            onToggleWeekend = viewModel::setShowWeekend,
+                            onSetGlassLevel = viewModel::setGlassLevel,
+                            onSetThemeMode = viewModel::setThemeMode,
+                            onNavigateSub = { nested -> openSub(nested, null, 20f) },
+                            onBack = closeTopSub
+                        )
+                        SubRoute.SETTINGS_BELLS -> SettingsBellsScreen(
+                            preferences = preferences,
+                            backdrop = null,
+                            effectiveGlass = GlassLevel.OFF,
+                            onSetDailyUnits = viewModel::setDailyUnits,
+                            onSetCustomBells = viewModel::setCustomBells,
+                            onBack = closeTopSub
+                        )
+                        SubRoute.SETTINGS_BG -> SettingsBackgroundScreen(
+                            preferences = preferences,
+                            backdrop = null,
+                            effectiveGlass = GlassLevel.OFF,
+                            onSaveBackground = viewModel::setBackgroundSettings,
+                            onBack = closeTopSub
+                        )
+                    }
+                }
+            }
+        }
+
+        // 5. Unified Identity Authentication WebView Overlay
         activeLoginChannel?.let { channel ->
             UnifiedLoginWebView(
                 channel = channel,
@@ -525,7 +628,7 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
             )
         }
 
-        // 5. Top Floating Toast Feedback
+        // 6. Top Floating Toast Feedback
         toastMessage?.let { msg ->
             Box(
                 modifier = Modifier
@@ -536,81 +639,6 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                     .padding(horizontal = 16.dp, vertical = 9.dp)
             ) {
                 Text(text = msg, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun FloatingBottomCapsule(
-    activeTab: MainTab,
-    navBackdrop: LayerBackdrop,
-    effectiveGlass: GlassLevel,
-    isDark: Boolean,
-    onSelectTab: (MainTab) -> Unit,
-    onLongPressToday: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val haptics = LocalHapticFeedback.current
-    val items = listOf(
-        MainTab.TODAY to "今日",
-        MainTab.SCHEDULE to "课表",
-        MainTab.GRADES to "成绩",
-        MainTab.MINE to "我的"
-    )
-    val activePillBg = if (isDark) Color.White.copy(alpha = 0.16f) else Color.White
-    val activePillInk = if (isDark) Color.White else Color(0xFF0F172A)
-    val inactiveInk = if (isDark) Color(0xFFCBD5E1) else Color(0xFF475569)
-
-    Row(
-        modifier = modifier
-            .ahmuLiquidGlass(
-                backdrop = navBackdrop,
-                glassLevel = effectiveGlass,
-                shape = CircleShape,
-                fallbackSurfaceColor = MaterialTheme.colorScheme.surface,
-                isDark = isDark,
-                tintAlphaOverride = if (effectiveGlass == GlassLevel.FULL) {
-                    if (isDark) 0.28f else 0.22f
-                } else null
-            )
-            .padding(horizontal = 6.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        items.forEach { (tab, label) ->
-            val selected = tab == activeTab
-            Box(
-                modifier = Modifier
-                    .then(
-                        if (selected) Modifier.shadow(
-                            elevation = 4.dp,
-                            shape = CircleShape,
-                            clip = false,
-                            ambientColor = Color.Black.copy(alpha = 0.08f)
-                        ) else Modifier
-                    )
-                    .clip(CircleShape)
-                    .background(if (selected) activePillBg else Color.Transparent)
-                    .combinedClickable(
-                        onClick = { onSelectTab(tab) },
-                        onLongClick = {
-                            if (tab == MainTab.TODAY) {
-                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                onLongPressToday()
-                            }
-                        }
-                    )
-                    .padding(horizontal = 18.dp, vertical = 9.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = label,
-                    fontSize = 13.sp,
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                    color = if (selected) activePillInk else inactiveInk
-                )
             }
         }
     }

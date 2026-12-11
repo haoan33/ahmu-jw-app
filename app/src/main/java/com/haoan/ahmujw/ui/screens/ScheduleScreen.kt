@@ -19,8 +19,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -45,6 +43,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import com.haoan.ahmujw.core.storage.AppPreferences
 import com.haoan.ahmujw.domain.model.CourseScheduleItem
 import com.haoan.ahmujw.domain.model.GlassLevel
@@ -141,8 +140,8 @@ fun ScheduleScreen(
     val headerTextColor = if (lightInkOverDarkOrWallpaper) Color.White else AhmuColors.LightInk
     val axisTextColor = if (lightInkOverDarkOrWallpaper) Color.White.copy(alpha = 0.88f) else AhmuColors.LightInkSecondary
     val gridLineColor = if (lightInkOverDarkOrWallpaper) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.06f)
-    val headerShadow = if (hasWallpaperOnPage && preferLightHeaderInk) {
-        Shadow(Color.Black.copy(alpha = 0.42f), Offset(0f, 2f), 8f)
+    val headerShadow = if (preferLightHeaderInk) {
+        Shadow(Color.Black.copy(alpha = 0.45f), Offset(0f, 1.5f), 6f)
     } else null
 
     val dayNames = listOf("周一", "周二", "周三", "周四", "周五", "周六", "周日")
@@ -164,52 +163,30 @@ fun ScheduleScreen(
                 .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box {
-                Column(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable { showWeekPicker = true }
-                        .padding(horizontal = 4.dp, vertical = 2.dp)
-                ) {
-                    Text(
-                        text = "第 $selectedWeek 周课表 ▾",
-                        style = TextStyle(
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = headerTextColor,
-                            shadow = headerShadow
-                        )
+            Column(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable { showWeekPicker = true }
+                    .padding(horizontal = 4.dp, vertical = 2.dp)
+            ) {
+                Text(
+                    text = "第 $selectedWeek 周课表 ▾",
+                    style = TextStyle(
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = headerTextColor,
+                        shadow = headerShadow
                     )
-                    val semDesc = currentSemester?.let { "${it.year} 第${it.termNumber}学期" } ?: "当前学期"
-                    Text(
-                        text = "$semDesc · $unitCount 节制",
-                        style = TextStyle(
-                            fontSize = 12.sp,
-                            color = axisTextColor,
-                            shadow = headerShadow
-                        )
+                )
+                val semDesc = currentSemester?.let { "${it.year} 第${it.termNumber}学期" } ?: "当前学期"
+                Text(
+                    text = "$semDesc · $unitCount 节制",
+                    style = TextStyle(
+                        fontSize = 12.sp,
+                        color = axisTextColor,
+                        shadow = headerShadow
                     )
-                }
-                DropdownMenu(
-                    expanded = showWeekPicker,
-                    onDismissRequest = { showWeekPicker = false }
-                ) {
-                    (1..22).forEach { w ->
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    text = "第 $w 周",
-                                    fontWeight = if (w == selectedWeek) FontWeight.Bold else FontWeight.Normal,
-                                    color = if (w == selectedWeek) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                                )
-                            },
-                            onClick = {
-                                showWeekPicker = false
-                                onSelectWeek(w)
-                            }
-                        )
-                    }
-                }
+                )
             }
 
             Spacer(modifier = Modifier.weight(1f))
@@ -284,14 +261,20 @@ fun ScheduleScreen(
                 ) {
                     Text(
                         text = dayNames[idx],
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (isToday) Color.White else headerTextColor
+                        style = TextStyle(
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (isToday) Color.White else headerTextColor,
+                            shadow = if (isToday) null else headerShadow
+                        )
                     )
                     Text(
                         text = date.format(dateFormatter),
-                        fontSize = 10.sp,
-                        color = if (isToday) Color.White.copy(alpha = 0.9f) else axisTextColor
+                        style = TextStyle(
+                            fontSize = 10.sp,
+                            color = if (isToday) Color.White.copy(alpha = 0.9f) else axisTextColor,
+                            shadow = if (isToday) null else headerShadow
+                        )
                     )
                 }
             }
@@ -320,14 +303,20 @@ fun ScheduleScreen(
                         ) {
                             Text(
                                 text = "${period.unit}",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = headerTextColor
+                                style = TextStyle(
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = headerTextColor,
+                                    shadow = headerShadow
+                                )
                             )
                             Text(
                                 text = period.startTime,
-                                fontSize = 8.5.sp,
-                                color = axisTextColor
+                                style = TextStyle(
+                                    fontSize = 8.5.sp,
+                                    color = axisTextColor,
+                                    shadow = headerShadow
+                                )
                             )
                         }
                     }
@@ -406,6 +395,85 @@ fun ScheduleScreen(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showWeekPicker) {
+        val currentTeachingWeek = remember(currentSemester) {
+            ScheduleCalculator.computeTeachingWeek(currentSemester, LocalDate.now())
+        }
+        Dialog(onDismissRequest = { showWeekPicker = false }) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .shadow(20.dp, RoundedCornerShape(28.dp), clip = false)
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(MaterialTheme.colorScheme.surface)
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "选择教学周",
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (currentTeachingWeek != null) {
+                        Text(
+                            text = "当前第 $currentTeachingWeek 周",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+                val rows = (1..20).chunked(4)
+                rows.forEach { rowWeeks ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        rowWeeks.forEach { w ->
+                            val isSelected = w == selectedWeek
+                            val isCurr = w == currentTeachingWeek
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(
+                                        when {
+                                            isSelected -> MaterialTheme.colorScheme.primary
+                                            isCurr -> MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                                            else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+                                        }
+                                    )
+                                    .clickable {
+                                        showWeekPicker = false
+                                        onSelectWeek(w)
+                                    }
+                                    .padding(vertical = 10.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "第${w}周",
+                                    fontSize = 12.5.sp,
+                                    fontWeight = if (isSelected || isCurr) FontWeight.Bold else FontWeight.Medium,
+                                    color = when {
+                                        isSelected -> Color.White
+                                        isCurr -> MaterialTheme.colorScheme.primary
+                                        else -> MaterialTheme.colorScheme.onSurface
+                                    }
+                                )
                             }
                         }
                     }

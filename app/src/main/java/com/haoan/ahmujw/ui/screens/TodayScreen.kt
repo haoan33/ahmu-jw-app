@@ -92,8 +92,8 @@ fun TodayScreen(
 
     val headerInk = if (preferLightHeaderInk) Color.White else MaterialTheme.colorScheme.onBackground
     val headerSubInk = headerInk.copy(alpha = 0.76f)
-    val headerShadow = if (hasWallpaperOnPage && preferLightHeaderInk) {
-        Shadow(Color.Black.copy(alpha = 0.42f), Offset(0f, 2f), 8f)
+    val headerShadow = if (preferLightHeaderInk) {
+        Shadow(Color.Black.copy(alpha = 0.45f), Offset(0f, 1.5f), 6f)
     } else null
 
     var countdownBounds by remember { mutableStateOf<Rect?>(null) }

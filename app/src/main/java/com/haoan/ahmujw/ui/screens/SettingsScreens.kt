@@ -27,7 +27,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -47,8 +46,12 @@ import com.haoan.ahmujw.domain.model.ThemeMode
 import com.haoan.ahmujw.domain.schedule.BellScheduleDefaults
 import com.haoan.ahmujw.ui.auth.LoginChannel
 import com.haoan.ahmujw.ui.components.AhmuIcons
+import com.haoan.ahmujw.ui.components.isDarkPalette
+import com.haoan.ahmujw.ui.components.kyant.LiquidSlider
 import com.haoan.ahmujw.ui.state.SubRoute
 import com.kyant.backdrop.backdrops.LayerBackdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 
 @Composable
 fun SettingsHomeScreen(
@@ -444,13 +447,16 @@ fun SettingsBackgroundScreen(
             }
 
             item {
+                val sliderBackdrop = rememberLayerBackdrop()
+                val isLight = !isDarkPalette(preferences.themeMode)
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(18.dp))
                         .background(MaterialTheme.colorScheme.surface)
+                        .layerBackdrop(sliderBackdrop)
                         .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text(
                         text = "背景亮度  ${(preferences.bgBrightness * 100).toInt()}%",
@@ -458,12 +464,15 @@ fun SettingsBackgroundScreen(
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
-                    Slider(
-                        value = preferences.bgBrightness,
+                    LiquidSlider(
+                        value = { preferences.bgBrightness },
                         onValueChange = { b ->
                             onSaveBackground(preferences.customBgUri, b, preferences.bgOpacity, preferences.bgEnabledPages)
                         },
-                        valueRange = 0.35f..1.20f
+                        valueRange = 0.35f..1.20f,
+                        visibilityThreshold = 0.01f,
+                        backdrop = sliderBackdrop,
+                        isLightTheme = isLight
                     )
                     Text(
                         text = "不透明度  ${(preferences.bgOpacity * 100).toInt()}%",
@@ -471,12 +480,15 @@ fun SettingsBackgroundScreen(
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
-                    Slider(
-                        value = preferences.bgOpacity,
+                    LiquidSlider(
+                        value = { preferences.bgOpacity },
                         onValueChange = { op ->
                             onSaveBackground(preferences.customBgUri, preferences.bgBrightness, op, preferences.bgEnabledPages)
                         },
-                        valueRange = 0.15f..1.0f
+                        valueRange = 0.15f..1.0f,
+                        visibilityThreshold = 0.01f,
+                        backdrop = sliderBackdrop,
+                        isLightTheme = isLight
                     )
                 }
             }

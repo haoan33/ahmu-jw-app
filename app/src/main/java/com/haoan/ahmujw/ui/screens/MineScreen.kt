@@ -19,14 +19,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
@@ -45,6 +41,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import com.haoan.ahmujw.core.storage.AppPreferences
 import com.haoan.ahmujw.domain.model.GlassLevel
 import com.haoan.ahmujw.ui.auth.LoginChannel
@@ -58,12 +55,10 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MineScreen(
     preferences: AppPreferences,
     backdrop: LayerBackdrop?,
-    overlayBackdrop: LayerBackdrop?,
     effectiveGlass: GlassLevel,
     useGlassOnPage: Boolean,
     preferLightHeaderInk: Boolean,
@@ -72,13 +67,13 @@ fun MineScreen(
     onLogout: (Boolean) -> Unit
 ) {
     val headerInk = if (preferLightHeaderInk) Color.White else MaterialTheme.colorScheme.onBackground
-    val sectionLabelInk = if (preferLightHeaderInk) Color.White.copy(alpha = 0.80f) else MaterialTheme.colorScheme.onSurfaceVariant
-    val headerShadow = if (useGlassOnPage && preferLightHeaderInk) {
-        Shadow(Color.Black.copy(alpha = 0.42f), Offset(0f, 2f), 8f)
+    val sectionLabelInk = if (preferLightHeaderInk) Color.White.copy(alpha = 0.86f) else MaterialTheme.colorScheme.onSurfaceVariant
+    val headerShadow = if (preferLightHeaderInk) {
+        Shadow(Color.Black.copy(alpha = 0.45f), Offset(0f, 1.5f), 6f)
     } else null
 
     var showLogoutDialog by remember { mutableStateOf(false) }
-    var showAuthSelectorSheet by remember { mutableStateOf(false) }
+    var showAuthSelectorDialog by remember { mutableStateOf(false) }
 
     var gearBounds by remember { mutableStateOf<Rect?>(null) }
     var electiveBounds by remember { mutableStateOf<Rect?>(null) }
@@ -107,10 +102,11 @@ fun MineScreen(
                         ),
                         modifier = Modifier.weight(1f)
                     )
+                    // IMPORTANT: Only pass `backdrop` (wallpaper/canvas), NEVER parent navBackdrop (avoids RenderNode loop!)
                     GlassCircleButton(
                         onClick = { onNavigateSubWithBounds(SubRoute.SETTINGS, gearBounds, 21f) },
                         backdrop = backdrop,
-                        glassLevel = effectiveGlass,
+                        glassLevel = if (useGlassOnPage) effectiveGlass else GlassLevel.OFF,
                         themeMode = preferences.themeMode,
                         size = 42.dp,
                         modifier = Modifier.onGloballyPositioned { gearBounds = it.boundsInRoot() }
@@ -246,7 +242,7 @@ fun MineScreen(
                         themeMode = preferences.themeMode,
                         useGlassOnCard = useGlassOnPage,
                         cornerRadius = 22.dp,
-                        onClick = { showAuthSelectorSheet = true }
+                        onClick = { showAuthSelectorDialog = true }
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp),
@@ -276,17 +272,17 @@ fun MineScreen(
             }
         }
 
-        // Circular blurred Logout button placed bottom-right just above the floating nav capsule
+        // Circular Logout button anchored bottom-right above floating nav bar (safe bgBackdrop!)
         GlassCircleButton(
             onClick = { showLogoutDialog = true },
-            backdrop = overlayBackdrop ?: backdrop,
-            glassLevel = effectiveGlass,
+            backdrop = backdrop,
+            glassLevel = if (useGlassOnPage) effectiveGlass else GlassLevel.OFF,
             themeMode = preferences.themeMode,
             size = 46.dp,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .navigationBarsPadding()
-                .padding(end = 20.dp, bottom = 84.dp)
+                .padding(end = 20.dp, bottom = 92.dp)
         ) {
             Icon(
                 imageVector = AhmuIcons.Logout,
@@ -297,19 +293,15 @@ fun MineScreen(
         }
     }
 
-    if (showAuthSelectorSheet) {
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        ModalBottomSheet(
-            onDismissRequest = { showAuthSelectorSheet = false },
-            sheetState = sheetState,
-            containerColor = MaterialTheme.colorScheme.surface,
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-        ) {
+    if (showAuthSelectorDialog) {
+        Dialog(onDismissRequest = { showAuthSelectorDialog = false }) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 10.dp)
-                    .padding(bottom = 26.dp),
+                    .shadow(20.dp, RoundedCornerShape(28.dp), clip = false)
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(MaterialTheme.colorScheme.surface)
+                    .padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
@@ -322,7 +314,7 @@ fun MineScreen(
                     title = "手机版教务登录",
                     subtitle = "同步课表、成绩、空教室与校内考试",
                     onClick = {
-                        showAuthSelectorSheet = false
+                        showAuthSelectorDialog = false
                         onOpenLogin(LoginChannel.JWWX_MOBILE)
                     }
                 )
@@ -330,7 +322,7 @@ fun MineScreen(
                     title = "电脑版教务授权（校外 WebVPN）",
                     subtitle = "同步培养计划、校外考试与校历",
                     onClick = {
-                        showAuthSelectorSheet = false
+                        showAuthSelectorDialog = false
                         onOpenLogin(LoginChannel.JWGL_WEBVPN)
                     }
                 )
@@ -338,7 +330,7 @@ fun MineScreen(
                     title = "电脑版教务授权（校园网直连）",
                     subtitle = "校内网络快速直连登录",
                     onClick = {
-                        showAuthSelectorSheet = false
+                        showAuthSelectorDialog = false
                         onOpenLogin(LoginChannel.JWGL_DIRECT)
                     }
                 )
@@ -347,32 +339,75 @@ fun MineScreen(
     }
 
     if (showLogoutDialog) {
-        AlertDialog(
-            onDismissRequest = { showLogoutDialog = false },
-            title = { Text("退出当前账号") },
-            text = { Text("可选择仅退出登录并保留本地离线课表，或清空全部缓存。") },
-            confirmButton = {
-                TextButton(onClick = {
-                    showLogoutDialog = false
-                    onLogout(true)
-                }) {
-                    Text("退出并清空缓存", color = AhmuColors.DangerRed)
-                }
-            },
-            dismissButton = {
-                Row {
-                    TextButton(onClick = { showLogoutDialog = false }) {
-                        Text("取消")
+        Dialog(onDismissRequest = { showLogoutDialog = false }) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .shadow(20.dp, RoundedCornerShape(28.dp), clip = false)
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(MaterialTheme.colorScheme.surface)
+                    .padding(22.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = "退出当前账号",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "可选择保留本地离线课表或清空全部缓存。",
+                    fontSize = 13.5.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(CircleShape)
+                            .background(AhmuColors.DangerRed)
+                            .clickable {
+                                showLogoutDialog = false
+                                onLogout(true)
+                            }
+                            .padding(vertical = 12.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("退出并清空缓存", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                     }
-                    TextButton(onClick = {
-                        showLogoutDialog = false
-                        onLogout(false)
-                    }) {
-                        Text("保留离线数据")
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                                .clickable { showLogoutDialog = false }
+                                .padding(vertical = 11.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("取消", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Medium, fontSize = 14.sp)
+                        }
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
+                                .clickable {
+                                    showLogoutDialog = false
+                                    onLogout(false)
+                                }
+                                .padding(vertical = 11.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("保留离线数据", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                        }
                     }
                 }
             }
-        )
+        }
     }
 }
 
