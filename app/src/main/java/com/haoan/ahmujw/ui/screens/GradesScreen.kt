@@ -35,7 +35,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -67,17 +70,15 @@ fun GradesScreen(
     backdrop: LayerBackdrop?,
     effectiveGlass: GlassLevel,
     useGlassOnPage: Boolean,
-    hasWallpaperOnPage: Boolean,
+    preferLightHeaderInk: Boolean,
     onEnterScreen: () -> Unit
 ) {
     LaunchedEffect(Unit) { onEnterScreen() }
 
-    val isDark = isDarkPalette(preferences.themeMode)
-    val headerInk = if (isDark || (hasWallpaperOnPage && preferences.bgBrightness < 0.65f)) {
-        Color.White
-    } else {
-        MaterialTheme.colorScheme.onBackground
-    }
+    val headerInk = if (preferLightHeaderInk) Color.White else MaterialTheme.colorScheme.onBackground
+    val headerShadow = if (useGlassOnPage && preferLightHeaderInk) {
+        Shadow(Color.Black.copy(alpha = 0.42f), Offset(0f, 2f), 8f)
+    } else null
 
     var selectedSemesterCode by remember { mutableStateOf("ALL") }
     var showSemesterMenu by remember { mutableStateOf(false) }
@@ -128,9 +129,12 @@ fun GradesScreen(
             ) {
                 Text(
                     text = "成绩与绩点",
-                    fontSize = 25.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = headerInk,
+                    style = TextStyle(
+                        fontSize = 25.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = headerInk,
+                        shadow = headerShadow
+                    ),
                     modifier = Modifier.weight(1f)
                 )
                 Box {

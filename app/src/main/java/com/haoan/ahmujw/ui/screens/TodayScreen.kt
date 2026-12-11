@@ -1,6 +1,7 @@
 package com.haoan.ahmujw.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -28,7 +30,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -47,6 +57,7 @@ import com.haoan.ahmujw.ui.state.MainTab
 import com.haoan.ahmujw.ui.state.SubRoute
 import com.haoan.ahmujw.ui.theme.AhmuColors
 import com.kyant.backdrop.backdrops.LayerBackdrop
+import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -62,8 +73,9 @@ fun TodayScreen(
     effectiveGlass: GlassLevel,
     useGlassOnPage: Boolean,
     hasWallpaperOnPage: Boolean,
+    preferLightHeaderInk: Boolean,
     onNavigateTab: (MainTab) -> Unit,
-    onNavigateSub: (SubRoute) -> Unit,
+    onNavigateSubWithBounds: (SubRoute, Rect?) -> Unit,
     onReloginClick: () -> Unit
 ) {
     val isDark = isDarkPalette(preferences.themeMode)
@@ -78,12 +90,13 @@ fun TodayScreen(
     val sortedToday = remember(todayCourses) { todayCourses.sortedBy { it.startTime } }
     var inspectedCourse by remember { mutableStateOf<CourseScheduleItem?>(null) }
 
-    val headerInk = if (isDark || (hasWallpaperOnPage && preferences.bgBrightness < 0.65f)) {
-        Color.White
-    } else {
-        MaterialTheme.colorScheme.onBackground
-    }
-    val headerSubInk = headerInk.copy(alpha = 0.72f)
+    val headerInk = if (preferLightHeaderInk) Color.White else MaterialTheme.colorScheme.onBackground
+    val headerSubInk = headerInk.copy(alpha = 0.76f)
+    val headerShadow = if (hasWallpaperOnPage && preferLightHeaderInk) {
+        Shadow(Color.Black.copy(alpha = 0.42f), Offset(0f, 2f), 8f)
+    } else null
+
+    var countdownBounds by remember { mutableStateOf<Rect?>(null) }
 
     LazyColumn(
         modifier = Modifier
@@ -109,16 +122,22 @@ fun TodayScreen(
                     }
                     Text(
                         text = "$weekdayName · 第 $weekNum 周",
-                        fontSize = 26.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = headerInk
+                        style = TextStyle(
+                            fontSize = 26.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = headerInk,
+                            shadow = headerShadow
+                        )
                     )
                     Spacer(modifier = Modifier.height(3.dp))
                     val semTitle = currentSemester?.let { "${it.year} ${it.season}" } ?: "离线课程表"
                     Text(
                         text = "$semTitle · 今日共有 ${sortedToday.size} 节课",
-                        fontSize = 13.sp,
-                        color = headerSubInk
+                        style = TextStyle(
+                            fontSize = 13.sp,
+                            color = headerSubInk,
+                            shadow = headerShadow
+                        )
                     )
                 }
 
@@ -147,13 +166,13 @@ fun TodayScreen(
                     glassLevel = effectiveGlass,
                     themeMode = preferences.themeMode,
                     useGlassOnCard = useGlassOnPage,
-                    cornerRadius = 16.dp,
+                    cornerRadius = 18.dp,
                     onClick = onReloginClick
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 11.dp),
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(
@@ -181,25 +200,43 @@ fun TodayScreen(
             }
         }
 
-        // Hero next/current class card
+        // Hero next/current class card matching refined prototype
         item {
-            GlassCard(
-                backdrop = backdrop,
-                glassLevel = effectiveGlass,
-                themeMode = preferences.themeMode,
-                useGlassOnCard = useGlassOnPage,
-                cornerRadius = 24.dp,
-                onClick = nextOrCurrent?.course?.let { c -> { inspectedCourse = c } }
-            ) {
+            val heroModifier = if (useGlassOnPage) {
+                Modifier.fillMaxWidth()
+            } else {
+                val gradient = if (isDark) {
+                    Brush.linearGradient(listOf(Color(0xFF171B24), Color(0xFF111827)))
+                } else {
+                    Brush.linearGradient(listOf(Color(0xFFFFFFFF), Color(0xFFEFF4FF)))
+                }
+                val border = if (isDark) Color(0x3360A5FA) else Color(0x242563EB)
+                Modifier
+                    .fillMaxWidth()
+                    .shadow(6.dp, RoundedCornerShape(24.dp), clip = false, ambientColor = Color(0x162563EB))
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(gradient)
+                    .border(1.dp, border, RoundedCornerShape(24.dp))
+                    .let { m -> if (nextOrCurrent?.course != null) m.clickable { inspectedCourse = nextOrCurrent.course } else m }
+            }
+
+            val heroContent: @Composable () -> Unit = {
                 Column(modifier = Modifier.fillMaxWidth().padding(18.dp)) {
                     if (nextOrCurrent == null) {
-                        Text(
-                            text = "今日课程状态",
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
+                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            Text(
+                                text = "今日课程状态",
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(10.dp))
                         Text(
                             text = if (sortedToday.isEmpty()) "今天没有课程安排" else "今日课程已全部结束",
                             fontSize = 20.sp,
@@ -208,8 +245,8 @@ fun TodayScreen(
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "点击右下角或底部「课表」查看本周安排",
-                            fontSize = 13.sp,
+                            text = "长按底部「今日」可随时静默刷新最新教务数据",
+                            fontSize = 12.5.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     } else {
@@ -256,13 +293,63 @@ fun TodayScreen(
                             fontWeight = FontWeight.Medium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Spacer(modifier = Modifier.height(3.dp))
+                        Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = teacherLine,
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+
+                        // Sleek class progress bar
+                        val fraction = remember(nextOrCurrent, now) {
+                            if (!nextOrCurrent.isOngoing) 0.12f else {
+                                val s = runCatching { LocalTime.parse(c.startTime.trim()) }.getOrNull()
+                                val e = runCatching { LocalTime.parse(c.endTime.trim()) }.getOrNull()
+                                if (s != null && e != null) {
+                                    val total = Duration.between(s, e).toMinutes().coerceAtLeast(1)
+                                    val elapsed = Duration.between(s, now.toLocalTime()).toMinutes().coerceIn(0, total)
+                                    (elapsed.toFloat() / total.toFloat()).coerceIn(0.08f, 1f)
+                                } else 0.45f
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(5.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(fraction)
+                                    .fillMaxHeight()
+                                    .clip(CircleShape)
+                                    .background(
+                                        Brush.horizontalGradient(
+                                            listOf(AhmuColors.AccentBlue, AhmuColors.AccentIndigo)
+                                        )
+                                    )
+                            )
+                        }
                     }
+                }
+            }
+
+            if (useGlassOnPage) {
+                GlassCard(
+                    backdrop = backdrop,
+                    glassLevel = effectiveGlass,
+                    themeMode = preferences.themeMode,
+                    useGlassOnCard = true,
+                    cornerRadius = 24.dp,
+                    onClick = nextOrCurrent?.course?.let { c -> { inspectedCourse = c } }
+                ) {
+                    heroContent()
+                }
+            } else {
+                Box(modifier = heroModifier) {
+                    heroContent()
                 }
             }
         }
@@ -343,7 +430,7 @@ fun TodayScreen(
             }
         }
 
-        // 2x2 high-frequency feature grid
+        // 2x2 shortcut tiles matching prototype vertical cards + sourceBounds tracking
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
@@ -352,23 +439,25 @@ fun TodayScreen(
                 ) {
                     HomeShortcutTile(
                         title = "空教室查询",
+                        subtitle = "校区楼栋 · 按楼层/节次",
                         kind = HomeTileKind.EMPTY_ROOMS,
                         backdrop = backdrop,
                         effectiveGlass = effectiveGlass,
                         preferences = preferences,
                         useGlassOnPage = useGlassOnPage,
                         modifier = Modifier.weight(1f),
-                        onClick = { onNavigateSub(SubRoute.EMPTY_ROOMS) }
+                        onClickWithBounds = { rect -> onNavigateSubWithBounds(SubRoute.EMPTY_ROOMS, rect) }
                     )
                     HomeShortcutTile(
                         title = "成绩与绩点",
+                        subtitle = "智育基本分 · 各科成绩",
                         kind = HomeTileKind.GRADES,
                         backdrop = backdrop,
                         effectiveGlass = effectiveGlass,
                         preferences = preferences,
                         useGlassOnPage = useGlassOnPage,
                         modifier = Modifier.weight(1f),
-                        onClick = { onNavigateTab(MainTab.GRADES) }
+                        onClickWithBounds = { _ -> onNavigateTab(MainTab.GRADES) }
                     )
                 }
                 Row(
@@ -377,29 +466,31 @@ fun TodayScreen(
                 ) {
                     HomeShortcutTile(
                         title = "培养计划",
+                        subtitle = "大一至大五 · 考核分类",
                         kind = HomeTileKind.PLAN,
                         backdrop = backdrop,
                         effectiveGlass = effectiveGlass,
                         preferences = preferences,
                         useGlassOnPage = useGlassOnPage,
                         modifier = Modifier.weight(1f),
-                        onClick = { onNavigateSub(SubRoute.STUDY_PLAN) }
+                        onClickWithBounds = { rect -> onNavigateSubWithBounds(SubRoute.STUDY_PLAN, rect) }
                     )
                     HomeShortcutTile(
                         title = "考试与校历",
+                        subtitle = "校内外考试 · 教学周历",
                         kind = HomeTileKind.EXAMS,
                         backdrop = backdrop,
                         effectiveGlass = effectiveGlass,
                         preferences = preferences,
                         useGlassOnPage = useGlassOnPage,
                         modifier = Modifier.weight(1f),
-                        onClick = { onNavigateSub(SubRoute.EXAMS_CALENDAR) }
+                        onClickWithBounds = { rect -> onNavigateSubWithBounds(SubRoute.EXAMS_CALENDAR, rect) }
                     )
                 }
             }
         }
 
-        // Countdown summary card
+        // Countdown summary card with sourceBounds tracking
         item {
             val activeCountdowns = remember(preferences.countdowns, today) {
                 preferences.countdowns.mapNotNull { cd ->
@@ -409,12 +500,13 @@ fun TodayScreen(
             }
 
             GlassCard(
+                modifier = Modifier.onGloballyPositioned { countdownBounds = it.boundsInRoot() },
                 backdrop = backdrop,
                 glassLevel = effectiveGlass,
                 themeMode = preferences.themeMode,
                 useGlassOnCard = useGlassOnPage,
                 cornerRadius = 22.dp,
-                onClick = { onNavigateSub(SubRoute.COUNTDOWNS) }
+                onClick = { onNavigateSubWithBounds(SubRoute.COUNTDOWNS, countdownBounds) }
             ) {
                 Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -493,38 +585,49 @@ fun TodayScreen(
 @Composable
 private fun HomeShortcutTile(
     title: String,
+    subtitle: String,
     kind: HomeTileKind,
     backdrop: LayerBackdrop?,
     effectiveGlass: GlassLevel,
     preferences: AppPreferences,
     useGlassOnPage: Boolean,
     modifier: Modifier = Modifier,
-    onClick: () -> Unit
+    onClickWithBounds: (Rect?) -> Unit
 ) {
+    var bounds by remember { mutableStateOf<Rect?>(null) }
+
     GlassCard(
-        modifier = modifier,
+        modifier = modifier.onGloballyPositioned { bounds = it.boundsInRoot() },
         backdrop = backdrop,
         glassLevel = effectiveGlass,
         themeMode = preferences.themeMode,
         useGlassOnCard = useGlassOnPage,
         cornerRadius = 20.dp,
-        onClick = onClick
+        onClick = { onClickWithBounds(bounds) }
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 14.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             HomeTileVectorIcon(kind = kind)
-            Spacer(modifier = Modifier.width(10.dp))
-            Text(
-                text = title,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = title,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1
+                )
+                Text(
+                    text = subtitle,
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }

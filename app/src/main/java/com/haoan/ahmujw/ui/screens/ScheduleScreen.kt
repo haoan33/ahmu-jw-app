@@ -36,7 +36,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -113,6 +116,7 @@ fun ScheduleScreen(
     effectiveGlass: GlassLevel,
     useGlassOnPage: Boolean,
     hasWallpaperOnPage: Boolean,
+    preferLightHeaderInk: Boolean,
     onSelectWeek: (Int) -> Unit
 ) {
     val isDark = isDarkPalette(preferences.themeMode)
@@ -133,10 +137,13 @@ fun ScheduleScreen(
     }
 
     // Ensure high legibility over dark mode & custom backgrounds
-    val lightInkOverDarkOrWallpaper = isDark || (hasWallpaperOnPage && preferences.bgBrightness < 0.72f)
+    val lightInkOverDarkOrWallpaper = preferLightHeaderInk
     val headerTextColor = if (lightInkOverDarkOrWallpaper) Color.White else AhmuColors.LightInk
-    val axisTextColor = if (lightInkOverDarkOrWallpaper) Color.White.copy(alpha = 0.90f) else AhmuColors.LightInkSecondary
+    val axisTextColor = if (lightInkOverDarkOrWallpaper) Color.White.copy(alpha = 0.88f) else AhmuColors.LightInkSecondary
     val gridLineColor = if (lightInkOverDarkOrWallpaper) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.06f)
+    val headerShadow = if (hasWallpaperOnPage && preferLightHeaderInk) {
+        Shadow(Color.Black.copy(alpha = 0.42f), Offset(0f, 2f), 8f)
+    } else null
 
     val dayNames = listOf("周一", "周二", "周三", "周四", "周五", "周六", "周日")
     val dateFormatter = remember { DateTimeFormatter.ofPattern("M/d") }
@@ -166,15 +173,21 @@ fun ScheduleScreen(
                 ) {
                     Text(
                         text = "第 $selectedWeek 周课表 ▾",
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = headerTextColor
+                        style = TextStyle(
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = headerTextColor,
+                            shadow = headerShadow
+                        )
                     )
                     val semDesc = currentSemester?.let { "${it.year} 第${it.termNumber}学期" } ?: "当前学期"
                     Text(
                         text = "$semDesc · $unitCount 节制",
-                        fontSize = 12.sp,
-                        color = axisTextColor
+                        style = TextStyle(
+                            fontSize = 12.sp,
+                            color = axisTextColor,
+                            shadow = headerShadow
+                        )
                     )
                 }
                 DropdownMenu(

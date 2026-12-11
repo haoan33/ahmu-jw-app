@@ -313,7 +313,7 @@ object JwglHtmlParser {
 
     fun parseElectiveStatus(html: String): ElectiveCourseStatus {
         val doc = Jsoup.parse(html)
-        val bodyText = doc.body()?.cleanText().orEmpty()
+        val bodyText = doc.body().cleanText()
         if (bodyText.contains("未到选课时间") || bodyText.contains("无法选课")) {
             val line = doc.select("table, div, p, td")
                 .map { it.cleanText() }

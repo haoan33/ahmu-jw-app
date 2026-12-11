@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.net.Uri
 import android.webkit.CookieManager
 import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.layout.Box
@@ -100,6 +101,7 @@ fun UnifiedLoginWebView(
                             settings.domStorageEnabled = true
                             settings.useWideViewPort = true
                             settings.loadWithOverviewMode = true
+                            settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
                             if (channel == LoginChannel.JWWX_MOBILE) {
                                 settings.userAgentString =
                                     "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"
@@ -124,11 +126,28 @@ fun UnifiedLoginWebView(
                                     return false
                                 }
 
+                                override fun doUpdateVisitedHistory(
+                                    view: WebView?,
+                                    url: String?,
+                                    isReload: Boolean
+                                ) {
+                                    super.doUpdateVisitedHistory(view, url, isReload)
+                                    val currentUrl = url.orEmpty()
+                                    if (!capturedOnce && channel == LoginChannel.JWWX_MOBILE && currentUrl.contains("secretKey=")) {
+                                        val secretKey = extractSecretKey(currentUrl)
+                                        if (!secretKey.isNullOrBlank()) {
+                                            capturedOnce = true
+                                            onJwwxSecretKeyCaptured(secretKey)
+                                        }
+                                    }
+                                }
+
                                 override fun onPageFinished(view: WebView?, url: String?) {
                                     isLoading = false
                                     val currentUrl = url.orEmpty()
-                                    if (!view?.title.isNullOrBlank()) {
-                                        pageTitle = view?.title.orEmpty()
+                                    val title = view?.title
+                                    if (!title.isNullOrBlank()) {
+                                        pageTitle = title
                                     }
 
                                     // Check hash fragment secretKey (e.g. #/oidc-app-login?secretKey=...)
