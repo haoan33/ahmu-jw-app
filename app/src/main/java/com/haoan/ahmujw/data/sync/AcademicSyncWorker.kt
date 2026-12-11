@@ -18,6 +18,7 @@ import com.haoan.ahmujw.data.remote.jwgl.JwglWebService
 import com.haoan.ahmujw.data.remote.jwwx.JwwxApiService
 import com.haoan.ahmujw.data.repository.AcademicRepository
 import com.haoan.ahmujw.data.repository.SyncOutcome
+import com.haoan.ahmujw.ui.widget.WidgetUpdater
 import java.util.concurrent.TimeUnit
 
 /**
@@ -42,6 +43,7 @@ class AcademicSyncWorker(
 
         return when (repository.syncJwwxAll()) {
             is SyncOutcome.Success -> {
+                WidgetUpdater.updateAllWidgets(applicationContext)
                 applicationContext.sendBroadcast(
                     Intent(ACTION_ACADEMIC_DATA_UPDATED).setPackage(applicationContext.packageName)
                 )

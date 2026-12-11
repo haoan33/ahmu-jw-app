@@ -8,6 +8,20 @@ enum class GlassLevel {
     OFF
 }
 
+enum class ThemeMode {
+    SYSTEM,
+    LIGHT,
+    DARK
+}
+
+@Serializable
+data class CountdownItem(
+    val id: Long,
+    val title: String,
+    val targetDate: String,
+    val tag: String = "自定义"
+)
+
 @Serializable
 data class BellPeriod(
     val unit: Int,
@@ -15,6 +29,7 @@ data class BellPeriod(
     val endTime: String
 )
 
+@Serializable
 data class SemesterInfo(
     val id: String,
     val code: String,
@@ -27,6 +42,7 @@ data class SemesterInfo(
     val isCurrent: Boolean = false
 )
 
+@Serializable
 data class CourseScheduleItem(
     val lessonId: Long,
     val lessonNo: String,
@@ -45,12 +61,14 @@ data class CourseScheduleItem(
     val weekState: String
 )
 
+@Serializable
 data class ExamGradeDetail(
     val type: String,
     val scoreText: String,
     val passed: Boolean
 )
 
+@Serializable
 data class CourseGradeItem(
     val id: Long,
     val code: String,
@@ -64,6 +82,7 @@ data class CourseGradeItem(
     val details: List<ExamGradeDetail>
 )
 
+@Serializable
 data class SemesterGradeGroup(
     val semesterId: Long,
     val semesterCode: String,
@@ -72,12 +91,14 @@ data class SemesterGradeGroup(
     val lessons: List<CourseGradeItem>
 )
 
+@Serializable
 data class GradeSummary(
     val totalCredits: String,
     val totalGpa: String,
     val semesters: List<SemesterGradeGroup>
 )
 
+@Serializable
 data class ExamTaskItem(
     val examTaskId: String,
     val lessonId: Long,
@@ -93,12 +114,14 @@ data class ExamTaskItem(
     val finished: Boolean
 )
 
+@Serializable
 data class BuildingInfo(
     val id: String,
     val code: String,
     val name: String
 )
 
+@Serializable
 data class CampusInfo(
     val id: String,
     val code: String,
@@ -106,6 +129,7 @@ data class CampusInfo(
     val buildings: List<BuildingInfo>
 )
 
+@Serializable
 data class ClassroomOccupancyItem(
     val roomId: String,
     val roomCode: String,
@@ -131,6 +155,7 @@ data class ClassroomOccupancyItem(
     }
 }
 
+@Serializable
 data class OtherExamSignedUp(
     val signUpId: String,
     val subject: String,
@@ -143,6 +168,7 @@ data class OtherExamSignedUp(
     val allowCancel: Boolean
 )
 
+@Serializable
 data class OtherExamGrade(
     val projectName: String,
     val semesterName: String,
@@ -151,6 +177,7 @@ data class OtherExamGrade(
     val passed: Boolean
 )
 
+@Serializable
 data class StudyPlanCourse(
     val category: String,
     val courseCode: String,
@@ -170,6 +197,7 @@ data class StudyPlanCourse(
     val teachingGroup: String
 )
 
+@Serializable
 data class StudyPlanGroup(
     val category: String,
     val subtotalCredits: Double?,
@@ -177,6 +205,7 @@ data class StudyPlanGroup(
     val courses: List<StudyPlanCourse>
 )
 
+@Serializable
 data class PlanCompletionCourse(
     val seq: String,
     val courseCode: String,
@@ -188,6 +217,7 @@ data class PlanCompletionCourse(
     val remark: String
 )
 
+@Serializable
 data class PlanCompletionGroup(
     val title: String,
     val requiredCredits: Double,
@@ -196,6 +226,7 @@ data class PlanCompletionGroup(
     val courses: List<PlanCompletionCourse>
 )
 
+@Serializable
 data class PlanCompletionSummary(
     val requiredCredits: String,
     val earnedCredits: String,
@@ -205,6 +236,7 @@ data class PlanCompletionSummary(
     val groups: List<PlanCompletionGroup>
 )
 
+@Serializable
 data class CalendarWeekRow(
     val monthLabel: String,
     val dayCells: List<String>,
@@ -212,6 +244,7 @@ data class CalendarWeekRow(
     val weekNumber: Int?
 )
 
+@Serializable
 data class SchoolCalendarInfo(
     val semesterLabel: String,
     val dateRangeLabel: String,
@@ -221,6 +254,7 @@ data class SchoolCalendarInfo(
     val weeks: List<CalendarWeekRow>
 )
 
+@Serializable
 data class ElectiveCourseStatus(
     val isOpen: Boolean,
     val message: String,

@@ -1,0 +1,193 @@
+package com.haoan.ahmujw.ui.components
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.unit.dp
+
+object AhmuIcons {
+    val ArrowBack: ImageVector by lazy {
+        ImageVector.Builder("ArrowBack", 24.dp, 24.dp, 24f, 24f).apply {
+            path(stroke = androidx.compose.ui.graphics.SolidColor(Color.Black), strokeLineWidth = 2.2f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(15f, 18f)
+                lineTo(9f, 12f)
+                lineTo(15f, 6f)
+            }
+        }.build()
+    }
+
+    val Gear: ImageVector by lazy {
+        ImageVector.Builder("Gear", 24.dp, 24.dp, 24f, 24f).apply {
+            path(stroke = androidx.compose.ui.graphics.SolidColor(Color.Black), strokeLineWidth = 1.9f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(12f, 15f)
+                arcTo(3f, 3f, 0f, true, true, 12f, 9f)
+                arcTo(3f, 3f, 0f, true, true, 12f, 15f)
+                close()
+                moveTo(19.4f, 15f)
+                lineTo(21f, 12f)
+                lineTo(19.4f, 9f)
+                lineTo(17.2f, 8.2f)
+                lineTo(16.3f, 5.8f)
+                lineTo(13.5f, 4.8f)
+                lineTo(12f, 3f)
+                lineTo(10.5f, 4.8f)
+                lineTo(7.7f, 5.8f)
+                lineTo(6.8f, 8.2f)
+                lineTo(4.6f, 9f)
+                lineTo(3f, 12f)
+                lineTo(4.6f, 15f)
+                lineTo(6.8f, 15.8f)
+                lineTo(7.7f, 18.2f)
+                lineTo(10.5f, 19.2f)
+                lineTo(12f, 21f)
+                lineTo(13.5f, 19.2f)
+                lineTo(16.3f, 18.2f)
+                lineTo(17.2f, 15.8f)
+                close()
+            }
+        }.build()
+    }
+
+    val Logout: ImageVector by lazy {
+        ImageVector.Builder("Logout", 24.dp, 24.dp, 24f, 24f).apply {
+            path(stroke = androidx.compose.ui.graphics.SolidColor(Color.Black), strokeLineWidth = 2f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(9f, 21f)
+                horizontalLineTo(5f)
+                arcTo(2f, 2f, 0f, false, true, 3f, 19f)
+                verticalLineTo(5f)
+                arcTo(2f, 2f, 0f, false, true, 5f, 3f)
+                horizontalLineTo(9f)
+                moveTo(16f, 17f)
+                lineTo(21f, 12f)
+                lineTo(16f, 7f)
+                moveTo(21f, 12f)
+                horizontalLineTo(9f)
+            }
+        }.build()
+    }
+
+    val Plus: ImageVector by lazy {
+        ImageVector.Builder("Plus", 24.dp, 24.dp, 24f, 24f).apply {
+            path(stroke = androidx.compose.ui.graphics.SolidColor(Color.Black), strokeLineWidth = 2.2f, strokeLineCap = StrokeCap.Round) {
+                moveTo(12f, 5f); lineTo(12f, 19f)
+                moveTo(5f, 12f); lineTo(19f, 12f)
+            }
+        }.build()
+    }
+
+    val Trash: ImageVector by lazy {
+        ImageVector.Builder("Trash", 24.dp, 24.dp, 24f, 24f).apply {
+            path(stroke = androidx.compose.ui.graphics.SolidColor(Color.Black), strokeLineWidth = 1.9f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(4f, 7f); lineTo(20f, 7f)
+                moveTo(10f, 11f); lineTo(10f, 17f)
+                moveTo(14f, 11f); lineTo(14f, 17f)
+                moveTo(6f, 7f); lineTo(7f, 19f); lineTo(17f, 19f); lineTo(18f, 7f)
+                moveTo(9f, 7f); lineTo(10f, 4f); lineTo(14f, 4f); lineTo(15f, 7f)
+            }
+        }.build()
+    }
+
+    val ChevronRight: ImageVector by lazy {
+        ImageVector.Builder("ChevronRight", 24.dp, 24.dp, 24f, 24f).apply {
+            path(stroke = androidx.compose.ui.graphics.SolidColor(Color.Black), strokeLineWidth = 2f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(9f, 6f); lineTo(15f, 12f); lineTo(9f, 18f)
+            }
+        }.build()
+    }
+}
+
+@Composable
+fun HomeTileVectorIcon(kind: HomeTileKind, modifier: Modifier = Modifier) {
+    val bg = when (kind) {
+        HomeTileKind.EMPTY_ROOMS -> Color(0x1F2563EB)
+        HomeTileKind.GRADES -> Color(0x1F4F46E5)
+        HomeTileKind.PLAN -> Color(0x1CE11D48)
+        HomeTileKind.EXAMS -> Color(0x1F0891B2)
+    }
+    Box(
+        modifier = modifier
+            .size(34.dp)
+            .clip(RoundedCornerShape(11.dp))
+            .background(bg),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.size(20.dp)) {
+            val w = size.width
+            val h = size.height
+            when (kind) {
+                HomeTileKind.EMPTY_ROOMS -> {
+                    val blue = Color(0xFF2563EB)
+                    drawRoundRect(
+                        color = blue,
+                        topLeft = Offset(w * 0.1f, h * 0.18f),
+                        size = Size(w * 0.8f, h * 0.68f),
+                        cornerRadius = CornerRadius(w * 0.14f),
+                        style = Stroke(width = w * 0.10f)
+                    )
+                    drawLine(blue, Offset(w * 0.36f, h * 0.86f), Offset(w * 0.36f, h * 0.48f), w * 0.09f)
+                    drawLine(blue, Offset(w * 0.64f, h * 0.86f), Offset(w * 0.64f, h * 0.48f), w * 0.09f)
+                    drawLine(blue, Offset(w * 0.36f, h * 0.48f), Offset(w * 0.64f, h * 0.48f), w * 0.09f)
+                    drawCircle(blue, radius = w * 0.07f, center = Offset(w * 0.72f, h * 0.34f))
+                }
+                HomeTileKind.GRADES -> {
+                    drawRoundRect(Color(0xFF818CF8), Offset(w * 0.12f, h * 0.56f), Size(w * 0.2f, h * 0.32f), CornerRadius(w * 0.06f))
+                    drawRoundRect(Color(0xFF4F46E5), Offset(w * 0.40f, h * 0.34f), Size(w * 0.2f, h * 0.54f), CornerRadius(w * 0.06f))
+                    drawRoundRect(Color(0xFF2563EB), Offset(w * 0.68f, h * 0.14f), Size(w * 0.2f, h * 0.74f), CornerRadius(w * 0.06f))
+                }
+                HomeTileKind.PLAN -> {
+                    val leftPage = Path().apply {
+                        moveTo(w * 0.12f, h * 0.2f)
+                        lineTo(w * 0.48f, h * 0.2f)
+                        lineTo(w * 0.48f, h * 0.84f)
+                        lineTo(w * 0.12f, h * 0.84f)
+                        close()
+                    }
+                    val rightPage = Path().apply {
+                        moveTo(w * 0.52f, h * 0.2f)
+                        lineTo(w * 0.88f, h * 0.2f)
+                        lineTo(w * 0.88f, h * 0.84f)
+                        lineTo(w * 0.52f, h * 0.84f)
+                        close()
+                    }
+                    drawPath(leftPage, Color(0xFFFB7185))
+                    drawPath(rightPage, Color(0xFFE11D48))
+                }
+                HomeTileKind.EXAMS -> {
+                    val teal = Color(0xFF0891B2)
+                    drawRoundRect(
+                        color = teal,
+                        topLeft = Offset(w * 0.12f, h * 0.22f),
+                        size = Size(w * 0.76f, h * 0.66f),
+                        cornerRadius = CornerRadius(w * 0.16f),
+                        style = Stroke(width = w * 0.10f)
+                    )
+                    drawLine(teal, Offset(w * 0.12f, h * 0.42f), Offset(w * 0.88f, h * 0.42f), w * 0.09f)
+                    drawLine(teal, Offset(w * 0.34f, h * 0.12f), Offset(w * 0.34f, h * 0.28f), w * 0.09f, StrokeCap.Round)
+                    drawLine(teal, Offset(w * 0.66f, h * 0.12f), Offset(w * 0.66f, h * 0.28f), w * 0.09f, StrokeCap.Round)
+                    drawCircle(teal, radius = w * 0.10f, center = Offset(w * 0.5f, h * 0.64f))
+                }
+            }
+        }
+    }
+}
+
+enum class HomeTileKind {
+    EMPTY_ROOMS, GRADES, PLAN, EXAMS
+}

@@ -1,0 +1,601 @@
+package com.haoan.ahmujw.ui.screens
+
+import android.app.TimePickerDialog
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.haoan.ahmujw.core.storage.AppPreferences
+import com.haoan.ahmujw.domain.model.BellPeriod
+import com.haoan.ahmujw.domain.model.ElectiveCourseStatus
+import com.haoan.ahmujw.domain.model.GlassLevel
+import com.haoan.ahmujw.domain.model.ThemeMode
+import com.haoan.ahmujw.domain.schedule.BellScheduleDefaults
+import com.haoan.ahmujw.ui.auth.LoginChannel
+import com.haoan.ahmujw.ui.components.AhmuIcons
+import com.haoan.ahmujw.ui.state.SubRoute
+import com.kyant.backdrop.backdrops.LayerBackdrop
+
+@Composable
+fun SettingsHomeScreen(
+    preferences: AppPreferences,
+    backdrop: LayerBackdrop?,
+    effectiveGlass: GlassLevel,
+    onToggleWeekend: (Boolean) -> Unit,
+    onSetGlassLevel: (GlassLevel) -> Unit,
+    onSetThemeMode: (ThemeMode) -> Unit,
+    onNavigateSub: (SubRoute) -> Unit,
+    onBack: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+    ) {
+        SubpageTopBar(
+            title = "设置",
+            preferences = preferences,
+            backdrop = backdrop,
+            effectiveGlass = effectiveGlass,
+            onBack = onBack
+        )
+
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 36.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            // Weekend toggle row
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(MaterialTheme.colorScheme.surface)
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "显示周末课表",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Switch(
+                        checked = preferences.showWeekend,
+                        onCheckedChange = onToggleWeekend
+                    )
+                }
+            }
+
+            item {
+                SettingNavRow(
+                    title = "作息与每日节数",
+                    valueText = "${preferences.dailyUnits} 节制",
+                    onClick = { onNavigateSub(SubRoute.SETTINGS_BELLS) }
+                )
+            }
+
+            item {
+                SettingNavRow(
+                    title = "自定义背景",
+                    valueText = if (preferences.customBgUri.isNotBlank()) "已设置" else "默认纯白",
+                    onClick = { onNavigateSub(SubRoute.SETTINGS_BG) }
+                )
+            }
+
+            // Glass Level row
+            item {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(MaterialTheme.colorScheme.surface)
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = "液态玻璃",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(
+                            GlassLevel.FULL to "全开",
+                            GlassLevel.MEDIUM to "适中",
+                            GlassLevel.OFF to "关闭"
+                        ).forEach { (level, label) ->
+                            FilterPillChip(
+                                label = label,
+                                selected = preferences.glassLevel == level,
+                                onClick = { onSetGlassLevel(level) }
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Theme Mode row
+            item {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(MaterialTheme.colorScheme.surface)
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = "深色模式",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(
+                            ThemeMode.SYSTEM to "跟随系统",
+                            ThemeMode.LIGHT to "浅色",
+                            ThemeMode.DARK to "深色"
+                        ).forEach { (mode, label) ->
+                            FilterPillChip(
+                                label = label,
+                                selected = preferences.themeMode == mode,
+                                onClick = { onSetThemeMode(mode) }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingNavRow(
+    title: String,
+    valueText: String,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(MaterialTheme.colorScheme.surface)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = title,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            text = valueText,
+            fontSize = 13.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.width(6.dp))
+        Icon(
+            imageVector = AhmuIcons.ChevronRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+fun SettingsBellsScreen(
+    preferences: AppPreferences,
+    backdrop: LayerBackdrop?,
+    effectiveGlass: GlassLevel,
+    onSetDailyUnits: (Int) -> Unit,
+    onSetCustomBells: (List<BellPeriod>) -> Unit,
+    onBack: () -> Unit
+) {
+    val context = LocalContext.current
+    val resolved = BellScheduleDefaults.resolvePeriods(preferences.customBellPeriods) +
+        listOf(BellPeriod(14, "23:10", "23:50"))
+    val activePeriods = resolved.take(preferences.dailyUnits.coerceIn(10, 14))
+
+    fun openTimePicker(initial: String, onPicked: (String) -> Unit) {
+        val parts = initial.split(":")
+        val h = parts.getOrNull(0)?.toIntOrNull() ?: 8
+        val m = parts.getOrNull(1)?.toIntOrNull() ?: 30
+        TimePickerDialog(context, { _, pickedH, pickedM ->
+            onPicked("%02d:%02d".format(pickedH, pickedM))
+        }, h, m, true).show()
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+    ) {
+        SubpageTopBar(
+            title = "作息与每日节数",
+            preferences = preferences,
+            backdrop = backdrop,
+            effectiveGlass = effectiveGlass,
+            onBack = onBack
+        )
+
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 36.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(MaterialTheme.colorScheme.surface)
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "每日课程节数",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        FilterPillChip(
+                            label = "－",
+                            selected = false,
+                            onClick = { onSetDailyUnits((preferences.dailyUnits - 1).coerceIn(10, 14)) }
+                        )
+                        Text(
+                            text = "${preferences.dailyUnits}",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        FilterPillChip(
+                            label = "＋",
+                            selected = false,
+                            onClick = { onSetDailyUnits((preferences.dailyUnits + 1).coerceIn(10, 14)) }
+                        )
+                    }
+                }
+            }
+
+            items(activePeriods, key = { it.unit }) { period ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(MaterialTheme.colorScheme.surface)
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "第 ${period.unit} 节",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f)
+                    )
+                    FilterPillChip(
+                        label = period.startTime,
+                        selected = false,
+                        onClick = {
+                            openTimePicker(period.startTime) { newStart ->
+                                val next = activePeriods.map {
+                                    if (it.unit == period.unit) it.copy(startTime = newStart) else it
+                                }
+                                onSetCustomBells(next)
+                            }
+                        }
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("–", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(modifier = Modifier.width(6.dp))
+                    FilterPillChip(
+                        label = period.endTime,
+                        selected = false,
+                        onClick = {
+                            openTimePicker(period.endTime) { newEnd ->
+                                val next = activePeriods.map {
+                                    if (it.unit == period.unit) it.copy(endTime = newEnd) else it
+                                }
+                                onSetCustomBells(next)
+                            }
+                        }
+                    )
+                }
+            }
+
+            if (preferences.customBellPeriods.isNotEmpty()) {
+                item {
+                    OutlinedButton(
+                        onClick = { onSetCustomBells(emptyList()) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("恢复默认作息时间")
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun SettingsBackgroundScreen(
+    preferences: AppPreferences,
+    backdrop: LayerBackdrop?,
+    effectiveGlass: GlassLevel,
+    onSaveBackground: (String, Float, Float, Set<String>) -> Unit,
+    onBack: () -> Unit
+) {
+    val context = LocalContext.current
+    val mediaPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+            onSaveBackground(
+                uri.toString(),
+                preferences.bgBrightness,
+                preferences.bgOpacity,
+                preferences.bgEnabledPages
+            )
+        }
+    }
+
+    val pagesList = listOf(
+        "today" to "今日",
+        "schedule" to "课表",
+        "grades" to "成绩",
+        "mine" to "我的"
+    )
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+    ) {
+        SubpageTopBar(
+            title = "自定义背景",
+            preferences = preferences,
+            backdrop = backdrop,
+            effectiveGlass = effectiveGlass,
+            onBack = onBack
+        )
+
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 36.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(MaterialTheme.colorScheme.surface)
+                        .padding(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Button(
+                        onClick = {
+                            mediaPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(if (preferences.customBgUri.isBlank()) "选择相册图片" else "更换背景图")
+                    }
+                    if (preferences.customBgUri.isNotBlank()) {
+                        OutlinedButton(onClick = {
+                            onSaveBackground("", 1.0f, 0.85f, preferences.bgEnabledPages)
+                        }) {
+                            Text("清除")
+                        }
+                    }
+                }
+            }
+
+            item {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(MaterialTheme.colorScheme.surface)
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "背景亮度  ${(preferences.bgBrightness * 100).toInt()}%",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Slider(
+                        value = preferences.bgBrightness,
+                        onValueChange = { b ->
+                            onSaveBackground(preferences.customBgUri, b, preferences.bgOpacity, preferences.bgEnabledPages)
+                        },
+                        valueRange = 0.35f..1.20f
+                    )
+                    Text(
+                        text = "不透明度  ${(preferences.bgOpacity * 100).toInt()}%",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Slider(
+                        value = preferences.bgOpacity,
+                        onValueChange = { op ->
+                            onSaveBackground(preferences.customBgUri, preferences.bgBrightness, op, preferences.bgEnabledPages)
+                        },
+                        valueRange = 0.15f..1.0f
+                    )
+                }
+            }
+
+            item {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(MaterialTheme.colorScheme.surface)
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "生效页面",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    pagesList.forEach { (key, label) ->
+                        val enabled = key in preferences.bgEnabledPages
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = label,
+                                fontSize = 14.sp,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Switch(
+                                checked = enabled,
+                                onCheckedChange = { checked ->
+                                    val updated = if (checked) {
+                                        preferences.bgEnabledPages + key
+                                    } else {
+                                        preferences.bgEnabledPages - key
+                                    }
+                                    onSaveBackground(
+                                        preferences.customBgUri,
+                                        preferences.bgBrightness,
+                                        preferences.bgOpacity,
+                                        updated
+                                    )
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ElectiveStatusScreen(
+    preferences: AppPreferences,
+    status: ElectiveCourseStatus?,
+    backdrop: LayerBackdrop?,
+    effectiveGlass: GlassLevel,
+    onEnterScreen: () -> Unit,
+    onOpenLogin: (LoginChannel) -> Unit,
+    onBack: () -> Unit
+) {
+    LaunchedEffect(Unit) { onEnterScreen() }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+    ) {
+        SubpageTopBar(
+            title = "选课开放状态",
+            preferences = preferences,
+            backdrop = backdrop,
+            effectiveGlass = effectiveGlass,
+            onBack = onBack
+        )
+
+        Box(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(MaterialTheme.colorScheme.surface)
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                if (status == null) {
+                    Text(
+                        text = "请先授权电脑版教务后查询当前选课轮次状态。",
+                        fontSize = 14.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Button(onClick = { onOpenLogin(LoginChannel.JWGL_WEBVPN) }) {
+                        Text("WebVPN 授权")
+                    }
+                } else {
+                    Text(
+                        text = if (status.isOpen) "选课系统当前开放" else "当前非选课开放时段",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (status.isOpen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = status.message,
+                        fontSize = 14.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    status.roundTitles.forEach { round ->
+                        Text(
+                            text = "• $round",
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

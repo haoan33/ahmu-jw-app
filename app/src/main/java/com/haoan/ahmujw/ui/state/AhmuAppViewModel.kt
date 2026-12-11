@@ -1,0 +1,325 @@
+package com.haoan.ahmujw.ui.state
+
+import android.app.Application
+import android.content.Intent
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.haoan.ahmujw.core.network.AhmuHttpClient
+import com.haoan.ahmujw.core.storage.AppPreferences
+import com.haoan.ahmujw.core.storage.EncryptedSessionStore
+import com.haoan.ahmujw.core.storage.JwglSession
+import com.haoan.ahmujw.core.storage.StoredCookie
+import com.haoan.ahmujw.data.local.db.AhmuDatabase
+import com.haoan.ahmujw.data.remote.jwgl.JwglWebService
+import com.haoan.ahmujw.data.remote.jwwx.JwwxApiService
+import com.haoan.ahmujw.data.repository.AcademicRepository
+import com.haoan.ahmujw.data.repository.OtherExamsBundle
+import com.haoan.ahmujw.data.repository.StudyPlanBundle
+import com.haoan.ahmujw.data.repository.SyncOutcome
+import com.haoan.ahmujw.data.sync.AcademicSyncWorker
+import com.haoan.ahmujw.domain.grade.GradeMetrics
+import com.haoan.ahmujw.domain.grade.GradeMetricsCalculator
+import com.haoan.ahmujw.domain.model.BellPeriod
+import com.haoan.ahmujw.domain.model.CampusInfo
+import com.haoan.ahmujw.domain.model.ClassroomOccupancyItem
+import com.haoan.ahmujw.domain.model.CountdownItem
+import com.haoan.ahmujw.domain.model.CourseScheduleItem
+import com.haoan.ahmujw.domain.model.ElectiveCourseStatus
+import com.haoan.ahmujw.domain.model.ExamTaskItem
+import com.haoan.ahmujw.domain.model.GlassLevel
+import com.haoan.ahmujw.domain.model.GradeSummary
+import com.haoan.ahmujw.domain.model.SchoolCalendarInfo
+import com.haoan.ahmujw.domain.model.SemesterInfo
+import com.haoan.ahmujw.domain.model.ThemeMode
+import com.haoan.ahmujw.domain.schedule.ScheduleCalculator
+import com.haoan.ahmujw.ui.auth.LoginChannel
+import com.haoan.ahmujw.ui.notification.LiveClassNotificationManager
+import com.haoan.ahmujw.ui.widget.WidgetUpdater
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.LocalDateTime
+
+enum class MainTab {
+    TODAY, SCHEDULE, GRADES, MINE
+}
+
+enum class SubRoute {
+    EMPTY_ROOMS, STUDY_PLAN, EXAMS_CALENDAR, COUNTDOWNS, ELECTIVE, SETTINGS, SETTINGS_BELLS, SETTINGS_BG
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class AhmuAppViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val sessionStore = EncryptedSessionStore(application)
+    private val httpClient = AhmuHttpClient(sessionStore)
+    private val jwwxApi = JwwxApiService(httpClient)
+    private val jwglWeb = JwglWebService(httpClient)
+    private val db = AhmuDatabase.getInstance(application)
+    private val repository = AcademicRepository(db.academicDao(), sessionStore, jwwxApi, jwglWeb)
+
+    val preferences: StateFlow<AppPreferences> = sessionStore.preferencesFlow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, AppPreferences())
+
+    val semesters: StateFlow<List<SemesterInfo>> = repository.observeSemesters()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val currentSemester: StateFlow<SemesterInfo?> = semesters
+        .map { list -> list.firstOrNull { it.isCurrent } ?: list.firstOrNull() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    private val _selectedWeek = MutableStateFlow<Int?>(null)
+    val selectedWeek: StateFlow<Int> = combine(currentSemester, _selectedWeek) { sem, manual ->
+        manual ?: ScheduleCalculator.computeTeachingWeek(sem, LocalDate.now()) ?: 1
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 1)
+
+    val weekCourses: StateFlow<List<CourseScheduleItem>> = combine(currentSemester, selectedWeek) { sem, week ->
+        sem?.let { ScheduleCalculator.weekDateRange(it.startDate, week) }
+    }.flatMapLatest { range ->
+        if (range == null) flowOf(emptyList())
+        else repository.observeCoursesInRange(range.first.toString(), range.second.toString())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val todayCourses: StateFlow<List<CourseScheduleItem>> =
+        repository.observeCoursesInRange(LocalDate.now().toString(), LocalDate.now().toString())
+            .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    val grades: StateFlow<GradeSummary?> = repository.observeGrades()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    val studyPlanBundle: StateFlow<StudyPlanBundle?> = repository.observeStudyPlanBundle()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    val gradeMetrics: StateFlow<GradeMetrics> = combine(grades, studyPlanBundle) { g, plan ->
+        val examCodes = plan?.groups
+            ?.flatMap { it.courses }
+            ?.filter { it.examMode.contains("考试") }
+            ?.map { it.courseCode }
+            ?.toSet()
+            .orEmpty()
+        GradeMetricsCalculator.computeMetrics(g, examCodes)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), GradeMetricsCalculator.computeMetrics(null))
+
+    val examTasks: StateFlow<List<ExamTaskItem>> = currentSemester.flatMapLatest { sem ->
+        if (sem == null) flowOf(emptyList()) else repository.observeExamTasks(sem.id)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val otherExams: StateFlow<OtherExamsBundle?> = repository.observeOtherExams()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    val schoolCalendar: StateFlow<SchoolCalendarInfo?> = currentSemester.flatMapLatest { sem ->
+        if (sem == null) flowOf(null) else repository.observeSchoolCalendar(sem.id)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    val campuses: StateFlow<List<CampusInfo>> = repository.observeCampuses()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private val _selectedBuildingId = MutableStateFlow("")
+    val selectedBuildingId: StateFlow<String> = _selectedBuildingId.asStateFlow()
+
+    private val _selectedRoomDate = MutableStateFlow(LocalDate.now().toString())
+    val selectedRoomDate: StateFlow<String> = _selectedRoomDate.asStateFlow()
+
+    val emptyRooms: StateFlow<List<ClassroomOccupancyItem>> = combine(_selectedBuildingId, _selectedRoomDate) { bId, d ->
+        bId to d
+    }.flatMapLatest { (bId, d) ->
+        if (bId.isBlank()) flowOf(emptyList()) else repository.observeBuildingOccupancy(bId, d)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private val _electiveStatus = MutableStateFlow<ElectiveCourseStatus?>(null)
+    val electiveStatus: StateFlow<ElectiveCourseStatus?> = _electiveStatus.asStateFlow()
+
+    private val _isSyncing = MutableStateFlow(false)
+    val isSyncing: StateFlow<Boolean> = _isSyncing.asStateFlow()
+
+    private val _toastMessage = MutableStateFlow<String?>(null)
+    val toastMessage: StateFlow<String?> = _toastMessage.asStateFlow()
+
+    private val _activeLoginChannel = MutableStateFlow<LoginChannel?>(null)
+    val activeLoginChannel: StateFlow<LoginChannel?> = _activeLoginChannel.asStateFlow()
+
+    val isStaleOver24h: StateFlow<Boolean> = preferences.map { prefs ->
+        prefs.lastSyncEpochMs > 0L && (System.currentTimeMillis() - prefs.lastSyncEpochMs) > 24L * 3600_000L
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
+    init {
+        // Silent startup sync
+        viewModelScope.launch {
+            if (sessionStore.loadJwwxSession() != null) {
+                syncAllNow(silent = true)
+            }
+        }
+    }
+
+    fun syncAllNow(silent: Boolean = false) {
+        if (_isSyncing.value) return
+        viewModelScope.launch {
+            _isSyncing.value = true
+            when (val res = repository.syncJwwxAll()) {
+                is SyncOutcome.Success -> {
+                    if (!silent) _toastMessage.value = "课表与成绩已同步"
+                    WidgetUpdater.updateAllWidgets(getApplication())
+                    getApplication<Application>().sendBroadcast(
+                        Intent(AcademicSyncWorker.ACTION_ACADEMIC_DATA_UPDATED).setPackage(getApplication<Application>().packageName)
+                    )
+                    updateLiveClassNotification()
+                }
+                is SyncOutcome.AuthExpired -> {
+                    if (!silent) _toastMessage.value = res.reason
+                }
+                is SyncOutcome.NetworkFailure -> {
+                    if (!silent) _toastMessage.value = "网络不佳，已保留离线缓存"
+                }
+            }
+            _isSyncing.value = false
+        }
+    }
+
+    fun selectWeek(week: Int) {
+        val target = week.coerceIn(1, 25)
+        _selectedWeek.value = target
+        val sem = currentSemester.value ?: return
+        viewModelScope.launch {
+            runCatching { repository.syncWeekCourses(sem, target) }
+        }
+    }
+
+    /**
+     * Stale-while-revalidate silent refreshes for real-time screens.
+     * Existing cached Room data renders instantaneously without blocking loaders.
+     */
+    fun onEnterGradesScreen() {
+        viewModelScope.launch { repository.refreshGradesSilent() }
+    }
+
+    fun onEnterEmptyRoomsScreen(campusId: String? = null, buildingId: String? = null) {
+        viewModelScope.launch {
+            val chosenCampus = campusId ?: preferences.value.activeCampusId
+            val currentCampuses = campuses.value
+            val fallbackBuilding = currentCampuses.firstOrNull { it.id == chosenCampus }?.buildings?.firstOrNull()?.id
+                ?: currentCampuses.firstOrNull { it.buildings.isNotEmpty() }?.buildings?.firstOrNull()?.id
+                ?: "4"
+            val bId = buildingId ?: _selectedBuildingId.value.ifBlank { fallbackBuilding }
+            _selectedBuildingId.value = bId
+            repository.refreshCampusesAndOccupancySilent(bId, _selectedRoomDate.value)
+            if (_selectedBuildingId.value.isBlank()) {
+                val refreshed = campuses.value
+                val firstB = refreshed.firstOrNull { it.id == chosenCampus }?.buildings?.firstOrNull()?.id
+                    ?: refreshed.firstOrNull { it.buildings.isNotEmpty() }?.buildings?.firstOrNull()?.id
+                if (!firstB.isNullOrBlank()) {
+                    _selectedBuildingId.value = firstB
+                    repository.refreshCampusesAndOccupancySilent(firstB, _selectedRoomDate.value)
+                }
+            }
+        }
+    }
+
+    fun selectBuilding(buildingId: String) {
+        _selectedBuildingId.value = buildingId
+        viewModelScope.launch {
+            repository.refreshCampusesAndOccupancySilent(buildingId, _selectedRoomDate.value)
+        }
+    }
+
+    fun selectRoomDate(date: String) {
+        _selectedRoomDate.value = date
+        val bId = _selectedBuildingId.value
+        if (bId.isNotBlank()) {
+            viewModelScope.launch { repository.refreshCampusesAndOccupancySilent(bId, date) }
+        }
+    }
+
+    fun onEnterExamsAndCalendar() {
+        viewModelScope.launch {
+            currentSemester.value?.id?.let { semId ->
+                repository.refreshExamTasksSilent(semId)
+                repository.refreshSchoolCalendarSilent(semId)
+            }
+            repository.refreshOtherExamsSilent()
+        }
+    }
+
+    fun onEnterStudyPlan() {
+        viewModelScope.launch {
+            val outcome = repository.refreshStudyPlanSilent()
+            if (outcome is SyncOutcome.AuthExpired && studyPlanBundle.value == null) {
+                _toastMessage.value = "请登录电脑版教务以同步培养计划"
+            }
+        }
+    }
+
+    fun onEnterElective() {
+        viewModelScope.launch {
+            repository.fetchElectiveStatus()
+                .onSuccess { _electiveStatus.value = it }
+                .onFailure { _toastMessage.value = "请先登录电脑版教务" }
+        }
+    }
+
+    fun openLogin(channel: LoginChannel) {
+        _activeLoginChannel.value = channel
+    }
+
+    fun closeLogin() {
+        _activeLoginChannel.value = null
+    }
+
+    fun handleJwwxSecretKey(secretKey: String) {
+        viewModelScope.launch {
+            _activeLoginChannel.value = null
+            runCatching {
+                val session = jwwxApi.exchangeOidcSecretKey(secretKey)
+                sessionStore.saveJwwxSession(session)
+                _toastMessage.value = "登录成功，正在同步课表…"
+                syncAllNow(silent = true)
+            }.onFailure {
+                _toastMessage.value = "登录凭证换取失败，请重试"
+            }
+        }
+    }
+
+    fun handleJwglCookies(cookies: List<StoredCookie>, useWebVpn: Boolean) {
+        viewModelScope.launch {
+            _activeLoginChannel.value = null
+            httpClient.cookieJar.replaceAllFromWebView(cookies, useWebVpn)
+            sessionStore.saveJwglSession(JwglSession(cookies = cookies, useWebVpn = useWebVpn))
+            _toastMessage.value = "电脑版教务已授权"
+            onEnterStudyPlan()
+            currentSemester.value?.id?.let { repository.refreshSchoolCalendarSilent(it) }
+        }
+    }
+
+    fun setThemeMode(mode: ThemeMode) { viewModelScope.launch { sessionStore.setThemeMode(mode) } }
+    fun setGlassLevel(level: GlassLevel) { viewModelScope.launch { sessionStore.setGlassLevel(level) } }
+    fun setShowWeekend(show: Boolean) { viewModelScope.launch { sessionStore.setShowWeekend(show) } }
+    fun setDailyUnits(units: Int) { viewModelScope.launch { sessionStore.setDailyUnits(units) } }
+    fun setCustomBells(bells: List<BellPeriod>) { viewModelScope.launch { sessionStore.setCustomBellPeriods(bells) } }
+    fun setBackgroundSettings(uri: String, brightness: Float, opacity: Float, pages: Set<String>) {
+        viewModelScope.launch { sessionStore.setBackgroundSettings(uri, brightness, opacity, pages) }
+    }
+    fun saveCountdowns(items: List<CountdownItem>) { viewModelScope.launch { sessionStore.saveCountdowns(items) } }
+
+    fun logout(clearCache: Boolean) {
+        viewModelScope.launch {
+            repository.logout(clearCache)
+            _toastMessage.value = "已退出登录"
+            WidgetUpdater.updateAllWidgets(getApplication())
+        }
+    }
+
+    fun clearToast() { _toastMessage.value = null }
+
+    fun updateLiveClassNotification() {
+        val next = ScheduleCalculator.findCurrentOrNextCourse(todayCourses.value, LocalDateTime.now())
+        LiveClassNotificationManager.updateClassReminder(getApplication(), next)
+    }
+}
