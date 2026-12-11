@@ -75,10 +75,11 @@ object JwglHtmlParser {
             }
         }
 
-        val examCol = findColIndex(headerLabels) { it.contains("考核") || it.contains("考试方式") }
-        val reqCol = findColIndex(headerLabels) { it.contains("必修") || it.contains("性质") }
-        val deptCol = findColIndex(headerLabels) { it.contains("院系") || it.contains("开课单位") || it.contains("学院") }
-        val groupCol = findColIndex(headerLabels) { it.contains("教研室") }
+        val useHeaderTerms = termCols.isNotEmpty() && termCols.first().first >= 9
+        val examCol = if (useHeaderTerms) findColIndex(headerLabels) { it.contains("考核") || it.contains("考试方式") } else null
+        val reqCol = if (useHeaderTerms) findColIndex(headerLabels) { it.contains("必修") || it.contains("性质") } else null
+        val deptCol = if (useHeaderTerms) findColIndex(headerLabels) { it.contains("院系") || it.contains("开课单位") || it.contains("学院") } else null
+        val groupCol = if (useHeaderTerms) findColIndex(headerLabels) { it.contains("教研室") } else null
 
         val groups = LinkedHashMap<String, MutableList<StudyPlanCourse>>()
         val subtotals = HashMap<String, Pair<Double?, Int?>>()
@@ -115,7 +116,7 @@ object JwglHtmlParser {
             val outsideHours = cells.getOrNull(outsideCol)?.toIntOrNull() ?: 0
 
             val suggestedTerms = mutableListOf<Int>()
-            if (termCols.isNotEmpty()) {
+            if (useHeaderTerms) {
                 for ((colIdx, termNum) in termCols) {
                     val mark = cells.getOrNull(colIdx).orEmpty().trim()
                     if (mark.contains("√") || mark.contains("✓") || mark.contains("✔") || mark == "*" || mark == "是") {
@@ -131,7 +132,10 @@ object JwglHtmlParser {
                 }
             }
 
-            val fallbackTailStart = maxOf(10 + termCols.size, cells.size - 4)
+            val fallbackTailStart = maxOf(
+                if (useHeaderTerms) 10 + termCols.size else minOf(cells.size - 4, 20),
+                cells.size - 4
+            )
             val rawExam = (examCol?.let { cells.getOrNull(it) } ?: cells.getOrNull(fallbackTailStart)).orEmpty().trim()
             val examMode = when {
                 rawExam.contains("考试") -> "考试"
