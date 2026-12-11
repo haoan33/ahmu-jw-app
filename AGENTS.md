@@ -31,8 +31,9 @@
    - 目标系统：**仅支持 Android 13 及以上（`minSdk = 33`）**。
    - 架构与体积：仅编译 **`arm64-v8a`** 64 位架构；Release 构建开启 R8 代码混淆与资源压缩。
    - 核心技术栈：Kotlin + Jetpack Compose + Material 3 + `io.github.kyant0:backdrop`（AndroidLiquidGlass）+ Room + Encrypted DataStore（Android Keystore）+ WorkManager + Jetpack Glance。
-2. **云端编译流水线**：
-   - 仓库已配置 GitHub Actions 云端自动编译流程（`.github/workflows/android-build.yml`），支持按需触发或重要阶段合并后编译产出 APK，再用 `adb` 安装至真机（OPD2508）实测；日常小改动不强制每次都在云端编过一遍。
+2. **云端编译与真机安装流水线**：
+   - 仓库已配置 GitHub Actions 云端自动编译流程（`.github/workflows/android-build.yml`），支持按需触发或重要阶段合并后编译产出 APK；日常小改动不强制每次都在云端编过一遍。
+   - **真机 `adb` 安装铁律**：如果要使用 `adb` 将安装包安装到真机（如 OPD2508）测试，**必须先在 GitHub 发布一个 Release（附带安装包），再走本地代理（如 `127.0.0.1:7890`）从 Release 中下载安装包，通过 `adb` 安装完成后立即删掉本地安装包**。
 3. **代码分层规范**：
    - `core/`：网络客户端、MD5 签名计算、WebVPN 地址编解码、Keystore 加密与凭证管理。
    - `data/`：Room 实体与 DAO、DataStore 配置、双数据源 Repository 与 HTML/JSON 解析器。

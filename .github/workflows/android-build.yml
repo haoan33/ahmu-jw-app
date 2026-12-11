@@ -26,6 +26,9 @@ jobs:
           gradle-version: '8.13'
           validate-wrappers: false
 
+      - name: Run Unit Tests
+        run: gradle :app:testDebugUnitTest --stacktrace
+
       - name: Build Debug & Release APKs
         run: gradle :app:assembleDebug :app:assembleRelease --stacktrace
 
