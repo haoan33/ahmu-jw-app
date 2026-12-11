@@ -24,6 +24,18 @@ android {
         }
     }
 
+    signingConfigs {
+        create("betaRelease") {
+            val ksPath = System.getenv("BETA_KEYSTORE_PATH")
+            if (!ksPath.isNullOrBlank()) {
+                storeFile = file(ksPath)
+                storePassword = System.getenv("BETA_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("BETA_KEY_ALIAS")
+                keyPassword = System.getenv("BETA_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -32,8 +44,11 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            // Use debug signing only for early milestone test APKs until release keystore is configured
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (!System.getenv("BETA_KEYSTORE_PATH").isNullOrBlank()) {
+                signingConfigs.getByName("betaRelease")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
         debug {
             applicationIdSuffix = ".debug"
