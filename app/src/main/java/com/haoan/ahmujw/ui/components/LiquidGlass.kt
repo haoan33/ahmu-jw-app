@@ -194,18 +194,18 @@ fun GlassCircleButton(
                     )
                 },
                 layerBlock = {
-                    val width = size.width
-                    val heightPx = size.height
+                    val width = this.size.width
+                    val heightPx = this.size.height
                     val progress = interactiveHighlight.pressProgress
                     val scale = lerp(1f, 1f + 4f.dp.toPx() / heightPx, progress)
-                    val maxOffset = size.minDimension
+                    val maxOffset = this.size.minDimension
                     val offset = interactiveHighlight.offset
                     translationX = maxOffset * tanh(0.05f * offset.x / maxOffset)
                     translationY = maxOffset * tanh(0.05f * offset.y / maxOffset)
                     val maxDragScale = 4f.dp.toPx() / heightPx
                     val offsetAngle = atan2(offset.y, offset.x)
-                    scaleX = scale + maxDragScale * abs(cos(offsetAngle) * offset.x / size.maxDimension) * (width / heightPx).fastCoerceAtMost(1f)
-                    scaleY = scale + maxDragScale * abs(sin(offsetAngle) * offset.y / size.maxDimension) * (heightPx / width).fastCoerceAtMost(1f)
+                    scaleX = scale + maxDragScale * abs(cos(offsetAngle) * offset.x / this.size.maxDimension) * (width / heightPx).fastCoerceAtMost(1f)
+                    scaleY = scale + maxDragScale * abs(sin(offsetAngle) * offset.y / this.size.maxDimension) * (heightPx / width).fastCoerceAtMost(1f)
                 },
                 onDrawSurface = { drawRect(surfaceTint) }
             )
