@@ -1,0 +1,32 @@
+# Gradle & Android
+.gradle/
+build/
+*/build/
+local.properties
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+
+# IDE & OS
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Keystores & Signing
+*.jks
+*.keystore
+keystore.properties
+secrets.properties
+
+# Local captures / sensitive debug data (NEVER commit to Public repo)
+local-captures/
+captures/
+*.har
+*.cookies
+*.cookie
+*secret*
+*token*
+!.github/
