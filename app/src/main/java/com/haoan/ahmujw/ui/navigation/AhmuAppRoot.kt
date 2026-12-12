@@ -639,20 +639,14 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                     val activeClipMod = if (p < 0.999f) Modifier.clip(curShape) else Modifier
 
                     val hasSourceProxy = rootEntry.sourceContent != null
-                    val sourceSurfaceColor = if (isDark) Color(0xE61E222B) else Color(0xE0FFFFFF)
-                    val containerBgColor = if (hasSourceProxy) {
-                        androidx.compose.ui.graphics.lerp(
-                            sourceSurfaceColor,
-                            subBgColor,
-                            (p / 0.35f).coerceIn(0f, 1f)
-                        )
-                    } else subBgColor
+                    val useMorphGlass = effectiveGlass != GlassLevel.OFF &&
+                        (hasWallpaperOnPage || rootEntry.route == SubRoute.SETTINGS)
 
                     val shellAlpha = if (hasSourceProxy) 1f else (p / 0.08f).coerceIn(0f, 1f)
                     // Staggered crossfade (错位淡入淡出):
-                    // Open: source widget expands at 100% (0..0.18), subpage fades IN early (0.12..0.34),
-                    //       source fades OUT slightly later (0.18..0.44) so they overlap cleanly with zero blank flash.
-                    // Close: exact reverse (subpage shrinks -> source fades IN 0.44..0.18 -> subpage fades OUT 0.34..0.12 -> source lands 0.12..0).
+                    // Open: live liquid-glass source widget expands at 100% (0..0.12), subpage surface + content
+                    //       fade IN early (0.12..0.34), source content fades OUT slightly later (0.18..0.44).
+                    // Close: exact reverse — subpage fades out to reveal the live liquid-glass card + shrinking widget.
                     val sourceAlpha = (1f - (p - 0.18f) / 0.26f).coerceIn(0f, 1f)
                     val subpageAlpha = if (hasSourceProxy) {
                         ((p - 0.12f) / 0.22f).coerceIn(0f, 1f)
@@ -679,13 +673,51 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                                 .fillMaxSize()
                                 .graphicsLayer { alpha = shellAlpha }
                                 .then(activeClipMod)
-                                .background(containerBgColor),
-                            contentAlignment = Alignment.TopCenter
                         ) {
-                            // Bottom layer: real source widget magnifying/shrinking seamlessly with the container
-                            if (hasSourceProxy && p < 0.48f) {
+                            // Bottom layer: live Liquid Glass card surface + real source widget magnifying/shrinking
+                            if (hasSourceProxy && p < 0.52f) {
+                                val morphCardMod = if (useMorphGlass) {
+                                    val blurLevel = com.haoan.ahmujw.ui.components.GlassStyle.blur
+                                    val blurDp = blurLevel * (if (effectiveGlass == GlassLevel.FULL) 36f else 18f)
+                                    val refractionH = if (effectiveGlass == GlassLevel.FULL) 14f else 7f
+                                    val refractionAmt = if (effectiveGlass == GlassLevel.FULL) 28f else 12f
+                                    val baseAlpha = when (effectiveGlass) {
+                                        GlassLevel.FULL -> if (isDark) 0.48f else 0.56f
+                                        GlassLevel.MEDIUM -> if (isDark) 0.70f else 0.76f
+                                        GlassLevel.OFF -> 1f
+                                    }
+                                    val surfaceAlpha = lerp(if (isDark) 0.14f else 0.16f, baseAlpha, blurLevel)
+                                    val surfaceTint = if (isDark) {
+                                        Color(0xFF14171D).copy(alpha = surfaceAlpha)
+                                    } else {
+                                        Color.White.copy(alpha = surfaceAlpha)
+                                    }
+                                    Modifier
+                                        .fillMaxSize()
+                                        .drawBackdrop(
+                                            backdrop = navBackdrop,
+                                            shape = { curShape },
+                                            effects = {
+                                                colorControls(
+                                                    brightness = if (isDark) -0.04f else 0.12f,
+                                                    saturation = 1.48f
+                                                )
+                                                if (blurDp > 0f) blur(blurDp.dp.toPx())
+                                                lens(refractionH.dp.toPx(), refractionAmt.dp.toPx(), depthEffect = true)
+                                            },
+                                            highlight = null,
+                                            shadow = null,
+                                            innerShadow = null,
+                                            onDrawSurface = { drawRect(surfaceTint) }
+                                        )
+                                } else {
+                                    Modifier
+                                        .fillMaxSize()
+                                        .background(MaterialTheme.colorScheme.surface)
+                                }
+
                                 Box(
-                                    modifier = Modifier.fillMaxSize(),
+                                    modifier = morphCardMod,
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Box(
@@ -702,18 +734,25 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                                 }
                             }
 
-                            // Top layer: full-screen subpage content kept mounted for 0-jank staggered fade-in/out
+                            // Top layer: subpage surface + full-screen content fading in/out over the live glass card
                             Box(
                                 modifier = Modifier
-                                    .requiredSize(rootWDp, rootHDp)
-                                    .graphicsLayer {
-                                        scaleX = contentScale
-                                        scaleY = contentScale
-                                        transformOrigin = TransformOrigin(0.5f, 0f)
-                                        alpha = subpageAlpha
-                                    }
+                                    .fillMaxSize()
+                                    .graphicsLayer { alpha = subpageAlpha }
+                                    .background(subBgColor),
+                                contentAlignment = Alignment.TopCenter
                             ) {
-                                subpageContent()
+                                Box(
+                                    modifier = Modifier
+                                        .requiredSize(rootWDp, rootHDp)
+                                        .graphicsLayer {
+                                            scaleX = contentScale
+                                            scaleY = contentScale
+                                            transformOrigin = TransformOrigin(0.5f, 0f)
+                                        }
+                                ) {
+                                    subpageContent()
+                                }
                             }
                         }
                     }
