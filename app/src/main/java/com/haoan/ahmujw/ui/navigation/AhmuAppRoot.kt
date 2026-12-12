@@ -126,10 +126,11 @@ private sealed interface AnchoredPopupState {
     ) : AnchoredPopupState
 }
 
-// Exact time-reversed cubic-bezier pair: ContainerCloseEasing(t) == 1 - ContainerOpenEasing(1 - t)
-private val ContainerOpenEasing = CubicBezierEasing(0.28f, 0.72f, 0.22f, 0.98f)
-private val ContainerCloseEasing = CubicBezierEasing(0.78f, 0.02f, 0.72f, 0.28f)
-private const val ContainerMorphDurationMs = 380
+// Crisp launcher-style fast-out, slow-in (先快后慢) curve for both open and close
+private val ContainerMorphEasing = CubicBezierEasing(0.20f, 0.90f, 0.22f, 1.0f)
+private const val ContainerOpenDurationMs = 380
+private const val ContainerCloseDurationMs = 350
+private const val ScreenCornerRadiusDp = 36f
 
 @Composable
 fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
@@ -176,12 +177,12 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
         if (subStack.isNotEmpty() && !isSubClosing) {
             morphProgress.animateTo(
                 targetValue = 1f,
-                animationSpec = tween(durationMillis = ContainerMorphDurationMs, easing = ContainerOpenEasing)
+                animationSpec = tween(durationMillis = ContainerOpenDurationMs, easing = ContainerMorphEasing)
             )
         } else if (isSubClosing) {
             morphProgress.animateTo(
                 targetValue = 0f,
-                animationSpec = tween(durationMillis = ContainerMorphDurationMs, easing = ContainerCloseEasing)
+                animationSpec = tween(durationMillis = ContainerCloseDurationMs, easing = ContainerMorphEasing)
             )
             subStack.clear()
             isSubClosing = false
@@ -346,7 +347,7 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                             preferLightHeaderInk = preferLightHeaderInk,
                             hiddenSourceRoute = hiddenSourceRoute,
                             onNavigateTab = { activeTab = it },
-                            onNavigateSubWithBounds = { route, bounds -> openSub(route, bounds, 20f) },
+                            onNavigateSubWithBounds = { route, bounds -> openSub(route, bounds, 22f) },
                             onReloginClick = { viewModel.openLogin(LoginChannel.JWWX_MOBILE) }
                         )
                         MainTab.SCHEDULE -> ScheduleScreen(
@@ -614,8 +615,9 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                     val curB = lerp(startRect.bottom, rootH, p)
                     val curW = (curR - curL).coerceAtLeast(1f)
                     val curH = (curB - curT).coerceAtLeast(1f)
-                    val curCornerDp = lerp(rootEntry.cornerRadiusDp, 0f, p).dp
+                    val curCornerDp = lerp(rootEntry.cornerRadiusDp, ScreenCornerRadiusDp, p).dp
                     val curShape = RoundedCornerShape(curCornerDp)
+                    val activeClipMod = if (p < 0.999f) Modifier.clip(curShape) else Modifier
                     val shellAlpha = (p / 0.08f).coerceIn(0f, 1f)
                     val innerContentAlpha = ((p - 0.08f) / 0.28f).coerceIn(0f, 1f)
                     val contentScale = (curW / rootW).coerceIn(0.2f, 1f)
@@ -635,11 +637,8 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .graphicsLayer {
-                                    shape = curShape
-                                    clip = p < 0.999f
-                                    alpha = shellAlpha
-                                }
+                                .graphicsLayer { alpha = shellAlpha }
+                                .then(activeClipMod)
                                 .background(subBgColor),
                             contentAlignment = Alignment.TopCenter
                         ) {

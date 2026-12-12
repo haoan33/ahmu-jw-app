@@ -287,7 +287,7 @@ fun MineScreen(
 
         // Top-right Gear floating Liquid Glass button (sibling of LazyColumn -> NEVER cycles!)
         GlassCircleButton(
-            onClick = { onNavigateSubWithBounds(SubRoute.SETTINGS, gearBounds, 21f) },
+            onClick = { onNavigateSubWithBounds(SubRoute.SETTINGS, gearBounds, 22f) },
             backdrop = mineButtonBackdrop,
             glassLevel = effectiveGlass,
             themeMode = preferences.themeMode,
