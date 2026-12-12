@@ -1,7 +1,13 @@
 package com.haoan.ahmujw.ui.state
 
 import android.app.Application
+import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.ImageDecoder
+import android.net.Uri
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.haoan.ahmujw.core.network.AhmuHttpClient
@@ -35,7 +41,10 @@ import com.haoan.ahmujw.domain.schedule.ScheduleCalculator
 import com.haoan.ahmujw.ui.auth.LoginChannel
 import com.haoan.ahmujw.ui.notification.LiveClassNotificationManager
 import com.haoan.ahmujw.ui.widget.WidgetUpdater
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -46,6 +55,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.LocalDateTime
 
@@ -57,6 +67,12 @@ enum class SubRoute {
     EMPTY_ROOMS, STUDY_PLAN, EXAMS_CALENDAR, COUNTDOWNS, ELECTIVE, SETTINGS, SETTINGS_BELLS, SETTINGS_BG
 }
 
+data class WallpaperDecoded(
+    val uri: String,
+    val imageBitmap: ImageBitmap,
+    val averageLuminance: Float
+)
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class AhmuAppViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -67,8 +83,16 @@ class AhmuAppViewModel(application: Application) : AndroidViewModel(application)
     private val db = AhmuDatabase.getInstance(application)
     private val repository = AcademicRepository(db.academicDao(), sessionStore, jwwxApi, jwglWeb)
 
-    val preferences: StateFlow<AppPreferences> = sessionStore.preferencesFlow
-        .stateIn(viewModelScope, SharingStarted.Eagerly, AppPreferences())
+    private val _preferences = MutableStateFlow(AppPreferences())
+    val preferences: StateFlow<AppPreferences> = _preferences.asStateFlow()
+
+    private val _wallpaperDecoded = MutableStateFlow<WallpaperDecoded?>(null)
+    val wallpaperDecoded: StateFlow<WallpaperDecoded?> = _wallpaperDecoded.asStateFlow()
+
+    private val _isStartupReady = MutableStateFlow(false)
+    val isStartupReady: StateFlow<Boolean> = _isStartupReady.asStateFlow()
+
+    private var wallpaperDecodeJob: Job? = null
 
     val semesters: StateFlow<List<SemesterInfo>> = repository.observeSemesters()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -159,6 +183,50 @@ class AhmuAppViewModel(application: Application) : AndroidViewModel(application)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
     init {
+        // Safety fallback so the splash screen never stalls indefinitely if storage/decoder hangs
+        viewModelScope.launch {
+            delay(1500L)
+            if (!_isStartupReady.value) {
+                _isStartupReady.value = true
+            }
+        }
+
+        // Load preferences and pre-decode custom wallpaper before lifting the splash screen
+        viewModelScope.launch {
+            var lastDecodedUri: String? = null
+            sessionStore.preferencesFlow.collect { prefs ->
+                _preferences.value = prefs
+                val targetUri = prefs.customBgUri
+                if (targetUri != lastDecodedUri) {
+                    lastDecodedUri = targetUri
+                    if (targetUri.isBlank()) {
+                        wallpaperDecodeJob?.cancel()
+                        _wallpaperDecoded.value = null
+                    } else if (!_isStartupReady.value) {
+                        val decoded = withContext(Dispatchers.IO) {
+                            decodeWallpaper(getApplication<Application>(), targetUri)
+                        }
+                        if (_preferences.value.customBgUri == targetUri) {
+                            _wallpaperDecoded.value = decoded
+                        }
+                    } else {
+                        wallpaperDecodeJob?.cancel()
+                        wallpaperDecodeJob = viewModelScope.launch {
+                            val decoded = withContext(Dispatchers.IO) {
+                                decodeWallpaper(getApplication<Application>(), targetUri)
+                            }
+                            if (_preferences.value.customBgUri == targetUri) {
+                                _wallpaperDecoded.value = decoded
+                            }
+                        }
+                    }
+                }
+                if (!_isStartupReady.value) {
+                    _isStartupReady.value = true
+                }
+            }
+        }
+
         // Silent startup sync
         viewModelScope.launch {
             if (sessionStore.loadJwwxSession() != null) {
@@ -330,4 +398,35 @@ class AhmuAppViewModel(application: Application) : AndroidViewModel(application)
         val next = ScheduleCalculator.findCurrentOrNextCourse(todayCourses.value, LocalDateTime.now())
         LiveClassNotificationManager.updateClassReminder(getApplication(), next)
     }
+
+    private fun decodeWallpaper(context: Context, rawUri: String): WallpaperDecoded? = runCatching {
+        val uri = Uri.parse(rawUri)
+        val source = ImageDecoder.createSource(context.contentResolver, uri)
+        val bmp = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+            val maxDim = 1920
+            val w = info.size.width
+            val h = info.size.height
+            if (w > maxDim || h > maxDim) {
+                val scale = maxOf(w, h) / maxDim.toFloat()
+                decoder.setTargetSize((w / scale).toInt(), (h / scale).toInt())
+            }
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+        }
+        val thumb = Bitmap.createScaledBitmap(bmp, 32, 32, true)
+        var lumSum = 0.0
+        val pixels = IntArray(32 * 32)
+        thumb.getPixels(pixels, 0, 32, 0, 0, 32, 32)
+        thumb.recycle()
+        for (px in pixels) {
+            val r = ((px shr 16) and 0xFF) / 255.0
+            val g = ((px shr 8) and 0xFF) / 255.0
+            val b = (px and 0xFF) / 255.0
+            lumSum += 0.2126 * r + 0.7152 * g + 0.0722 * b
+        }
+        WallpaperDecoded(
+            uri = rawUri,
+            imageBitmap = bmp.asImageBitmap(),
+            averageLuminance = (lumSum / pixels.size).toFloat()
+        )
+    }.getOrNull()
 }

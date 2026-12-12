@@ -1,9 +1,6 @@
 package com.haoan.ahmujw.ui.navigation
 
 import android.app.Activity
-import android.graphics.Bitmap
-import android.graphics.ImageDecoder
-import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
@@ -42,7 +39,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -58,13 +54,11 @@ import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
@@ -109,16 +103,9 @@ import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.colorControls
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.shadow.Shadow
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import kotlin.math.roundToInt
-
-private data class WallpaperDecoded(
-    val bitmap: Bitmap,
-    val averageLuminance: Float
-)
 
 private data class SubNavEntry(
     val route: SubRoute,
@@ -213,46 +200,11 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
     val effectiveGlass = rememberEffectiveGlassLevel(preferences.glassLevel)
     SideEffect { com.haoan.ahmujw.ui.components.GlassStyle.blur = preferences.glassBlur }
     val isDark = isDarkPalette(preferences.themeMode)
-    val context = LocalContext.current
     val density = LocalDensity.current
     val haptics = LocalHapticFeedback.current
     val view = LocalView.current
 
-    val wallpaperDecoded by produceState<WallpaperDecoded?>(initialValue = null, preferences.customBgUri) {
-        val rawUri = preferences.customBgUri
-        if (rawUri.isBlank()) {
-            value = null
-            return@produceState
-        }
-        value = withContext(Dispatchers.IO) {
-            runCatching {
-                val uri = Uri.parse(rawUri)
-                val source = ImageDecoder.createSource(context.contentResolver, uri)
-                val bmp = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
-                    val maxDim = 1920
-                    val w = info.size.width
-                    val h = info.size.height
-                    if (w > maxDim || h > maxDim) {
-                        val scale = maxOf(w, h) / maxDim.toFloat()
-                        decoder.setTargetSize((w / scale).toInt(), (h / scale).toInt())
-                    }
-                    decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-                }
-                val thumb = Bitmap.createScaledBitmap(bmp, 32, 32, true)
-                var lumSum = 0.0
-                val pixels = IntArray(32 * 32)
-                thumb.getPixels(pixels, 0, 32, 0, 0, 32, 32)
-                thumb.recycle()
-                for (px in pixels) {
-                    val r = ((px shr 16) and 0xFF) / 255.0
-                    val g = ((px shr 8) and 0xFF) / 255.0
-                    val b = (px and 0xFF) / 255.0
-                    lumSum += 0.2126 * r + 0.7152 * g + 0.0722 * b
-                }
-                WallpaperDecoded(bmp, (lumSum / pixels.size).toFloat())
-            }.getOrNull()
-        }
-    }
+    val wallpaperDecoded by viewModel.wallpaperDecoded.collectAsState()
 
     val activePageKey = when (activeTab) {
         MainTab.TODAY -> "today"
@@ -345,7 +297,7 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                             )
                         }
                         Image(
-                            bitmap = wallpaperDecoded!!.bitmap.asImageBitmap(),
+                            bitmap = wallpaperDecoded!!.imageBitmap,
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
                             alpha = preferences.bgOpacity,
