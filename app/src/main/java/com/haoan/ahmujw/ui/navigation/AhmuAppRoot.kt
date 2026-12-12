@@ -692,14 +692,16 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                     val useMorphGlass = effectiveGlass != GlassLevel.OFF
 
                     val shellAlpha = if (hasSourceProxy) 1f else (p / 0.08f).coerceIn(0f, 1f)
-                    // Staggered crossfade tuned for fast-out easing:
-                    // Open: live liquid-glass source card expands pure at 100% (p 0..0.30),
-                    //       subpage fades IN (p 0.30..0.62) while source fades OUT slightly later (p 0.40..0.72).
-                    // Close: exact reverse — subpage fades out by p=0.30 so the entire final landing glides
-                    //        in as the pure live liquid-glass card with zero solid-white flash.
-                    val sourceAlpha = (1f - (p - 0.40f) / 0.32f).coerceIn(0f, 1f)
+                    // Tight staggered crossfade tuned for fast-out easing + translucent Type 2 subpage:
+                    // Open: source card expands pure (p 0..0.16) -> fades out briskly (p 0.16..0.38)
+                    //       so it is 100% gone BEFORE subpage becomes clear (p 0.28..0.54) — zero ghosting!
+                    //       Bottom glass proxy shell also dissolves cleanly (p 0.34..0.58) so translucent subpage
+                    //       never pops when animation settles at p = 1.
+                    // Close: exact reverse.
+                    val sourceAlpha = (1f - (p - 0.16f) / 0.22f).coerceIn(0f, 1f)
+                    val morphShellAlpha = (1f - (p - 0.34f) / 0.24f).coerceIn(0f, 1f)
                     val subpageAlpha = if (hasSourceProxy) {
-                        ((p - 0.30f) / 0.32f).coerceIn(0f, 1f)
+                        ((p - 0.28f) / 0.26f).coerceIn(0f, 1f)
                     } else {
                         ((p - 0.06f) / 0.24f).coerceIn(0f, 1f)
                     }
@@ -724,7 +726,8 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                                 .graphicsLayer { alpha = shellAlpha }
                                 .then(activeClipMod)
                         ) {
-                            // Bottom layer: kept mounted until animation settles (p < 0.999f) to avoid mid-flight unmount hitch
+                            // Bottom layer: kept mounted until animation settles (p < 0.999f) to avoid mid-flight unmount hitch,
+                            // while smoothly dissolving via morphShellAlpha so translucent Type 2 subpage never pops at p = 1.
                             if (hasSourceProxy && p < 0.999f) {
                                 val morphCardMod = if (useMorphGlass) {
                                     // Type 1 (Settings Gear button) always has 0 blur; Type 5 main cards use cardBlur
@@ -746,6 +749,7 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                                     val morphBackdrop = if (rootEntry.route == SubRoute.SETTINGS) navBackdrop else bgBackdrop
                                     Modifier
                                         .fillMaxSize()
+                                        .graphicsLayer { alpha = morphShellAlpha }
                                         .drawBackdrop(
                                             backdrop = morphBackdrop,
                                             shape = { curShape },
@@ -765,6 +769,7 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                                 } else {
                                     Modifier
                                         .fillMaxSize()
+                                        .graphicsLayer { alpha = morphShellAlpha }
                                         .background(MaterialTheme.colorScheme.surface)
                                 }
 
