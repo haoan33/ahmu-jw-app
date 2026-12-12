@@ -128,10 +128,10 @@ private sealed interface AnchoredPopupState {
     ) : AnchoredPopupState
 }
 
-// Crisp launcher-style fast-out, slow-in (先快后慢) curve for both open and close (1.15x slower)
-private val ContainerMorphEasing = CubicBezierEasing(0.20f, 0.90f, 0.22f, 1.0f)
-private const val ContainerOpenDurationMs = 440
-private const val ContainerCloseDurationMs = 405
+// Silky launcher-style fast-out, slow-in (先快后慢) curve, 1.25x slower with clear directional travel
+private val ContainerMorphEasing = CubicBezierEasing(0.22f, 0.72f, 0.18f, 1.0f)
+private const val ContainerOpenDurationMs = 550
+private const val ContainerCloseDurationMs = 505
 private const val ScreenCornerRadiusDp = 36f
 
 @Composable
@@ -631,12 +631,17 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                     val startH = startRect.height.coerceAtLeast(1f)
                     val startWDp = with(density) { startW.toDp() }
                     val startHDp = with(density) { startH.toDp() }
-                    val curL = lerp(startRect.left, 0f, p)
-                    val curT = lerp(startRect.top, 0f, p)
-                    val curR = lerp(startRect.right, rootW, p)
-                    val curB = lerp(startRect.bottom, rootH, p)
-                    val curW = (curR - curL).coerceAtLeast(1f)
-                    val curH = (curB - curT).coerceAtLeast(1f)
+                    val startCx = (startRect.left + startRect.right) / 2f
+                    val startCy = (startRect.top + startRect.bottom) / 2f
+                    // Decouple center travel (lags slightly behind size expansion) so upper vs. lower cards
+                    // visibly bloom from / home back to their own distinct positions instead of snapping to center
+                    val pPos = (p * p * 0.45f + p * 0.55f).coerceIn(0f, 1f)
+                    val curW = lerp(startW, rootW, p).coerceAtLeast(1f)
+                    val curH = lerp(startH, rootH, p).coerceAtLeast(1f)
+                    val curCx = lerp(startCx, rootW / 2f, pPos)
+                    val curCy = lerp(startCy, rootH / 2f, pPos)
+                    val curL = (curCx - curW / 2f).coerceIn(0f, (rootW - curW).coerceAtLeast(0f))
+                    val curT = (curCy - curH / 2f).coerceIn(0f, (rootH - curH).coerceAtLeast(0f))
                     val curCornerDp = lerp(rootEntry.cornerRadiusDp, ScreenCornerRadiusDp, p).dp
                     val curShape = RoundedCornerShape(curCornerDp)
                     val activeClipMod = if (p < 0.999f) Modifier.clip(curShape) else Modifier
