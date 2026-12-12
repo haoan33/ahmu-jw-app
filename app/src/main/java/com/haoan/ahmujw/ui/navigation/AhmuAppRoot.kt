@@ -6,6 +6,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -170,7 +171,8 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
     var activeTab by remember { mutableStateOf(MainTab.TODAY) }
     val subStack = remember { mutableStateListOf<SubNavEntry>() }
     var isSubClosing by remember { mutableStateOf(false) }
-    val morphProgress = remember { Animatable(0f) }
+    // Linear time progress (0..1) so spatial easing and opacity crossfade timing are decoupled
+    val morphTime = remember { Animatable(0f) }
     var rootSize by remember { mutableStateOf(IntSize.Zero) }
     var activePopup by remember { mutableStateOf<AnchoredPopupState?>(null) }
 
@@ -203,14 +205,14 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
         if (subStack.isNotEmpty() && !isSubClosing) {
             // Let the first-tap subpage composition/layout commit on frame 0 before starting the clock
             withFrameNanos { }
-            morphProgress.animateTo(
+            morphTime.animateTo(
                 targetValue = 1f,
-                animationSpec = tween(durationMillis = ContainerOpenDurationMs, easing = ContainerMorphEasing)
+                animationSpec = tween(durationMillis = ContainerOpenDurationMs, easing = LinearEasing)
             )
         } else if (isSubClosing) {
-            morphProgress.animateTo(
+            morphTime.animateTo(
                 targetValue = 0f,
-                animationSpec = tween(durationMillis = ContainerCloseDurationMs, easing = ContainerMorphEasing)
+                animationSpec = tween(durationMillis = ContainerCloseDurationMs, easing = LinearEasing)
             )
             subStack.clear()
             isSubClosing = false
@@ -276,8 +278,9 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
         }
     }
 
-    val p = morphProgress.value.coerceIn(0f, 1f)
-    val subVisible = subStack.isNotEmpty() || p > 0.005f
+    val t = morphTime.value.coerceIn(0f, 1f)
+    val p = ContainerMorphEasing.transform(t).coerceIn(0f, 1f)
+    val subVisible = subStack.isNotEmpty() || t > 0.005f
     val firstSub = subStack.firstOrNull()
     val hiddenSourceRoute = if (
         firstSub?.sourceBounds != null &&
@@ -691,18 +694,16 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                     val hasSourceProxy = rootEntry.sourceContent != null
                     val useMorphGlass = effectiveGlass != GlassLevel.OFF
 
-                    val shellAlpha = if (hasSourceProxy) 1f else (p / 0.08f).coerceIn(0f, 1f)
-                    // Tight staggered crossfade tuned for fast-out easing + translucent Type 2 subpage:
-                    // Open: source card expands pure (p 0..0.16) -> fades out briskly (p 0.16..0.38)
-                    //       so it is 100% gone BEFORE subpage becomes clear (p 0.28..0.54) — zero ghosting!
-                    //       Bottom glass proxy shell also dissolves cleanly (p 0.34..0.58) so translucent subpage
-                    //       never pops when animation settles at p = 1.
-                    // Close: exact reverse.
-                    val sourceAlpha = (1f - (p - 0.16f) / 0.22f).coerceIn(0f, 1f)
+                    val shellAlpha = if (hasSourceProxy) 1f else (t / 0.08f).coerceIn(0f, 1f)
+                    // Opacity crossfades are driven by linear time `t` (NOT fast-out spatial `p`) so the dissolve
+                    // always spans a generous ~140-155ms (10-18 smooth frames) instead of getting compressed into 2 frames.
+                    val sourceFadeRaw = ((t - 0.10f) / 0.24f).coerceIn(0f, 1f)
+                    val sourceAlpha = 1f - FastOutSlowInEasing.transform(sourceFadeRaw)
+                    val subFadeRaw = ((t - 0.18f) / 0.28f).coerceIn(0f, 1f)
                     val subpageAlpha = if (hasSourceProxy) {
-                        ((p - 0.28f) / 0.26f).coerceIn(0f, 1f)
+                        FastOutSlowInEasing.transform(subFadeRaw)
                     } else {
-                        ((p - 0.06f) / 0.24f).coerceIn(0f, 1f)
+                        ((t - 0.04f) / 0.22f).coerceIn(0f, 1f)
                     }
                     // Strictly complementary to subpageAlpha so the glass proxy and translucent subpage
                     // never double-stack into an opaque white flash during crossfade.
