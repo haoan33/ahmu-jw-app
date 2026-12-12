@@ -85,6 +85,7 @@ import com.haoan.ahmujw.ui.components.isDarkPalette
 import com.haoan.ahmujw.ui.components.kyant.LiquidBottomTab
 import com.haoan.ahmujw.ui.components.kyant.LiquidBottomTabs
 import com.haoan.ahmujw.ui.components.rememberEffectiveGlassLevel
+import com.haoan.ahmujw.ui.components.softBoxShadow
 import com.haoan.ahmujw.ui.screens.CountdownsScreen
 import com.haoan.ahmujw.ui.screens.ElectiveStatusScreen
 import com.haoan.ahmujw.ui.screens.EmptyRoomsScreen
@@ -809,13 +810,11 @@ private fun AnchoredLiquidGlassPopupOverlay(
         } else {
             val shape = RoundedCornerShape(24.dp)
             Modifier
-                .then(
-                    com.haoan.ahmujw.ui.components.softBoxShadow(
-                        shape = shape,
-                        blurRadius = 28.dp,
-                        offsetY = 10.dp,
-                        color = if (isDark) Color.Black.copy(alpha = 0.45f) else Color(0xFF0F172A).copy(alpha = 0.14f)
-                    )
+                .softBoxShadow(
+                    shape = shape,
+                    blurRadius = 28.dp,
+                    offsetY = 10.dp,
+                    color = if (isDark) Color.Black.copy(alpha = 0.45f) else Color(0xFF0F172A).copy(alpha = 0.14f)
                 )
                 .clip(shape)
                 .background(MaterialTheme.colorScheme.surface)
