@@ -2,6 +2,7 @@ package com.haoan.ahmujw.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -182,16 +183,17 @@ fun ScheduleScreen(
         modifier = Modifier
             .fillMaxSize()
             .statusBarsPadding()
-            .padding(top = 12.dp)
+            .padding(top = 14.dp)
     ) {
-        // Larger Header Title + generous line spacing (left/right/本周 pill removed cleanly!)
+        // Aligned with Today/Grades/Mine header (top = 14.dp, horizontal = 16.dp) with no rounded clip cutting off text
         Column(
             modifier = Modifier
                 .padding(horizontal = 16.dp)
                 .onGloballyPositioned { weekTriggerBounds = it.boundsInRoot() }
-                .clip(RoundedCornerShape(14.dp))
-                .clickable { onOpenWeekPopup(weekTriggerBounds, selectedWeek) }
-                .padding(vertical = 2.dp)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null
+                ) { onOpenWeekPopup(weekTriggerBounds, selectedWeek) }
         ) {
             Text(
                 text = "第 ${pagerState.currentPage + 1} 周课表 ▾",
@@ -294,18 +296,36 @@ fun ScheduleScreen(
                                 ) {
                                     Text(
                                         text = "${period.unit}",
+                                        maxLines = 1,
+                                        softWrap = false,
                                         style = TextStyle(
                                             fontSize = 11.sp,
+                                            lineHeight = 13.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = headerTextColor,
                                             shadow = headerShadow
                                         )
                                     )
+                                    Spacer(modifier = Modifier.height(1.dp))
                                     Text(
                                         text = period.startTime,
+                                        maxLines = 1,
+                                        softWrap = false,
                                         style = TextStyle(
                                             fontSize = 8.5.sp,
+                                            lineHeight = 10.sp,
                                             color = axisTextColor,
+                                            shadow = headerShadow
+                                        )
+                                    )
+                                    Text(
+                                        text = period.endTime,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        style = TextStyle(
+                                            fontSize = 8.5.sp,
+                                            lineHeight = 10.sp,
+                                            color = axisTextColor.copy(alpha = axisTextColor.alpha * 0.78f),
                                             shadow = headerShadow
                                         )
                                     )
