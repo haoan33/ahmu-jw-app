@@ -237,8 +237,8 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
 
     if (!view.isInEditMode) {
         val statusIconLight = subStack.isEmpty() && preferLightHeaderInk
-        SideEffect {
-            val window = (view.context as? Activity)?.window ?: return@SideEffect
+        LaunchedEffect(statusIconLight, isDark) {
+            val window = (view.context as? Activity)?.window ?: return@LaunchedEffect
             val controller = WindowCompat.getInsetsController(window, view)
             controller.isAppearanceLightStatusBars = if (isDark) false else !statusIconLight
             controller.isAppearanceLightNavigationBars = !isDark
@@ -259,8 +259,10 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
     val p = morphProgress.value.coerceIn(0f, 1f)
     val subVisible = subStack.isNotEmpty() || p > 0.005f
     val firstSub = subStack.firstOrNull()
-    val hideThreshold = if (firstSub?.sourceContent != null) 0.002f else 0.06f
-    val hiddenSourceRoute = if (p > hideThreshold && firstSub?.sourceBounds != null) {
+    val hiddenSourceRoute = if (
+        firstSub?.sourceBounds != null &&
+        (firstSub.sourceContent != null || p > 0.06f)
+    ) {
         firstSub.route
     } else null
 
@@ -631,16 +633,15 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                     val startH = startRect.height.coerceAtLeast(1f)
                     val startWDp = with(density) { startW.toDp() }
                     val startHDp = with(density) { startH.toDp() }
-                    val startCx = (startRect.left + startRect.right) / 2f
                     val startCy = (startRect.top + startRect.bottom) / 2f
-                    // Decouple center travel (lags slightly behind size expansion) so upper vs. lower cards
-                    // visibly bloom from / home back to their own distinct positions instead of snapping to center
-                    val pPos = (p * p * 0.45f + p * 0.55f).coerceIn(0f, 1f)
-                    val curW = lerp(startW, rootW, p).coerceAtLeast(1f)
+                    // Smooth horizontal interpolation (zero edge-clamping kink) + slightly lagged vertical center
+                    // so stacked cards (e.g. Empty Rooms vs. Study Plan) clearly separate along Y
+                    val pPosY = (p * p * 0.35f + p * 0.65f).coerceIn(0f, 1f)
+                    val curL = lerp(startRect.left, 0f, p)
+                    val curR = lerp(startRect.right, rootW, p)
+                    val curW = (curR - curL).coerceAtLeast(1f)
                     val curH = lerp(startH, rootH, p).coerceAtLeast(1f)
-                    val curCx = lerp(startCx, rootW / 2f, pPos)
-                    val curCy = lerp(startCy, rootH / 2f, pPos)
-                    val curL = (curCx - curW / 2f).coerceIn(0f, (rootW - curW).coerceAtLeast(0f))
+                    val curCy = lerp(startCy, rootH / 2f, pPosY)
                     val curT = (curCy - curH / 2f).coerceIn(0f, (rootH - curH).coerceAtLeast(0f))
                     val curCornerDp = lerp(rootEntry.cornerRadiusDp, ScreenCornerRadiusDp, p).dp
                     val curShape = RoundedCornerShape(curCornerDp)
@@ -683,8 +684,8 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                                 .graphicsLayer { alpha = shellAlpha }
                                 .then(activeClipMod)
                         ) {
-                            // Bottom layer: live Liquid Glass card surface + real source widget magnifying/shrinking
-                            if (hasSourceProxy && p < 0.76f) {
+                            // Bottom layer: kept mounted until animation settles (p < 0.999f) to avoid mid-flight unmount hitch
+                            if (hasSourceProxy && p < 0.999f) {
                                 val morphCardMod = if (useMorphGlass) {
                                     val blurLevel = com.haoan.ahmujw.ui.components.GlassStyle.blur
                                     val blurDp = blurLevel * (if (effectiveGlass == GlassLevel.FULL) 36f else 18f)
