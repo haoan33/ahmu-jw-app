@@ -108,7 +108,8 @@ import kotlin.math.sin
 private data class SubNavEntry(
     val route: SubRoute,
     val sourceBounds: Rect?,
-    val cornerRadiusDp: Float = 22f
+    val cornerRadiusDp: Float = 22f,
+    val sourceContent: (@Composable () -> Unit)? = null
 )
 
 private sealed interface AnchoredPopupState {
@@ -126,10 +127,10 @@ private sealed interface AnchoredPopupState {
     ) : AnchoredPopupState
 }
 
-// Crisp launcher-style fast-out, slow-in (先快后慢) curve for both open and close
+// Crisp launcher-style fast-out, slow-in (先快后慢) curve for both open and close (1.15x slower)
 private val ContainerMorphEasing = CubicBezierEasing(0.20f, 0.90f, 0.22f, 1.0f)
-private const val ContainerOpenDurationMs = 380
-private const val ContainerCloseDurationMs = 350
+private const val ContainerOpenDurationMs = 440
+private const val ContainerCloseDurationMs = 405
 private const val ScreenCornerRadiusDp = 36f
 
 @Composable
@@ -160,9 +161,21 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
     var rootSize by remember { mutableStateOf(IntSize.Zero) }
     var activePopup by remember { mutableStateOf<AnchoredPopupState?>(null) }
 
-    val openSub: (SubRoute, Rect?, Float) -> Unit = { route, bounds, cornerDp ->
+    fun openSub(
+        route: SubRoute,
+        bounds: Rect? = null,
+        cornerDp: Float = 22f,
+        sourceContent: (@Composable () -> Unit)? = null
+    ) {
         isSubClosing = false
-        subStack.add(SubNavEntry(route = route, sourceBounds = bounds, cornerRadiusDp = cornerDp))
+        subStack.add(
+            SubNavEntry(
+                route = route,
+                sourceBounds = bounds,
+                cornerRadiusDp = cornerDp,
+                sourceContent = sourceContent
+            )
+        )
     }
 
     val closeTopSub: () -> Unit = {
@@ -242,8 +255,10 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
 
     val p = morphProgress.value.coerceIn(0f, 1f)
     val subVisible = subStack.isNotEmpty() || p > 0.005f
-    val hiddenSourceRoute = if (p > 0.06f && subStack.firstOrNull()?.sourceBounds != null) {
-        subStack.firstOrNull()?.route
+    val firstSub = subStack.firstOrNull()
+    val hideThreshold = if (firstSub?.sourceContent != null) 0.002f else 0.06f
+    val hiddenSourceRoute = if (p > hideThreshold && firstSub?.sourceBounds != null) {
+        firstSub.route
     } else null
 
     Box(
@@ -347,7 +362,7 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                             preferLightHeaderInk = preferLightHeaderInk,
                             hiddenSourceRoute = hiddenSourceRoute,
                             onNavigateTab = { activeTab = it },
-                            onNavigateSubWithBounds = { route, bounds -> openSub(route, bounds, 22f) },
+                            onNavigateSubWithBounds = { route, bounds, content -> openSub(route, bounds, 22f, content) },
                             onReloginClick = { viewModel.openLogin(LoginChannel.JWWX_MOBILE) }
                         )
                         MainTab.SCHEDULE -> ScheduleScreen(
@@ -386,7 +401,7 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                             useGlassOnPage = hasWallpaperOnPage,
                             preferLightHeaderInk = preferLightHeaderInk,
                             hiddenSourceRoute = hiddenSourceRoute,
-                            onNavigateSubWithBounds = { route, bounds, cornerDp -> openSub(route, bounds, cornerDp) },
+                            onNavigateSubWithBounds = { route, bounds, cornerDp, content -> openSub(route, bounds, cornerDp, content) },
                             onOpenLogin = viewModel::openLogin,
                             onLogout = viewModel::logout
                         )
@@ -609,6 +624,10 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                 }
 
                 if (startRect != null) {
+                    val startW = startRect.width.coerceAtLeast(1f)
+                    val startH = startRect.height.coerceAtLeast(1f)
+                    val startWDp = with(density) { startW.toDp() }
+                    val startHDp = with(density) { startH.toDp() }
                     val curL = lerp(startRect.left, 0f, p)
                     val curT = lerp(startRect.top, 0f, p)
                     val curR = lerp(startRect.right, rootW, p)
@@ -618,8 +637,29 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                     val curCornerDp = lerp(rootEntry.cornerRadiusDp, ScreenCornerRadiusDp, p).dp
                     val curShape = RoundedCornerShape(curCornerDp)
                     val activeClipMod = if (p < 0.999f) Modifier.clip(curShape) else Modifier
-                    val shellAlpha = (p / 0.08f).coerceIn(0f, 1f)
-                    val innerContentAlpha = ((p - 0.08f) / 0.28f).coerceIn(0f, 1f)
+
+                    val hasSourceProxy = rootEntry.sourceContent != null
+                    val sourceSurfaceColor = if (isDark) Color(0xE61E222B) else Color(0xE0FFFFFF)
+                    val containerBgColor = if (hasSourceProxy) {
+                        androidx.compose.ui.graphics.lerp(
+                            sourceSurfaceColor,
+                            subBgColor,
+                            (p / 0.35f).coerceIn(0f, 1f)
+                        )
+                    } else subBgColor
+
+                    val shellAlpha = if (hasSourceProxy) 1f else (p / 0.08f).coerceIn(0f, 1f)
+                    // Staggered crossfade (错位淡入淡出):
+                    // Open: source widget expands at 100% (0..0.18), subpage fades IN early (0.12..0.34),
+                    //       source fades OUT slightly later (0.18..0.44) so they overlap cleanly with zero blank flash.
+                    // Close: exact reverse (subpage shrinks -> source fades IN 0.44..0.18 -> subpage fades OUT 0.34..0.12 -> source lands 0.12..0).
+                    val sourceAlpha = (1f - (p - 0.18f) / 0.26f).coerceIn(0f, 1f)
+                    val subpageAlpha = if (hasSourceProxy) {
+                        ((p - 0.12f) / 0.22f).coerceIn(0f, 1f)
+                    } else {
+                        ((p - 0.06f) / 0.24f).coerceIn(0f, 1f)
+                    }
+                    val sourceScale = minOf(curW / startW, curH / startH).coerceIn(1f, 2.2f)
                     val contentScale = (curW / rootW).coerceIn(0.2f, 1f)
 
                     Box(
@@ -639,9 +679,30 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                                 .fillMaxSize()
                                 .graphicsLayer { alpha = shellAlpha }
                                 .then(activeClipMod)
-                                .background(subBgColor),
+                                .background(containerBgColor),
                             contentAlignment = Alignment.TopCenter
                         ) {
+                            // Bottom layer: real source widget magnifying/shrinking seamlessly with the container
+                            if (hasSourceProxy && p < 0.48f) {
+                                Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .requiredSize(startWDp, startHDp)
+                                            .graphicsLayer {
+                                                scaleX = sourceScale
+                                                scaleY = sourceScale
+                                                alpha = sourceAlpha
+                                            }
+                                    ) {
+                                        rootEntry.sourceContent?.invoke()
+                                    }
+                                }
+                            }
+
+                            // Top layer: full-screen subpage content kept mounted for 0-jank staggered fade-in/out
                             Box(
                                 modifier = Modifier
                                     .requiredSize(rootWDp, rootHDp)
@@ -649,7 +710,7 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                                         scaleX = contentScale
                                         scaleY = contentScale
                                         transformOrigin = TransformOrigin(0.5f, 0f)
-                                        alpha = innerContentAlpha
+                                        alpha = subpageAlpha
                                     }
                             ) {
                                 subpageContent()

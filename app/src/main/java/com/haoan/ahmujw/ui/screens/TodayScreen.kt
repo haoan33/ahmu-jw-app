@@ -77,7 +77,7 @@ fun TodayScreen(
     preferLightHeaderInk: Boolean,
     hiddenSourceRoute: SubRoute? = null,
     onNavigateTab: (MainTab) -> Unit,
-    onNavigateSubWithBounds: (SubRoute, Rect?) -> Unit,
+    onNavigateSubWithBounds: (SubRoute, Rect?, (@Composable () -> Unit)?) -> Unit,
     onReloginClick: () -> Unit
 ) {
     val isDark = isDarkPalette(preferences.themeMode)
@@ -456,7 +456,7 @@ fun TodayScreen(
                         modifier = Modifier
                             .weight(1f)
                             .alpha(if (hiddenSourceRoute == SubRoute.EMPTY_ROOMS) 0f else 1f),
-                        onClickWithBounds = { rect -> onNavigateSubWithBounds(SubRoute.EMPTY_ROOMS, rect) }
+                        onClickWithBounds = { rect, content -> onNavigateSubWithBounds(SubRoute.EMPTY_ROOMS, rect, content) }
                     )
                     HomeShortcutTile(
                         title = "成绩与绩点",
@@ -467,7 +467,7 @@ fun TodayScreen(
                         preferences = preferences,
                         useGlassOnPage = useGlassOnPage,
                         modifier = Modifier.weight(1f),
-                        onClickWithBounds = { _ -> onNavigateTab(MainTab.GRADES) }
+                        onClickWithBounds = { _, _ -> onNavigateTab(MainTab.GRADES) }
                     )
                 }
                 Row(
@@ -485,7 +485,7 @@ fun TodayScreen(
                         modifier = Modifier
                             .weight(1f)
                             .alpha(if (hiddenSourceRoute == SubRoute.STUDY_PLAN) 0f else 1f),
-                        onClickWithBounds = { rect -> onNavigateSubWithBounds(SubRoute.STUDY_PLAN, rect) }
+                        onClickWithBounds = { rect, content -> onNavigateSubWithBounds(SubRoute.STUDY_PLAN, rect, content) }
                     )
                     HomeShortcutTile(
                         title = "考试与校历",
@@ -498,7 +498,7 @@ fun TodayScreen(
                         modifier = Modifier
                             .weight(1f)
                             .alpha(if (hiddenSourceRoute == SubRoute.EXAMS_CALENDAR) 0f else 1f),
-                        onClickWithBounds = { rect -> onNavigateSubWithBounds(SubRoute.EXAMS_CALENDAR, rect) }
+                        onClickWithBounds = { rect, content -> onNavigateSubWithBounds(SubRoute.EXAMS_CALENDAR, rect, content) }
                     )
                 }
             }
@@ -513,17 +513,7 @@ fun TodayScreen(
                 }.sortedBy { it.second }
             }
 
-            GlassCard(
-                modifier = Modifier
-                    .onGloballyPositioned { countdownBounds = it.boundsInRoot() }
-                    .alpha(if (hiddenSourceRoute == SubRoute.COUNTDOWNS) 0f else 1f),
-                backdrop = backdrop,
-                glassLevel = effectiveGlass,
-                themeMode = preferences.themeMode,
-                useGlassOnCard = useGlassOnPage,
-                cornerRadius = 22.dp,
-                onClick = { onNavigateSubWithBounds(SubRoute.COUNTDOWNS, countdownBounds) }
-            ) {
+            val countdownBody: @Composable () -> Unit = {
                 Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
@@ -587,6 +577,20 @@ fun TodayScreen(
                     }
                 }
             }
+
+            GlassCard(
+                modifier = Modifier
+                    .onGloballyPositioned { countdownBounds = it.boundsInRoot() }
+                    .alpha(if (hiddenSourceRoute == SubRoute.COUNTDOWNS) 0f else 1f),
+                backdrop = backdrop,
+                glassLevel = effectiveGlass,
+                themeMode = preferences.themeMode,
+                useGlassOnCard = useGlassOnPage,
+                cornerRadius = 22.dp,
+                onClick = { onNavigateSubWithBounds(SubRoute.COUNTDOWNS, countdownBounds, countdownBody) }
+            ) {
+                countdownBody()
+            }
         }
     }
 
@@ -608,19 +612,11 @@ private fun HomeShortcutTile(
     preferences: AppPreferences,
     useGlassOnPage: Boolean,
     modifier: Modifier = Modifier,
-    onClickWithBounds: (Rect?) -> Unit
+    onClickWithBounds: (Rect?, @Composable () -> Unit) -> Unit
 ) {
     var bounds by remember { mutableStateOf<Rect?>(null) }
 
-    GlassCard(
-        modifier = modifier.onGloballyPositioned { bounds = it.boundsInRoot() },
-        backdrop = backdrop,
-        glassLevel = effectiveGlass,
-        themeMode = preferences.themeMode,
-        useGlassOnCard = useGlassOnPage,
-        cornerRadius = 22.dp,
-        onClick = { onClickWithBounds(bounds) }
-    ) {
+    val tileBody: @Composable () -> Unit = {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -645,6 +641,18 @@ private fun HomeShortcutTile(
                 )
             }
         }
+    }
+
+    GlassCard(
+        modifier = modifier.onGloballyPositioned { bounds = it.boundsInRoot() },
+        backdrop = backdrop,
+        glassLevel = effectiveGlass,
+        themeMode = preferences.themeMode,
+        useGlassOnCard = useGlassOnPage,
+        cornerRadius = 22.dp,
+        onClick = { onClickWithBounds(bounds, tileBody) }
+    ) {
+        tileBody()
     }
 }
 

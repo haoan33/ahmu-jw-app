@@ -72,7 +72,7 @@ fun MineScreen(
     useGlassOnPage: Boolean,
     preferLightHeaderInk: Boolean,
     hiddenSourceRoute: SubRoute? = null,
-    onNavigateSubWithBounds: (SubRoute, Rect?, Float) -> Unit,
+    onNavigateSubWithBounds: (SubRoute, Rect?, Float, (@Composable () -> Unit)?) -> Unit,
     onOpenLogin: (LoginChannel) -> Unit,
     onLogout: (Boolean) -> Unit
 ) {
@@ -205,17 +205,7 @@ fun MineScreen(
 
             // Standalone non-home entry
             item {
-                GlassCard(
-                    modifier = Modifier
-                        .onGloballyPositioned { electiveBounds = it.boundsInRoot() }
-                        .alpha(if (hiddenSourceRoute == SubRoute.ELECTIVE) 0f else 1f),
-                    backdrop = backdrop,
-                    glassLevel = effectiveGlass,
-                    themeMode = preferences.themeMode,
-                    useGlassOnCard = useGlassOnPage,
-                    cornerRadius = 22.dp,
-                    onClick = { onNavigateSubWithBounds(SubRoute.ELECTIVE, electiveBounds, 22f) }
-                ) {
+                val electiveBody: @Composable () -> Unit = {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -233,6 +223,19 @@ fun MineScreen(
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                }
+                GlassCard(
+                    modifier = Modifier
+                        .onGloballyPositioned { electiveBounds = it.boundsInRoot() }
+                        .alpha(if (hiddenSourceRoute == SubRoute.ELECTIVE) 0f else 1f),
+                    backdrop = backdrop,
+                    glassLevel = effectiveGlass,
+                    themeMode = preferences.themeMode,
+                    useGlassOnCard = useGlassOnPage,
+                    cornerRadius = 22.dp,
+                    onClick = { onNavigateSubWithBounds(SubRoute.ELECTIVE, electiveBounds, 22f, electiveBody) }
+                ) {
+                    electiveBody()
                 }
             }
 
@@ -286,8 +289,18 @@ fun MineScreen(
         }
 
         // Top-right Gear floating Liquid Glass button (sibling of LazyColumn -> NEVER cycles!)
+        val gearBody: @Composable () -> Unit = {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = AhmuIcons.Gear,
+                    contentDescription = "设置",
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
         GlassCircleButton(
-            onClick = { onNavigateSubWithBounds(SubRoute.SETTINGS, gearBounds, 22f) },
+            onClick = { onNavigateSubWithBounds(SubRoute.SETTINGS, gearBounds, 22f, gearBody) },
             backdrop = mineButtonBackdrop,
             glassLevel = effectiveGlass,
             themeMode = preferences.themeMode,
@@ -299,12 +312,7 @@ fun MineScreen(
                 .onGloballyPositioned { gearBounds = it.boundsInRoot() }
                 .alpha(if (hiddenSourceRoute == SubRoute.SETTINGS) 0f else 1f)
         ) {
-            Icon(
-                imageVector = AhmuIcons.Gear,
-                contentDescription = "设置",
-                tint = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.size(20.dp)
-            )
+            gearBody()
         }
 
         // Bottom-right Logout floating Liquid Glass button above bottom tabs
