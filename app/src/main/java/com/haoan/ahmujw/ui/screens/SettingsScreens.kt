@@ -7,6 +7,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,6 +35,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -48,6 +50,8 @@ import com.haoan.ahmujw.ui.auth.LoginChannel
 import com.haoan.ahmujw.ui.components.AhmuIcons
 import com.haoan.ahmujw.ui.components.isDarkPalette
 import com.haoan.ahmujw.ui.components.kyant.LiquidSlider
+import com.haoan.ahmujw.ui.components.softBoxShadow
+import com.haoan.ahmujw.ui.components.softCardSurface
 import com.haoan.ahmujw.ui.state.SubRoute
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -65,6 +69,7 @@ fun SettingsHomeScreen(
     onNavigateSub: (SubRoute) -> Unit,
     onBack: () -> Unit
 ) {
+    val isDark = isDarkPalette(preferences.themeMode)
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -88,8 +93,7 @@ fun SettingsHomeScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(MaterialTheme.colorScheme.surface)
+                        .softCardSurface(cornerRadius = 22.dp, isDark = isDark)
                         .padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -111,6 +115,7 @@ fun SettingsHomeScreen(
                 SettingNavRow(
                     title = "作息与每日节数",
                     valueText = "${preferences.dailyUnits} 节制",
+                    isDark = isDark,
                     onClick = { onNavigateSub(SubRoute.SETTINGS_BELLS) }
                 )
             }
@@ -119,6 +124,7 @@ fun SettingsHomeScreen(
                 SettingNavRow(
                     title = "自定义背景",
                     valueText = if (preferences.customBgUri.isNotBlank()) "已设置" else "默认纯白",
+                    isDark = isDark,
                     onClick = { onNavigateSub(SubRoute.SETTINGS_BG) }
                 )
             }
@@ -128,8 +134,7 @@ fun SettingsHomeScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(MaterialTheme.colorScheme.surface)
+                        .softCardSurface(cornerRadius = 22.dp, isDark = isDark)
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
@@ -158,11 +163,16 @@ fun SettingsHomeScreen(
             // Glass blur strength (clear glass ... frosted glass)
             item {
                 val blurBackdrop = rememberLayerBackdrop()
-                val isLightTheme = !isDarkPalette(preferences.themeMode)
+                val isLightTheme = !isDark
+                val cardShape = RoundedCornerShape(22.dp)
+                val borderCol = if (isDark) Color.White.copy(alpha = 0.07f) else Color(0xFF0F172A).copy(alpha = 0.06f)
+                val shadowCol = if (isDark) Color.Black.copy(alpha = 0.32f) else Color(0xFF0F172A).copy(alpha = 0.055f)
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(22.dp))
+                        .softBoxShadow(cardShape, if (isDark) 20.dp else 16.dp, offsetY = if (isDark) 6.dp else 4.dp, color = shadowCol)
+                        .clip(cardShape)
+                        .border(1.dp, borderCol, cardShape)
                 ) {
                     Box(
                         modifier = Modifier
@@ -209,8 +219,7 @@ fun SettingsHomeScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(MaterialTheme.colorScheme.surface)
+                        .softCardSurface(cornerRadius = 22.dp, isDark = isDark)
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
@@ -243,13 +252,13 @@ fun SettingsHomeScreen(
 private fun SettingNavRow(
     title: String,
     valueText: String,
+    isDark: Boolean,
     onClick: () -> Unit
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
-            .background(MaterialTheme.colorScheme.surface)
+            .softCardSurface(cornerRadius = 22.dp, isDark = isDark)
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -285,6 +294,7 @@ fun SettingsBellsScreen(
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
+    val isDark = isDarkPalette(preferences.themeMode)
     val resolved = BellScheduleDefaults.resolvePeriods(preferences.customBellPeriods) +
         listOf(BellPeriod(14, "23:10", "23:50"))
     val activePeriods = resolved.take(preferences.dailyUnits.coerceIn(10, 14))
@@ -320,8 +330,7 @@ fun SettingsBellsScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(MaterialTheme.colorScheme.surface)
+                        .softCardSurface(cornerRadius = 22.dp, isDark = isDark)
                         .padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -360,8 +369,7 @@ fun SettingsBellsScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(MaterialTheme.colorScheme.surface)
+                        .softCardSurface(cornerRadius = 16.dp, isDark = isDark)
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -486,8 +494,7 @@ fun SettingsBackgroundScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(MaterialTheme.colorScheme.surface)
+                        .softCardSurface(cornerRadius = 22.dp, isDark = isDarkPalette(preferences.themeMode))
                         .padding(16.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
@@ -515,11 +522,17 @@ fun SettingsBackgroundScreen(
 
             item {
                 val sliderBgBackdrop = rememberLayerBackdrop()
-                val isLight = !isDarkPalette(preferences.themeMode)
+                val isDark = isDarkPalette(preferences.themeMode)
+                val isLight = !isDark
+                val cardShape = RoundedCornerShape(22.dp)
+                val borderCol = if (isDark) Color.White.copy(alpha = 0.07f) else Color(0xFF0F172A).copy(alpha = 0.06f)
+                val shadowCol = if (isDark) Color.Black.copy(alpha = 0.32f) else Color(0xFF0F172A).copy(alpha = 0.055f)
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(22.dp))
+                        .softBoxShadow(cardShape, if (isDark) 20.dp else 16.dp, offsetY = if (isDark) 6.dp else 4.dp, color = shadowCol)
+                        .clip(cardShape)
+                        .border(1.dp, borderCol, cardShape)
                 ) {
                     // Sibling background layer ONLY — never wrap LiquidSlider inside its own backdrop!
                     Box(
@@ -574,8 +587,7 @@ fun SettingsBackgroundScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(MaterialTheme.colorScheme.surface)
+                        .softCardSurface(cornerRadius = 22.dp, isDark = isDarkPalette(preferences.themeMode))
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -650,8 +662,7 @@ fun ElectiveStatusScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(MaterialTheme.colorScheme.surface)
+                    .softCardSurface(cornerRadius = 22.dp, isDark = isDarkPalette(preferences.themeMode))
                     .padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {

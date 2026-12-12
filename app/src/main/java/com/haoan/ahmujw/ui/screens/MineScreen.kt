@@ -335,7 +335,7 @@ fun MineScreen(
                             lens(16f.dp.toPx(), 32f.dp.toPx(), depthEffect = true)
                         },
                         highlight = null,
-                        shadow = { GlassShadow(radius = 20.dp, color = Color.Black.copy(alpha = 0.20f)) },
+                        shadow = { GlassShadow(radius = 24.dp, color = if (isDark) Color.Black.copy(alpha = 0.42f) else Color(0xFF0F172A).copy(alpha = 0.14f)) },
                         onDrawSurface = {
                             drawRect(if (isDark) Color(0xFF14171D).copy(0.76f) else Color.White.copy(0.84f))
                         }
@@ -391,7 +391,7 @@ fun MineScreen(
                             lens(16f.dp.toPx(), 32f.dp.toPx(), depthEffect = true)
                         },
                         highlight = null,
-                        shadow = { GlassShadow(radius = 20.dp, color = Color.Black.copy(alpha = 0.20f)) },
+                        shadow = { GlassShadow(radius = 24.dp, color = if (isDark) Color.Black.copy(alpha = 0.42f) else Color(0xFF0F172A).copy(alpha = 0.14f)) },
                         onDrawSurface = {
                             drawRect(if (isDark) Color(0xFF14171D).copy(0.76f) else Color.White.copy(0.84f))
                         }

@@ -33,7 +33,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -45,6 +44,8 @@ import com.haoan.ahmujw.domain.model.GlassLevel
 import com.haoan.ahmujw.domain.model.StudyPlanCourse
 import com.haoan.ahmujw.ui.auth.LoginChannel
 import com.haoan.ahmujw.ui.components.GlassCard
+import com.haoan.ahmujw.ui.components.isDarkPalette
+import com.haoan.ahmujw.ui.components.softCardSurface
 import com.haoan.ahmujw.ui.theme.AhmuColors
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -99,6 +100,7 @@ fun StudyPlanScreen(
     }
 
     val scrollBackdrop = rememberLayerBackdrop()
+    val isDark = isDarkPalette(preferences.themeMode)
 
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
@@ -215,9 +217,7 @@ fun StudyPlanScreen(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .shadow(6.dp, RoundedCornerShape(22.dp), clip = false, ambientColor = Color.Black.copy(alpha = 0.08f))
-                                    .clip(RoundedCornerShape(22.dp))
-                                    .background(MaterialTheme.colorScheme.surface)
+                                    .softCardSurface(cornerRadius = 22.dp, isDark = isDark)
                             ) {
                                 group.courses.forEachIndexed { idx, course ->
                                     if (idx > 0) {
@@ -239,9 +239,7 @@ fun StudyPlanScreen(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .shadow(6.dp, RoundedCornerShape(22.dp), clip = false)
-                                    .clip(RoundedCornerShape(22.dp))
-                                    .background(MaterialTheme.colorScheme.surface)
+                                    .softCardSurface(cornerRadius = 22.dp, isDark = isDark)
                                     .padding(16.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
@@ -262,9 +260,7 @@ fun StudyPlanScreen(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .shadow(6.dp, RoundedCornerShape(22.dp), clip = false)
-                                    .clip(RoundedCornerShape(22.dp))
-                                    .background(MaterialTheme.colorScheme.surface)
+                                    .softCardSurface(cornerRadius = 22.dp, isDark = isDark)
                                     .padding(14.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {

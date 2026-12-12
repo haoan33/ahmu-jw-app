@@ -1,6 +1,7 @@
 package com.haoan.ahmujw.ui.components
 
 import android.content.Context
+import android.graphics.BlurMaskFilter
 import android.os.PowerManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -20,9 +21,16 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.addOutline
+import androidx.compose.ui.graphics.asAndroidPath
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
@@ -72,6 +80,92 @@ fun isDarkPalette(themeMode: ThemeMode): Boolean {
 }
 
 /**
+ * Draws a CSS `box-shadow`-equivalent symmetric Gaussian shadow behind any shape,
+ * replacing Android's harsh 3D elevation `.shadow(...)` which distorts with screen position.
+ */
+fun Modifier.softBoxShadow(
+    shape: Shape,
+    blurRadius: Dp,
+    offsetY: Dp = 0.dp,
+    offsetX: Dp = 0.dp,
+    color: Color
+): Modifier = this.drawWithCache {
+    if (color.alpha <= 0f || size.width <= 0f || size.height <= 0f) {
+        return@drawWithCache onDrawBehind {}
+    }
+    val blurPx = blurRadius.toPx()
+    val dx = offsetX.toPx()
+    val dy = offsetY.toPx()
+    val outline = shape.createOutline(size, layoutDirection, this)
+    val uniformRoundRect = (outline as? Outline.Rounded)?.roundRect?.takeIf { rr ->
+        rr.topLeftCornerRadius == rr.topRightCornerRadius &&
+            rr.topLeftCornerRadius == rr.bottomLeftCornerRadius &&
+            rr.topLeftCornerRadius == rr.bottomRightCornerRadius
+    }
+    val androidPath = if (uniformRoundRect == null && outline !is Outline.Rectangle) {
+        Path().apply { addOutline(outline) }.asAndroidPath()
+    } else null
+    val paint = android.graphics.Paint().apply {
+        isAntiAlias = true
+        this.color = color.toArgb()
+        if (blurPx > 0.5f) {
+            maskFilter = BlurMaskFilter(blurPx * 0.85f, BlurMaskFilter.Blur.NORMAL)
+        }
+    }
+    onDrawBehind {
+        drawIntoCanvas { canvas ->
+            val nc = canvas.nativeCanvas
+            when {
+                uniformRoundRect != null -> {
+                    nc.drawRoundRect(
+                        uniformRoundRect.left + dx,
+                        uniformRoundRect.top + dy,
+                        uniformRoundRect.right + dx,
+                        uniformRoundRect.bottom + dy,
+                        uniformRoundRect.topLeftCornerRadius.x,
+                        uniformRoundRect.topLeftCornerRadius.y,
+                        paint
+                    )
+                }
+                outline is Outline.Rectangle -> {
+                    nc.drawRect(dx, dy, size.width + dx, size.height + dy, paint)
+                }
+                androidPath != null -> {
+                    nc.save()
+                    nc.translate(dx, dy)
+                    nc.drawPath(androidPath, paint)
+                    nc.restore()
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Standard card container matching `prototypes/index.html` `--card-shadow` and `1px solid var(--line)`.
+ */
+@Composable
+fun Modifier.softCardSurface(
+    cornerRadius: Dp = 22.dp,
+    isDark: Boolean,
+    surfaceColor: Color = MaterialTheme.colorScheme.surface
+): Modifier {
+    val shape = RoundedCornerShape(cornerRadius)
+    val shadowColor = if (isDark) Color.Black.copy(alpha = 0.32f) else Color(0xFF0F172A).copy(alpha = 0.055f)
+    val borderColor = if (isDark) Color.White.copy(alpha = 0.07f) else Color(0xFF0F172A).copy(alpha = 0.06f)
+    return this
+        .softBoxShadow(
+            shape = shape,
+            blurRadius = if (isDark) 20.dp else 16.dp,
+            offsetY = if (isDark) 6.dp else 4.dp,
+            color = shadowColor
+        )
+        .clip(shape)
+        .background(surfaceColor)
+        .border(1.dp, borderColor, shape)
+}
+
+/**
  * Renders either genuine `Kyant0/AndroidLiquidGlass` frosted refractive cards (with color saturation,
  * blur, optical lens depth, `highlight = null`, and soft drop shadows) or elevated solid cards.
  */
@@ -84,18 +178,18 @@ fun Modifier.ahmuLiquidGlass(
     tintAlphaOverride: Float? = null
 ): Modifier {
     if (backdrop == null || glassLevel == GlassLevel.OFF) {
-        val borderColor = if (isDark) Color.White.copy(alpha = 0.08f) else Color(0xFF0F172A).copy(alpha = 0.055f)
+        val borderColor = if (isDark) Color.White.copy(alpha = 0.07f) else Color(0xFF0F172A).copy(alpha = 0.06f)
+        val shadowColor = if (isDark) Color.Black.copy(alpha = 0.32f) else Color(0xFF0F172A).copy(alpha = 0.055f)
         return this
-            .shadow(
-                elevation = 8.dp,
+            .softBoxShadow(
                 shape = shape,
-                clip = false,
-                ambientColor = Color.Black.copy(alpha = if (isDark) 0.42f else 0.11f),
-                spotColor = Color.Black.copy(alpha = if (isDark) 0.42f else 0.11f)
+                blurRadius = if (isDark) 20.dp else 16.dp,
+                offsetY = if (isDark) 6.dp else 4.dp,
+                color = shadowColor
             )
             .clip(shape)
             .background(fallbackSurfaceColor)
-            .border(0.75.dp, borderColor, shape)
+            .border(1.dp, borderColor, shape)
     }
 
     val blurLevel = GlassStyle.blur
@@ -128,9 +222,9 @@ fun Modifier.ahmuLiquidGlass(
         highlight = null,
         shadow = {
             Shadow(
-                radius = 16.dp,
-                offset = DpOffset(0.dp, 6.dp),
-                color = Color.Black.copy(alpha = if (isDark) 0.36f else 0.12f)
+                radius = if (isDark) 24.dp else 22.dp,
+                offset = DpOffset(0.dp, 8.dp),
+                color = if (isDark) Color.Black.copy(alpha = 0.40f) else Color(0xFF0F172A).copy(alpha = 0.08f)
             )
         },
         innerShadow = null,
@@ -205,9 +299,9 @@ fun GlassCircleButton(
                 highlight = { Highlight.Ambient },
                 shadow = {
                     Shadow(
-                        radius = 12.dp,
+                        radius = 16.dp,
                         offset = DpOffset(0.dp, 4.dp),
-                        color = Color.Black.copy(alpha = if (isDark) 0.34f else 0.14f)
+                        color = if (isDark) Color.Black.copy(alpha = 0.34f) else Color(0xFF0F172A).copy(alpha = 0.075f)
                     )
                 },
                 innerShadow = { InnerShadow(radius = 4f.dp, alpha = 0.4f) },

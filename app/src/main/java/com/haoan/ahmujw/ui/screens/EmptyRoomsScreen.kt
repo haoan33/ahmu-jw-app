@@ -34,7 +34,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.boundsInRoot
@@ -55,6 +54,8 @@ import com.haoan.ahmujw.ui.components.AhmuIcons
 import com.haoan.ahmujw.ui.components.GlassCard
 import com.haoan.ahmujw.ui.components.GlassCircleButton
 import com.haoan.ahmujw.ui.components.isDarkPalette
+import com.haoan.ahmujw.ui.components.softBoxShadow
+import com.haoan.ahmujw.ui.components.softCardSurface
 import com.haoan.ahmujw.ui.theme.AhmuColors
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -275,9 +276,7 @@ private fun RoomOccupancyCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(8.dp, RoundedCornerShape(22.dp), clip = false, ambientColor = Color(0x142563EB), spotColor = Color(0x14000000))
-            .clip(RoundedCornerShape(22.dp))
-            .background(MaterialTheme.colorScheme.surface)
+            .softCardSurface(cornerRadius = 22.dp, isDark = isDark)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
@@ -374,16 +373,17 @@ internal fun FilterPillChip(
 ) {
     Box(
         modifier = Modifier
-            .shadow(
-                elevation = if (selected) 4.dp else 2.dp,
+            .softBoxShadow(
                 shape = CircleShape,
-                clip = false,
-                ambientColor = Color.Black.copy(alpha = 0.08f)
+                blurRadius = if (selected) 10.dp else 6.dp,
+                offsetY = 2.dp,
+                color = Color(0xFF0F172A).copy(alpha = if (selected) 0.10f else 0.04f)
             )
             .clip(CircleShape)
             .background(
                 if (selected) Color(0xFF0F172A) else MaterialTheme.colorScheme.surface
             )
+            .let { m -> if (!selected) m.border(1.dp, MaterialTheme.colorScheme.outline, CircleShape) else m }
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 7.dp)
     ) {

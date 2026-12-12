@@ -224,9 +224,9 @@ fun LiquidBottomTabs(
                     highlight = null,
                     shadow = {
                         Shadow(
-                            radius = 18.dp,
-                            offset = DpOffset(0.dp, 6.dp),
-                            color = Color.Black.copy(alpha = if (isLightTheme) 0.12f else 0.36f)
+                            radius = 24.dp,
+                            offset = DpOffset(0.dp, 8.dp),
+                            color = if (isLightTheme) Color(0xFF0F172A).copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.40f)
                         )
                     },
                     layerBlock = {
@@ -307,9 +307,9 @@ fun LiquidBottomTabs(
                     },
                     shadow = {
                         Shadow(
-                            radius = 8.dp,
+                            radius = 10.dp,
                             offset = DpOffset(0.dp, 2.dp),
-                            color = Color.Black.copy(alpha = if (isLightTheme) 0.10f else 0.28f)
+                            color = if (isLightTheme) Color(0xFF0F172A).copy(alpha = 0.075f) else Color.Black.copy(alpha = 0.28f)
                         )
                     },
                     innerShadow = {

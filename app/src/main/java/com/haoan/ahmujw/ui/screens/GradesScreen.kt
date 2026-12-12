@@ -33,7 +33,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
@@ -55,6 +54,7 @@ import com.haoan.ahmujw.domain.model.GlassLevel
 import com.haoan.ahmujw.domain.model.GradeSummary
 import com.haoan.ahmujw.ui.components.GlassCard
 import com.haoan.ahmujw.ui.components.isDarkPalette
+import com.haoan.ahmujw.ui.components.softBoxShadow
 import com.haoan.ahmujw.ui.theme.AhmuColors
 import com.kyant.backdrop.backdrops.LayerBackdrop
 
@@ -190,28 +190,20 @@ fun GradesScreen(
 
         // Hero GPA + 智育基本分 metrics card
         item {
-            GlassCard(
-                backdrop = backdrop,
-                glassLevel = effectiveGlass,
-                themeMode = preferences.themeMode,
-                useGlassOnCard = useGlassOnPage,
-                cornerRadius = 24.dp
-            ) {
-                val heroShape = RoundedCornerShape(24.dp)
-                val heroDark = isDarkPalette(preferences.themeMode)
+            val heroShape = RoundedCornerShape(24.dp)
+            val heroDark = isDarkPalette(preferences.themeMode)
+            val heroBorder = if (heroDark) Color(0x3360A5FA) else Color(0x242563EB)
+            val faintInk = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
+            val heroInner: @Composable () -> Unit = {
                 val heroBg = if (useGlassOnPage) Modifier else Modifier.background(
                     Brush.linearGradient(
                         colors = if (heroDark) listOf(Color(0xFF171B24), Color(0xFF111827))
                         else listOf(Color.White, Color(0xFFEFF4FF))
                     )
                 )
-                val heroBorder = if (heroDark) Color(0x3360A5FA) else Color(0x242563EB)
-                val labelInk = MaterialTheme.colorScheme.onSurfaceVariant
-                val faintInk = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(heroShape)
                         .then(heroBg)
                         .border(1.dp, heroBorder, heroShape)
                         .padding(horizontal = 17.dp, vertical = 15.dp)
@@ -250,6 +242,27 @@ fun GradesScreen(
                     }
                 }
             }
+            if (useGlassOnPage) {
+                GlassCard(
+                    backdrop = backdrop,
+                    glassLevel = effectiveGlass,
+                    themeMode = preferences.themeMode,
+                    useGlassOnCard = true,
+                    cornerRadius = 24.dp
+                ) { heroInner() }
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .softBoxShadow(
+                            shape = heroShape,
+                            blurRadius = if (heroDark) 20.dp else 26.dp,
+                            offsetY = if (heroDark) 6.dp else 10.dp,
+                            color = if (heroDark) Color.Black.copy(alpha = 0.32f) else Color(0xFF2563EB).copy(alpha = 0.085f)
+                        )
+                        .clip(heroShape)
+                ) { heroInner() }
+            }
         }
 
         // Filter Chips
@@ -262,17 +275,18 @@ fun GradesScreen(
                     val selected = entry == filter
                     Box(
                         modifier = Modifier
-                            .shadow(
-                                elevation = if (selected) 5.dp else 2.dp,
+                            .softBoxShadow(
                                 shape = CircleShape,
-                                clip = false,
-                                ambientColor = Color.Black.copy(alpha = 0.08f)
+                                blurRadius = if (selected) 10.dp else 6.dp,
+                                offsetY = 2.dp,
+                                color = Color(0xFF0F172A).copy(alpha = if (selected) 0.10f else 0.04f)
                             )
                             .clip(CircleShape)
                             .background(
                                 if (selected) MaterialTheme.colorScheme.primary
                                 else MaterialTheme.colorScheme.surface
                             )
+                            .let { m -> if (!selected) m.border(1.dp, MaterialTheme.colorScheme.outline, CircleShape) else m }
                             .clickable { filter = entry }
                             .padding(horizontal = 15.dp, vertical = 7.dp)
                     ) {

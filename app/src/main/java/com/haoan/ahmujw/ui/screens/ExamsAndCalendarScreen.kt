@@ -36,6 +36,8 @@ import com.haoan.ahmujw.domain.model.GlassLevel
 import com.haoan.ahmujw.domain.model.SchoolCalendarInfo
 import com.haoan.ahmujw.ui.auth.LoginChannel
 import com.haoan.ahmujw.ui.components.GlassCard
+import com.haoan.ahmujw.ui.components.isDarkPalette
+import com.haoan.ahmujw.ui.components.softCardSurface
 import com.haoan.ahmujw.ui.theme.AhmuColors
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import java.time.LocalDate
@@ -63,6 +65,7 @@ fun ExamsAndCalendarScreen(
 
     var activeTab by remember { mutableStateOf(ExamCalTab.EXAMS) }
     val today = remember { LocalDate.now() }
+    val isDark = isDarkPalette(preferences.themeMode)
 
     Column(
         modifier = Modifier
@@ -101,7 +104,7 @@ fun ExamsAndCalendarScreen(
                 ExamCalTab.EXAMS -> {
                     if (examTasks.isEmpty()) {
                         item {
-                            EmptyStateCard("本学期暂未公布考试安排")
+                            EmptyStateCard("本学期暂未公布考试安排", isDark)
                         }
                     } else {
                         items(examTasks, key = { it.examTaskId.ifBlank { it.courseCode + it.date } }) { task ->
@@ -111,8 +114,7 @@ fun ExamsAndCalendarScreen(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(22.dp))
-                                    .background(MaterialTheme.colorScheme.surface)
+                                    .softCardSurface(cornerRadius = 22.dp, isDark = isDark)
                                     .padding(16.dp),
                                 verticalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
@@ -192,8 +194,7 @@ fun ExamsAndCalendarScreen(
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clip(RoundedCornerShape(22.dp))
-                                        .background(MaterialTheme.colorScheme.surface)
+                                        .softCardSurface(cornerRadius = 22.dp, isDark = isDark)
                                         .padding(14.dp),
                                     verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
@@ -217,8 +218,7 @@ fun ExamsAndCalendarScreen(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clip(RoundedCornerShape(22.dp))
-                                        .background(MaterialTheme.colorScheme.surface)
+                                        .softCardSurface(cornerRadius = 22.dp, isDark = isDark)
                                         .padding(14.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -251,15 +251,14 @@ fun ExamsAndCalendarScreen(
                     val cal = schoolCalendar
                     if (cal == null) {
                         item {
-                            EmptyStateCard("正在获取校历，若长期为空请先登录账号")
+                            EmptyStateCard("正在获取校历，若长期为空请先登录账号", isDark)
                         }
                     } else {
                         item {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(22.dp))
-                                    .background(MaterialTheme.colorScheme.surface)
+                                    .softCardSurface(cornerRadius = 22.dp, isDark = isDark)
                                     .padding(16.dp)
                             ) {
                                 Text(
@@ -280,8 +279,7 @@ fun ExamsAndCalendarScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .background(MaterialTheme.colorScheme.surface)
+                                    .softCardSurface(cornerRadius = 16.dp, isDark = isDark)
                                     .padding(horizontal = 12.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -320,12 +318,11 @@ fun ExamsAndCalendarScreen(
 }
 
 @Composable
-private fun EmptyStateCard(text: String) {
+private fun EmptyStateCard(text: String, isDark: Boolean) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
-            .background(MaterialTheme.colorScheme.surface)
+            .softCardSurface(cornerRadius = 22.dp, isDark = isDark)
             .padding(18.dp)
     ) {
         Text(text = text, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)

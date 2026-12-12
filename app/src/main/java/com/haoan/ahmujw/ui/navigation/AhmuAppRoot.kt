@@ -796,9 +796,9 @@ private fun AnchoredLiquidGlassPopupOverlay(
                 highlight = { com.kyant.backdrop.highlight.Highlight.Ambient },
                 shadow = {
                     Shadow(
-                        radius = 22.dp,
-                        offset = DpOffset(0.dp, 8.dp),
-                        color = Color.Black.copy(alpha = if (isDark) 0.42f else 0.16f)
+                        radius = 28.dp,
+                        offset = DpOffset(0.dp, 10.dp),
+                        color = if (isDark) Color.Black.copy(alpha = 0.45f) else Color(0xFF0F172A).copy(alpha = 0.14f)
                     )
                 },
                 onDrawSurface = {
@@ -807,8 +807,17 @@ private fun AnchoredLiquidGlassPopupOverlay(
                 }
             )
         } else {
+            val shape = RoundedCornerShape(24.dp)
             Modifier
-                .clip(RoundedCornerShape(24.dp))
+                .then(
+                    com.haoan.ahmujw.ui.components.softBoxShadow(
+                        shape = shape,
+                        blurRadius = 28.dp,
+                        offsetY = 10.dp,
+                        color = if (isDark) Color.Black.copy(alpha = 0.45f) else Color(0xFF0F172A).copy(alpha = 0.14f)
+                    )
+                )
+                .clip(shape)
                 .background(MaterialTheme.colorScheme.surface)
         }
 

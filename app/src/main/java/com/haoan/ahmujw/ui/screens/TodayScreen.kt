@@ -31,7 +31,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
@@ -54,6 +53,7 @@ import com.haoan.ahmujw.ui.components.GlassCard
 import com.haoan.ahmujw.ui.components.HomeTileKind
 import com.haoan.ahmujw.ui.components.HomeTileVectorIcon
 import com.haoan.ahmujw.ui.components.isDarkPalette
+import com.haoan.ahmujw.ui.components.softBoxShadow
 import com.haoan.ahmujw.ui.state.MainTab
 import com.haoan.ahmujw.ui.state.SubRoute
 import com.haoan.ahmujw.ui.theme.AhmuColors
@@ -216,7 +216,12 @@ fun TodayScreen(
                 val border = if (isDark) Color(0x3360A5FA) else Color(0x242563EB)
                 Modifier
                     .fillMaxWidth()
-                    .shadow(6.dp, RoundedCornerShape(24.dp), clip = false, ambientColor = Color(0x162563EB))
+                    .softBoxShadow(
+                        shape = RoundedCornerShape(24.dp),
+                        blurRadius = if (isDark) 20.dp else 26.dp,
+                        offsetY = if (isDark) 6.dp else 10.dp,
+                        color = if (isDark) Color.Black.copy(alpha = 0.32f) else Color(0xFF2563EB).copy(alpha = 0.085f)
+                    )
                     .clip(RoundedCornerShape(24.dp))
                     .background(gradient)
                     .border(1.dp, border, RoundedCornerShape(24.dp))

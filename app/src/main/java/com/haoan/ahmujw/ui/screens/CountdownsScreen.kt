@@ -44,6 +44,8 @@ import com.haoan.ahmujw.domain.model.CountdownItem
 import com.haoan.ahmujw.domain.model.GlassLevel
 import com.haoan.ahmujw.ui.components.AhmuIcons
 import com.haoan.ahmujw.ui.components.GlassCircleButton
+import com.haoan.ahmujw.ui.components.isDarkPalette
+import com.haoan.ahmujw.ui.components.softCardSurface
 import com.haoan.ahmujw.ui.theme.AhmuColors
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import java.time.Instant
@@ -62,6 +64,7 @@ fun CountdownsScreen(
     var editingItem by remember { mutableStateOf<CountdownItem?>(null) }
     var isCreating by remember { mutableStateOf(false) }
     val today = remember { LocalDate.now() }
+    val isDark = isDarkPalette(preferences.themeMode)
 
     val sortedList = remember(preferences.countdowns, today) {
         preferences.countdowns.sortedBy { cd ->
@@ -116,8 +119,7 @@ fun CountdownsScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(22.dp))
-                            .background(MaterialTheme.colorScheme.surface)
+                            .softCardSurface(cornerRadius = 22.dp, isDark = isDark)
                             .padding(20.dp)
                     ) {
                         Text(
@@ -136,8 +138,7 @@ fun CountdownsScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(22.dp))
-                            .background(MaterialTheme.colorScheme.surface)
+                            .softCardSurface(cornerRadius = 22.dp, isDark = isDark)
                             .clickable {
                                 isCreating = false
                                 editingItem = cd

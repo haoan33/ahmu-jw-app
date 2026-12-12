@@ -37,7 +37,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
@@ -58,6 +57,7 @@ import com.haoan.ahmujw.domain.model.SemesterInfo
 import com.haoan.ahmujw.domain.schedule.BellScheduleDefaults
 import com.haoan.ahmujw.domain.schedule.ScheduleCalculator
 import com.haoan.ahmujw.ui.components.isDarkPalette
+import com.haoan.ahmujw.ui.components.softBoxShadow
 import com.haoan.ahmujw.ui.theme.AhmuColors
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import kotlinx.coroutines.flow.Flow
@@ -355,7 +355,12 @@ fun ScheduleScreen(
                                         .offset(x = leftOffset, y = topOffset)
                                         .width(colWidth - 3.dp)
                                         .height(blockHeight)
-                                        .shadow(3.dp, RoundedCornerShape(10.dp), clip = false)
+                                        .softBoxShadow(
+                                            shape = RoundedCornerShape(10.dp),
+                                            blurRadius = 8.dp,
+                                            offsetY = 2.dp,
+                                            color = if (isDark) Color.Black.copy(alpha = 0.25f) else Color(0xFF0F172A).copy(alpha = 0.05f)
+                                        )
                                         .clip(RoundedCornerShape(10.dp))
                                         .background(colors.background)
                                         .clickable { inspectedCourse = course }
