@@ -63,7 +63,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -102,7 +101,6 @@ import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.colorControls
 import com.kyant.backdrop.effects.lens
-import com.kyant.backdrop.shadow.Shadow
 import kotlinx.coroutines.delay
 import java.time.LocalDate
 import kotlin.math.roundToInt
@@ -716,7 +714,8 @@ private fun AnchoredLiquidGlassPopupOverlay(
     val yPx = anchor?.bottom?.plus(gapPx)?.coerceIn(marginPx, (rootSize.height * 0.65f))
         ?: (rootSize.height * 0.16f)
 
-    val p = anim.value
+    val popupShape = RoundedCornerShape(24.dp)
+    val shadowColor = if (isDark) Color.Black.copy(alpha = 0.45f) else Color(0xFF0F172A).copy(alpha = 0.14f)
 
     // Dismiss scrim
     Box(
@@ -731,7 +730,7 @@ private fun AnchoredLiquidGlassPopupOverlay(
         val glassModifier = if (effectiveGlass != GlassLevel.OFF) {
             Modifier.drawBackdrop(
                 backdrop = backdrop,
-                shape = { RoundedCornerShape(24.dp) },
+                shape = { popupShape },
                 effects = {
                     colorControls(brightness = if (isDark) -0.02f else 0.14f, saturation = 1.5f)
                     val popupBlurPx = com.haoan.ahmujw.ui.components.GlassStyle.blur * 34f.dp.toPx()
@@ -739,51 +738,51 @@ private fun AnchoredLiquidGlassPopupOverlay(
                     lens(16f.dp.toPx(), 32f.dp.toPx(), depthEffect = true)
                 },
                 highlight = { com.kyant.backdrop.highlight.Highlight.Ambient },
-                shadow = {
-                    Shadow(
-                        radius = 28.dp,
-                        offset = DpOffset(0.dp, 10.dp),
-                        color = if (isDark) Color.Black.copy(alpha = 0.45f) else Color(0xFF0F172A).copy(alpha = 0.14f)
-                    )
-                },
+                shadow = null,
                 onDrawSurface = {
                     val gb = com.haoan.ahmujw.ui.components.GlassStyle.blur
                     drawRect(if (isDark) Color(0xFF161922).copy(0.30f + 0.38f * gb) else Color.White.copy(0.32f + 0.44f * gb))
                 }
             )
         } else {
-            val shape = RoundedCornerShape(24.dp)
             Modifier
-                .softBoxShadow(
-                    shape = shape,
-                    blurRadius = 28.dp,
-                    offsetY = 10.dp,
-                    color = if (isDark) Color.Black.copy(alpha = 0.45f) else Color(0xFF0F172A).copy(alpha = 0.14f)
-                )
-                .clip(shape)
+                .clip(popupShape)
                 .background(MaterialTheme.colorScheme.surface)
         }
 
-        Column(
+        // Keep alpha = 1f on the shadow host so graphicsLayer never allocates a bounds-clipped offscreen saveLayer
+        // during the scale/fade-in animation; fade the shadow smoothly via alphaProvider instead.
+        Box(
             modifier = Modifier
                 .offset { IntOffset(xPx.roundToInt(), yPx.roundToInt()) }
                 .width(popupWidthDp)
                 .graphicsLayer {
-                    val s = lerp(0.84f, 1f, p)
+                    val s = lerp(0.84f, 1f, anim.value)
                     scaleX = s
                     scaleY = s
-                    alpha = p
                     transformOrigin = TransformOrigin(if (alignEnd) 0.92f else 0.12f, 0f)
                 }
-                .then(glassModifier)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = {}
+                .softBoxShadow(
+                    shape = popupShape,
+                    blurRadius = 28.dp,
+                    offsetY = 10.dp,
+                    color = shadowColor,
+                    alphaProvider = { anim.value }
                 )
-                .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer { alpha = anim.value }
+                    .then(glassModifier)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {}
+                    )
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
             when (popup) {
                 is AnchoredPopupState.ListMenu -> {
                     com.haoan.ahmujw.ui.components.kyant.LiquidListMenu(
@@ -844,4 +843,5 @@ private fun AnchoredLiquidGlassPopupOverlay(
             }
         }
     }
+}
 }

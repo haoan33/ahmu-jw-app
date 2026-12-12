@@ -89,7 +89,8 @@ fun Modifier.softBoxShadow(
     blurRadius: Dp,
     offsetY: Dp = 0.dp,
     offsetX: Dp = 0.dp,
-    color: Color
+    color: Color,
+    alphaProvider: (() -> Float)? = null
 ): Modifier = this.drawWithCache {
     if (color.alpha <= 0f || size.width <= 0f || size.height <= 0f) {
         return@drawWithCache onDrawBehind {}
@@ -97,6 +98,7 @@ fun Modifier.softBoxShadow(
     val blurPx = blurRadius.toPx()
     val dx = offsetX.toPx()
     val dy = offsetY.toPx()
+    val baseAlpha = color.alpha
     val outline = shape.createOutline(size, layoutDirection, this)
     val uniformRoundRect = (outline as? Outline.Rounded)?.roundRect?.takeIf { rr ->
         rr.topLeftCornerRadius == rr.topRightCornerRadius &&
@@ -114,6 +116,9 @@ fun Modifier.softBoxShadow(
         }
     }
     onDrawBehind {
+        val factor = (alphaProvider?.invoke() ?: 1f).coerceIn(0f, 1f)
+        if (factor <= 0.001f) return@onDrawBehind
+        paint.alpha = (baseAlpha * factor * 255f).toInt().coerceIn(0, 255)
         drawIntoCanvas { canvas ->
             val nc = canvas.nativeCanvas
             when {
