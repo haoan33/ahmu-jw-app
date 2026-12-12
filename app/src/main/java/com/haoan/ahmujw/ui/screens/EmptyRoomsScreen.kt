@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -127,7 +128,7 @@ fun EmptyRoomsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .layerBackdrop(scrollBackdrop),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 74.dp, bottom = 36.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = androidx.compose.foundation.layout.WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 66.dp, bottom = 36.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             if (buildings.isNotEmpty()) {
@@ -195,7 +196,7 @@ fun EmptyRoomsScreen(
                         glassLevel = GlassLevel.OFF,
                         themeMode = preferences.themeMode,
                         useGlassOnCard = false,
-                        cornerRadius = 20.dp
+                        cornerRadius = 22.dp
                     ) {
                         Text(
                             text = if (rooms.isEmpty()) "请先登录手机版教务或选择楼栋" else "当前筛选条件下暂无符合教室",
@@ -267,8 +268,8 @@ private fun RoomOccupancyCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(6.dp, RoundedCornerShape(20.dp), clip = false, ambientColor = Color.Black.copy(alpha = 0.08f))
-            .clip(RoundedCornerShape(20.dp))
+            .shadow(6.dp, RoundedCornerShape(22.dp), clip = false, ambientColor = Color.Black.copy(alpha = 0.08f))
+            .clip(RoundedCornerShape(22.dp))
             .background(MaterialTheme.colorScheme.surface)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)

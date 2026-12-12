@@ -613,7 +613,7 @@ private fun HomeShortcutTile(
         glassLevel = effectiveGlass,
         themeMode = preferences.themeMode,
         useGlassOnCard = useGlassOnPage,
-        cornerRadius = 20.dp,
+        cornerRadius = 22.dp,
         onClick = { onClickWithBounds(bounds) }
     ) {
         Column(

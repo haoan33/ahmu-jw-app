@@ -13,6 +13,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -41,6 +43,11 @@ import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.tanh
+
+/** Global glass look: false = frosted (blurred), true = clear (no blur, almost no tint). */
+object GlassStyle {
+    var clear by androidx.compose.runtime.mutableStateOf(false)
+}
 
 @Composable
 fun rememberEffectiveGlassLevel(requested: GlassLevel): GlassLevel {
@@ -89,10 +96,11 @@ fun Modifier.ahmuLiquidGlass(
             .border(0.75.dp, borderColor, shape)
     }
 
-    val blurDp = if (glassLevel == GlassLevel.FULL) 22f else 10f
+    val clearGlass = GlassStyle.clear
+    val blurDp = if (clearGlass) 0f else if (glassLevel == GlassLevel.FULL) 22f else 10f
     val refractionH = if (glassLevel == GlassLevel.FULL) 14f else 7f
     val refractionAmt = if (glassLevel == GlassLevel.FULL) 28f else 12f
-    val surfaceAlpha = tintAlphaOverride ?: when (glassLevel) {
+    val surfaceAlpha = if (clearGlass) (if (isDark) 0.16f else 0.18f) else tintAlphaOverride ?: when (glassLevel) {
         GlassLevel.FULL -> if (isDark) 0.48f else 0.56f
         GlassLevel.MEDIUM -> if (isDark) 0.70f else 0.76f
         GlassLevel.OFF -> 1f
@@ -111,7 +119,7 @@ fun Modifier.ahmuLiquidGlass(
                 brightness = if (isDark) -0.04f else 0.12f,
                 saturation = 1.48f
             )
-            blur(blurDp.dp.toPx())
+            if (blurDp > 0f) blur(blurDp.dp.toPx())
             lens(refractionH.dp.toPx(), refractionAmt.dp.toPx(), depthEffect = true)
         },
         highlight = null,
@@ -174,15 +182,16 @@ fun GlassCircleButton(
 
     val baseMod = modifier.size(size)
     val styledMod = if (backdrop != null && glassLevel != GlassLevel.OFF) {
-        val blurDp = if (glassLevel == GlassLevel.FULL) 18f else 8f
-        val surfaceTint = if (isDark) Color(0xFF14171D).copy(alpha = 0.44f) else Color.White.copy(alpha = 0.48f)
+        val blurDp = if (GlassStyle.clear) 0f else if (glassLevel == GlassLevel.FULL) 18f else 8f
+        val tintA = if (GlassStyle.clear) 0.14f else if (isDark) 0.44f else 0.48f
+        val surfaceTint = if (isDark) Color(0xFF14171D).copy(alpha = tintA) else Color.White.copy(alpha = tintA)
         baseMod
             .drawBackdrop(
                 backdrop = backdrop,
                 shape = { CircleShape },
                 effects = {
                     colorControls(brightness = if (isDark) -0.02f else 0.12f, saturation = 1.45f)
-                    blur(blurDp.dp.toPx())
+                    if (blurDp > 0f) blur(blurDp.dp.toPx())
                     lens(12f.dp.toPx(), 24f.dp.toPx())
                 },
                 highlight = null,

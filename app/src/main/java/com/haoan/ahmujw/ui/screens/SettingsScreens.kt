@@ -60,6 +60,7 @@ fun SettingsHomeScreen(
     effectiveGlass: GlassLevel,
     onToggleWeekend: (Boolean) -> Unit,
     onSetGlassLevel: (GlassLevel) -> Unit,
+    onSetGlassClear: (Boolean) -> Unit,
     onSetThemeMode: (ThemeMode) -> Unit,
     onNavigateSub: (SubRoute) -> Unit,
     onBack: () -> Unit
@@ -87,7 +88,7 @@ fun SettingsHomeScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(18.dp))
+                        .clip(RoundedCornerShape(22.dp))
                         .background(MaterialTheme.colorScheme.surface)
                         .padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -127,7 +128,7 @@ fun SettingsHomeScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(18.dp))
+                        .clip(RoundedCornerShape(22.dp))
                         .background(MaterialTheme.colorScheme.surface)
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -151,6 +152,26 @@ fun SettingsHomeScreen(
                             )
                         }
                     }
+                    Text(
+                        text = "玻璃质感",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(false to "带模糊", true to "全透").forEach { (clear, label) ->
+                            FilterPillChip(
+                                label = label,
+                                selected = preferences.glassClear == clear,
+                                onClick = { onSetGlassClear(clear) }
+                            )
+                        }
+                    }
+                    Text(
+                        text = "带模糊：背景被磨砂虚化；全透：像透明玻璃，几乎不虚化",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
 
@@ -159,7 +180,7 @@ fun SettingsHomeScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(18.dp))
+                        .clip(RoundedCornerShape(22.dp))
                         .background(MaterialTheme.colorScheme.surface)
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -198,10 +219,10 @@ private fun SettingNavRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(22.dp))
             .background(MaterialTheme.colorScheme.surface)
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 16.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
@@ -270,7 +291,7 @@ fun SettingsBellsScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(18.dp))
+                        .clip(RoundedCornerShape(22.dp))
                         .background(MaterialTheme.colorScheme.surface)
                         .padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -436,7 +457,7 @@ fun SettingsBackgroundScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(18.dp))
+                        .clip(RoundedCornerShape(22.dp))
                         .background(MaterialTheme.colorScheme.surface)
                         .padding(16.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -469,7 +490,7 @@ fun SettingsBackgroundScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(18.dp))
+                        .clip(RoundedCornerShape(22.dp))
                 ) {
                     // Sibling background layer ONLY — never wrap LiquidSlider inside its own backdrop!
                     Box(
@@ -524,7 +545,7 @@ fun SettingsBackgroundScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(18.dp))
+                        .clip(RoundedCornerShape(22.dp))
                         .background(MaterialTheme.colorScheme.surface)
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)

@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastCoerceIn
 import androidx.compose.ui.util.fastRoundToInt
 import androidx.compose.ui.util.lerp
+import com.haoan.ahmujw.ui.components.GlassStyle
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
@@ -111,7 +112,10 @@ fun LiquidBottomTabs(
     content: @Composable RowScope.() -> Unit
 ) {
     val accentColor = if (isLightTheme) Color(0xFF2563EB) else Color(0xFF60A5FA)
-    val containerColor = if (isLightTheme) Color(0xFFFAFAFA).copy(0.45f) else Color(0xFF14171D).copy(0.48f)
+    val clearGlass = GlassStyle.clear
+    val containerColor = if (clearGlass) {
+        if (isLightTheme) Color.White.copy(0.14f) else Color(0xFF14171D).copy(0.18f)
+    } else if (isLightTheme) Color(0xFFFAFAFA).copy(0.45f) else Color(0xFF14171D).copy(0.48f)
 
     val tabsBackdrop = rememberLayerBackdrop()
     val currentOnTabSelected by rememberUpdatedState(onTabSelected)
@@ -202,17 +206,17 @@ fun LiquidBottomTabs(
             )
         }
 
+        Box(Modifier.fillMaxWidth().then(barDragModifier), contentAlignment = Alignment.CenterStart) {
         // 1. Base Frosted Glass Pill Bar
         Row(
             Modifier
-                .then(barDragModifier)
                 .graphicsLayer { translationX = panelOffset }
                 .drawBackdrop(
                     backdrop = backdrop,
                     shape = { Capsule() },
                     effects = {
                         colorControls(brightness = if (isLightTheme) 0.10f else -0.04f, saturation = 1.45f)
-                        blur(16f.dp.toPx())
+                        if (!clearGlass) blur(16f.dp.toPx())
                         lens(20f.dp.toPx(), 24f.dp.toPx(), depthEffect = true)
                     },
                     highlight = null,
@@ -232,7 +236,7 @@ fun LiquidBottomTabs(
                     onDrawSurface = { drawRect(containerColor) }
                 )
                 .then(interactiveHighlight.modifier)
-                .height(60f.dp)
+                .height(46f.dp)
                 .fillMaxWidth()
                 .padding(4f.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -257,13 +261,13 @@ fun LiquidBottomTabs(
                         effects = {
                             val progress = dampedDragAnimation.pressProgress
                             vibrancy()
-                            blur(10f.dp.toPx())
+                            if (!clearGlass) blur(10f.dp.toPx())
                             lens(24f.dp.toPx() * progress, 24f.dp.toPx() * progress)
                         },
                         highlight = null,
                         onDrawSurface = { drawRect(containerColor) }
                     )
-                    .height(52f.dp)
+                    .height(38f.dp)
                     .fillMaxWidth()
                     .padding(horizontal = 4f.dp)
                     .graphicsLayer(colorFilter = ColorFilter.tint(accentColor)),
@@ -325,8 +329,9 @@ fun LiquidBottomTabs(
                         )
                     }
                 )
-                .height(52f.dp)
+                .height(38f.dp)
                 .fillMaxWidth(1f / tabsCount)
         )
+        }
     }
 }

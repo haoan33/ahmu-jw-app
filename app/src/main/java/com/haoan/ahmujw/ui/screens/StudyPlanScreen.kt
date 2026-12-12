@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -103,7 +104,7 @@ fun StudyPlanScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .layerBackdrop(scrollBackdrop),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 74.dp, bottom = 36.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = androidx.compose.foundation.layout.WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 66.dp, bottom = 36.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (bundle == null || bundle.groups.isEmpty()) {
@@ -237,8 +238,8 @@ fun StudyPlanScreen(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .shadow(6.dp, RoundedCornerShape(20.dp), clip = false)
-                                    .clip(RoundedCornerShape(20.dp))
+                                    .shadow(6.dp, RoundedCornerShape(22.dp), clip = false)
+                                    .clip(RoundedCornerShape(22.dp))
                                     .background(MaterialTheme.colorScheme.surface)
                                     .padding(16.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -260,8 +261,8 @@ fun StudyPlanScreen(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .shadow(6.dp, RoundedCornerShape(18.dp), clip = false)
-                                    .clip(RoundedCornerShape(18.dp))
+                                    .shadow(6.dp, RoundedCornerShape(22.dp), clip = false)
+                                    .clip(RoundedCornerShape(22.dp))
                                     .background(MaterialTheme.colorScheme.surface)
                                     .padding(14.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -331,7 +332,7 @@ private fun StudyPlanCourseRow(course: StudyPlanCourse) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(

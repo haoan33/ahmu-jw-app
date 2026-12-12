@@ -56,6 +56,7 @@ data class JwglSession(
 
 data class AppPreferences(
     val glassLevel: GlassLevel = GlassLevel.FULL,
+    val glassClear: Boolean = false,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val showWeekend: Boolean = true,
     val dailyUnits: Int = 13,
@@ -103,6 +104,7 @@ class EncryptedSessionStore(
 
         AppPreferences(
             glassLevel = glass,
+            glassClear = prefs[KEY_GLASS_CLEAR] ?: false,
             themeMode = theme,
             showWeekend = prefs[KEY_SHOW_WEEKEND] ?: true,
             dailyUnits = (prefs[KEY_DAILY_UNITS] ?: 13).coerceIn(10, 14),
@@ -173,6 +175,10 @@ class EncryptedSessionStore(
         context.ahmuPrefsDataStore.edit { prefs -> prefs[KEY_THEME_MODE] = mode.name }
     }
 
+    suspend fun setGlassClear(clear: Boolean) {
+        context.ahmuPrefsDataStore.edit { prefs -> prefs[KEY_GLASS_CLEAR] = clear }
+    }
+
     suspend fun setShowWeekend(show: Boolean) {
         context.ahmuPrefsDataStore.edit { prefs -> prefs[KEY_SHOW_WEEKEND] = show }
     }
@@ -226,6 +232,7 @@ class EncryptedSessionStore(
         val KEY_JWGL_SESSION_ENC = stringPreferencesKey("jwgl_session_enc")
         val KEY_GLASS_LEVEL = stringPreferencesKey("glass_level")
         val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
+        val KEY_GLASS_CLEAR = booleanPreferencesKey("glass_clear")
         val KEY_SHOW_WEEKEND = booleanPreferencesKey("show_weekend")
         val KEY_DAILY_UNITS = intPreferencesKey("daily_units")
         val KEY_CAMPUS_ID = stringPreferencesKey("active_campus_id")

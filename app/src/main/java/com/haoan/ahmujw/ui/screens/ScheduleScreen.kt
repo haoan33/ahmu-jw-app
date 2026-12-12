@@ -191,7 +191,7 @@ fun ScheduleScreen(
                 .onGloballyPositioned { weekTriggerBounds = it.boundsInRoot() }
                 .clip(RoundedCornerShape(14.dp))
                 .clickable { onOpenWeekPopup(weekTriggerBounds, selectedWeek) }
-                .padding(horizontal = 4.dp, vertical = 2.dp)
+                .padding(vertical = 2.dp)
         ) {
             Text(
                 text = "第 ${pagerState.currentPage + 1} 周课表 ▾",

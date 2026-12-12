@@ -111,7 +111,7 @@ fun ExamsAndCalendarScreen(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(18.dp))
+                                    .clip(RoundedCornerShape(22.dp))
                                     .background(MaterialTheme.colorScheme.surface)
                                     .padding(16.dp),
                                 verticalArrangement = Arrangement.spacedBy(5.dp)
@@ -168,7 +168,7 @@ fun ExamsAndCalendarScreen(
                                 glassLevel = effectiveGlass,
                                 themeMode = preferences.themeMode,
                                 useGlassOnCard = false,
-                                cornerRadius = 20.dp
+                                cornerRadius = 22.dp
                             ) {
                                 Column(
                                     modifier = Modifier.fillMaxWidth().padding(18.dp),
@@ -192,7 +192,7 @@ fun ExamsAndCalendarScreen(
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clip(RoundedCornerShape(18.dp))
+                                        .clip(RoundedCornerShape(22.dp))
                                         .background(MaterialTheme.colorScheme.surface)
                                         .padding(14.dp),
                                     verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -217,7 +217,7 @@ fun ExamsAndCalendarScreen(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clip(RoundedCornerShape(18.dp))
+                                        .clip(RoundedCornerShape(22.dp))
                                         .background(MaterialTheme.colorScheme.surface)
                                         .padding(14.dp),
                                     verticalAlignment = Alignment.CenterVertically
@@ -258,7 +258,7 @@ fun ExamsAndCalendarScreen(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(20.dp))
+                                    .clip(RoundedCornerShape(22.dp))
                                     .background(MaterialTheme.colorScheme.surface)
                                     .padding(16.dp)
                             ) {
@@ -324,7 +324,7 @@ private fun EmptyStateCard(text: String) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(22.dp))
             .background(MaterialTheme.colorScheme.surface)
             .padding(18.dp)
     ) {

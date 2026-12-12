@@ -1,6 +1,7 @@
 package com.haoan.ahmujw.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,6 +36,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.layout.boundsInRoot
@@ -52,6 +54,7 @@ import com.haoan.ahmujw.domain.model.CourseGradeItem
 import com.haoan.ahmujw.domain.model.GlassLevel
 import com.haoan.ahmujw.domain.model.GradeSummary
 import com.haoan.ahmujw.ui.components.GlassCard
+import com.haoan.ahmujw.ui.components.isDarkPalette
 import com.haoan.ahmujw.ui.theme.AhmuColors
 import com.kyant.backdrop.backdrops.LayerBackdrop
 
@@ -194,9 +197,24 @@ fun GradesScreen(
                 useGlassOnCard = useGlassOnPage,
                 cornerRadius = 24.dp
             ) {
+                val heroShape = RoundedCornerShape(24.dp)
+                val heroDark = isDarkPalette(preferences.themeMode)
+                val heroBg = if (useGlassOnPage) Modifier else Modifier.background(
+                    Brush.linearGradient(
+                        colors = if (heroDark) listOf(Color(0xFF171B24), Color(0xFF111827))
+                        else listOf(Color.White, Color(0xFFEFF4FF))
+                    )
+                )
+                val heroBorder = if (heroDark) Color(0x3360A5FA) else Color(0x242563EB)
+                val labelInk = MaterialTheme.colorScheme.onSurfaceVariant
+                val faintInk = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(heroShape)
+                        .then(heroBg)
+                        .border(1.dp, heroBorder, heroShape)
+                        .padding(horizontal = 17.dp, vertical = 15.dp)
                 ) {
                     Row(modifier = Modifier.fillMaxWidth()) {
                         MetricTile(
@@ -208,44 +226,32 @@ fun GradesScreen(
                         MetricTile(
                             label = "本学年智育基本分",
                             value = gradeMetrics.currentYearExamBasicScore,
-                            highlight = true,
+                            highlight = false,
+                            bigValue = true,
                             modifier = Modifier.weight(1f)
                         )
                     }
+                    Spacer(modifier = Modifier.height(11.dp))
+                    HorizontalDivider(thickness = 0.8.dp, color = MaterialTheme.colorScheme.outline)
+                    Spacer(modifier = Modifier.height(11.dp))
                     Row(modifier = Modifier.fillMaxWidth()) {
-                        MetricTile(
-                            label = if (activeSemesterGroup != null) "本学期 GPA" else "全部平均绩点",
+                        SmallMetric(
+                            label = if (activeSemesterGroup != null) "本学期绩点" else "全部平均绩点",
                             value = activeSemesterGroup?.semesterGpa ?: gradeMetrics.totalGpa,
-                            highlight = false,
+                            labelColor = faintInk,
                             modifier = Modifier.weight(1f)
                         )
-                        MetricTile(
+                        SmallMetric(
                             label = "平均考试课绩点",
                             value = gradeMetrics.examCourseAvgGpa,
-                            highlight = false,
+                            labelColor = faintInk,
                             modifier = Modifier.weight(1f)
                         )
-                        MetricTile(
-                            label = "考试课加权分",
+                        SmallMetric(
+                            label = "考试课学分加权",
                             value = gradeMetrics.examWeightedScore,
-                            highlight = false,
+                            labelColor = faintInk,
                             modifier = Modifier.weight(1f)
-                        )
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        val creditsText = activeSemesterGroup?.semesterCredits ?: grades?.totalCredits ?: "--"
-                        Text(
-                            text = "已修学分 $creditsText",
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = "通过 ${gradeMetrics.totalPassedCount} 门 · 未过 ${gradeMetrics.totalFailedCount} 门",
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -318,7 +324,7 @@ fun GradesScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable { inspectedGrade = item }
-                                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                                    .padding(horizontal = 16.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
@@ -328,7 +334,7 @@ fun GradesScreen(
                                     ) {
                                         Text(
                                             text = item.courseName,
-                                            fontSize = 15.sp,
+                                            fontSize = 14.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             color = MaterialTheme.colorScheme.onSurface,
                                             maxLines = 1,
@@ -339,20 +345,20 @@ fun GradesScreen(
                                             text = if (isExam) "考试课" else "考查课",
                                             fontSize = 10.sp,
                                             fontWeight = FontWeight.Medium,
-                                            color = if (isExam) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            color = if (isExam) MaterialTheme.colorScheme.primary else Color(0xFF6366F1),
                                             modifier = Modifier
                                                 .clip(RoundedCornerShape(6.dp))
                                                 .background(
-                                                    if (isExam) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
-                                                    else MaterialTheme.colorScheme.surfaceVariant
+                                                    if (isExam) MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
+                                                    else Color(0xFF6366F1).copy(alpha = 0.12f)
                                                 )
-                                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                                                .padding(horizontal = 6.dp, vertical = 1.5.dp)
                                         )
                                     }
-                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Spacer(modifier = Modifier.height(2.dp))
                                     Text(
                                         text = "$semCode · ${item.credit} 学分",
-                                        fontSize = 12.sp,
+                                        fontSize = 11.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
@@ -360,13 +366,13 @@ fun GradesScreen(
                                 Column(horizontalAlignment = Alignment.End) {
                                     Text(
                                         text = item.scoreText,
-                                        fontSize = 18.sp,
+                                        fontSize = 16.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = if (item.passed) MaterialTheme.colorScheme.onSurface else AhmuColors.DangerRed
                                     )
                                     Text(
                                         text = "绩点 ${item.gpa?.let { "%.2f".format(it).trimEnd('0').trimEnd('.') } ?: "--"}",
-                                        fontSize = 11.5.sp,
+                                        fontSize = 11.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
@@ -392,21 +398,41 @@ private fun MetricTile(
     label: String,
     value: String,
     highlight: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    bigValue: Boolean = highlight
 ) {
     Column(modifier = modifier) {
         Text(
             text = label,
-            fontSize = 11.sp,
+            fontSize = 12.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1
         )
-        Spacer(modifier = Modifier.height(2.dp))
+        Spacer(modifier = Modifier.height(1.dp))
         Text(
             text = value,
-            fontSize = if (highlight) 24.sp else 18.sp,
-            fontWeight = FontWeight.Bold,
+            fontSize = if (bigValue) 26.sp else 18.sp,
+            fontWeight = FontWeight.ExtraBold,
             color = if (highlight) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+        )
+    }
+}
+
+@Composable
+private fun SmallMetric(
+    label: String,
+    value: String,
+    labelColor: Color,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier = modifier) {
+        Text(text = label, fontSize = 11.5.sp, color = labelColor, maxLines = 1)
+        Spacer(modifier = Modifier.height(1.dp))
+        Text(
+            text = value,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface
         )
     }
 }

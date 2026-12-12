@@ -210,6 +210,7 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
     }
 
     val effectiveGlass = rememberEffectiveGlassLevel(preferences.glassLevel)
+    SideEffect { com.haoan.ahmujw.ui.components.GlassStyle.clear = preferences.glassClear }
     val isDark = isDarkPalette(preferences.themeMode)
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -435,8 +436,8 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                 val navMod = Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
-                    .padding(horizontal = 24.dp, vertical = 14.dp)
-                    .widthIn(max = 360.dp)
+                    .padding(vertical = 14.dp)
+                    .width(264.dp)
                     .graphicsLayer {
                         alpha = (1f - p * 3f).coerceIn(0f, 1f)
                         translationY = 44f * p
@@ -464,7 +465,7 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                             ) {
                                 Text(
                                     text = label,
-                                    fontSize = 13.5.sp,
+                                    fontSize = 12.5.sp,
                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                     color = if (selected) {
                                         if (isDark) Color.White else Color(0xFF2563EB)
@@ -485,7 +486,7 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                             isDark = isDark
                         )
                     ) {
-                        Row(modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp)) {
+                        Row(modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)) {
                             tabItems.forEach { (tab, label) ->
                                 val selected = tab == activeTab
                                 LiquidBottomTab(
@@ -499,10 +500,10 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                                 ) {
                                     Text(
                                         text = label,
-                                        fontSize = 13.5.sp,
+                                        fontSize = 12.5.sp,
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                         color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.padding(vertical = 8.dp)
+                                        modifier = Modifier.padding(vertical = 6.dp)
                                     )
                                 }
                             }
@@ -673,6 +674,7 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                                 effectiveGlass = effectiveGlass,
                                 onToggleWeekend = viewModel::setShowWeekend,
                                 onSetGlassLevel = viewModel::setGlassLevel,
+                                onSetGlassClear = viewModel::setGlassClear,
                                 onSetThemeMode = viewModel::setThemeMode,
                                 onNavigateSub = { nested -> openSub(nested, null, 20f) },
                                 onBack = closeTopSub
