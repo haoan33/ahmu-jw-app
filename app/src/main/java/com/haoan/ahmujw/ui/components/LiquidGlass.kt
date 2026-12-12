@@ -37,6 +37,8 @@ import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.colorControls
 import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.highlight.Highlight
+import com.kyant.backdrop.shadow.InnerShadow
 import com.kyant.backdrop.shadow.Shadow
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -44,9 +46,9 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.tanh
 
-/** Global glass look: false = frosted (blurred), true = clear (no blur, almost no tint). */
+/** Global glass look: blur 0f = fully clear glass (no blur, almost no tint), 1f = strongly frosted. */
 object GlassStyle {
-    var clear by androidx.compose.runtime.mutableStateOf(false)
+    var blur by androidx.compose.runtime.mutableStateOf(0.6f)
 }
 
 @Composable
@@ -96,15 +98,16 @@ fun Modifier.ahmuLiquidGlass(
             .border(0.75.dp, borderColor, shape)
     }
 
-    val clearGlass = GlassStyle.clear
-    val blurDp = if (clearGlass) 0f else if (glassLevel == GlassLevel.FULL) 22f else 10f
+    val blurLevel = GlassStyle.blur
+    val blurDp = blurLevel * (if (glassLevel == GlassLevel.FULL) 36f else 18f)
     val refractionH = if (glassLevel == GlassLevel.FULL) 14f else 7f
     val refractionAmt = if (glassLevel == GlassLevel.FULL) 28f else 12f
-    val surfaceAlpha = if (clearGlass) (if (isDark) 0.16f else 0.18f) else tintAlphaOverride ?: when (glassLevel) {
+    val baseAlpha = tintAlphaOverride ?: when (glassLevel) {
         GlassLevel.FULL -> if (isDark) 0.48f else 0.56f
         GlassLevel.MEDIUM -> if (isDark) 0.70f else 0.76f
         GlassLevel.OFF -> 1f
     }
+    val surfaceAlpha = lerp(if (isDark) 0.14f else 0.16f, baseAlpha, blurLevel)
     val surfaceTint = if (isDark) {
         Color(0xFF14171D).copy(alpha = surfaceAlpha)
     } else {
@@ -182,8 +185,8 @@ fun GlassCircleButton(
 
     val baseMod = modifier.size(size)
     val styledMod = if (backdrop != null && glassLevel != GlassLevel.OFF) {
-        val blurDp = if (GlassStyle.clear) 0f else if (glassLevel == GlassLevel.FULL) 18f else 8f
-        val tintA = if (GlassStyle.clear) 0.14f else if (isDark) 0.44f else 0.48f
+        val blurDp = GlassStyle.blur * (if (glassLevel == GlassLevel.FULL) 28f else 14f)
+        val tintA = lerp(0.12f, if (isDark) 0.44f else 0.48f, GlassStyle.blur)
         val surfaceTint = if (isDark) Color(0xFF14171D).copy(alpha = tintA) else Color.White.copy(alpha = tintA)
         baseMod
             .drawBackdrop(
@@ -191,17 +194,23 @@ fun GlassCircleButton(
                 shape = { CircleShape },
                 effects = {
                     colorControls(brightness = if (isDark) -0.02f else 0.12f, saturation = 1.45f)
-                    if (blurDp > 0f) blur(blurDp.dp.toPx())
-                    lens(12f.dp.toPx(), 24f.dp.toPx())
+                    if (blurDp > 0.5f) blur(blurDp.dp.toPx())
+                    lens(
+                        14f.dp.toPx(),
+                        28f.dp.toPx(),
+                        depthEffect = true,
+                        chromaticAberration = interactiveHighlight.pressProgress > 0.05f
+                    )
                 },
-                highlight = null,
+                highlight = { Highlight.Ambient },
                 shadow = {
                     Shadow(
                         radius = 12.dp,
                         offset = DpOffset(0.dp, 4.dp),
-                        color = Color.Black.copy(alpha = if (isDark) 0.34f else 0.12f)
+                        color = Color.Black.copy(alpha = if (isDark) 0.34f else 0.14f)
                     )
                 },
+                innerShadow = { InnerShadow(radius = 4f.dp, alpha = 0.4f) },
                 layerBlock = {
                     val width = this.size.width
                     val heightPx = this.size.height

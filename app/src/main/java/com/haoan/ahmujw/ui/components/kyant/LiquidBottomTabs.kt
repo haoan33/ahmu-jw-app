@@ -112,10 +112,12 @@ fun LiquidBottomTabs(
     content: @Composable RowScope.() -> Unit
 ) {
     val accentColor = if (isLightTheme) Color(0xFF2563EB) else Color(0xFF60A5FA)
-    val clearGlass = GlassStyle.clear
-    val containerColor = if (clearGlass) {
-        if (isLightTheme) Color.White.copy(0.14f) else Color(0xFF14171D).copy(0.18f)
-    } else if (isLightTheme) Color(0xFFFAFAFA).copy(0.45f) else Color(0xFF14171D).copy(0.48f)
+    val blurLevel = GlassStyle.blur
+    val containerColor = if (isLightTheme) {
+        Color(0xFFFAFAFA).copy(lerp(0.14f, 0.45f, blurLevel))
+    } else {
+        Color(0xFF14171D).copy(lerp(0.18f, 0.48f, blurLevel))
+    }
 
     val tabsBackdrop = rememberLayerBackdrop()
     val currentOnTabSelected by rememberUpdatedState(onTabSelected)
@@ -216,7 +218,7 @@ fun LiquidBottomTabs(
                     shape = { Capsule() },
                     effects = {
                         colorControls(brightness = if (isLightTheme) 0.10f else -0.04f, saturation = 1.45f)
-                        if (!clearGlass) blur(16f.dp.toPx())
+                        if (blurLevel > 0.02f) blur(26f.dp.toPx() * blurLevel)
                         lens(20f.dp.toPx(), 24f.dp.toPx(), depthEffect = true)
                     },
                     highlight = null,
@@ -261,7 +263,7 @@ fun LiquidBottomTabs(
                         effects = {
                             val progress = dampedDragAnimation.pressProgress
                             vibrancy()
-                            if (!clearGlass) blur(10f.dp.toPx())
+                            if (blurLevel > 0.02f) blur(16f.dp.toPx() * blurLevel)
                             lens(24f.dp.toPx() * progress, 24f.dp.toPx() * progress)
                         },
                         highlight = null,

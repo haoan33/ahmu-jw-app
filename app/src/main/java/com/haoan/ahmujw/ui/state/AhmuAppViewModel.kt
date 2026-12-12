@@ -307,7 +307,7 @@ class AhmuAppViewModel(application: Application) : AndroidViewModel(application)
 
     fun setThemeMode(mode: ThemeMode) { viewModelScope.launch { sessionStore.setThemeMode(mode) } }
     fun setGlassLevel(level: GlassLevel) { viewModelScope.launch { sessionStore.setGlassLevel(level) } }
-    fun setGlassClear(clear: Boolean) { viewModelScope.launch { sessionStore.setGlassClear(clear) } }
+    fun setGlassBlur(level: Float) { viewModelScope.launch { sessionStore.setGlassBlur(level) } }
     fun setShowWeekend(show: Boolean) { viewModelScope.launch { sessionStore.setShowWeekend(show) } }
     fun setDailyUnits(units: Int) { viewModelScope.launch { sessionStore.setDailyUnits(units) } }
     fun setCustomBells(bells: List<BellPeriod>) { viewModelScope.launch { sessionStore.setCustomBellPeriods(bells) } }

@@ -210,7 +210,7 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
     }
 
     val effectiveGlass = rememberEffectiveGlassLevel(preferences.glassLevel)
-    SideEffect { com.haoan.ahmujw.ui.components.GlassStyle.clear = preferences.glassClear }
+    SideEffect { com.haoan.ahmujw.ui.components.GlassStyle.blur = preferences.glassBlur }
     val isDark = isDarkPalette(preferences.themeMode)
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -566,25 +566,17 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                     Modifier
                 }
 
-                // Translucent frosted glass background inside subpage so Gaussian blur shows behind!
-                val subpageBgMod = if (effectiveGlass != GlassLevel.OFF) {
-                    val subTint = MaterialTheme.colorScheme.background.copy(
-                        alpha = if (wallpaperDecoded != null) 0.76f else 0.88f
+                // Solid, opaque subpage background (no see-through to the scaled-down main page behind)
+                val subBgColor = MaterialTheme.colorScheme.background
+                val subAccent = MaterialTheme.colorScheme.primary
+                val subpageBgMod = Modifier
+                    .background(subBgColor)
+                    .background(
+                        androidx.compose.ui.graphics.Brush.verticalGradient(
+                            colors = listOf(subAccent.copy(alpha = if (isDark) 0.10f else 0.07f), Color.Transparent),
+                            endY = rootH * 0.42f
+                        )
                     )
-                    Modifier.drawBackdrop(
-                        backdrop = navBackdrop,
-                        shape = { RectangleShape },
-                        effects = {
-                            colorControls(brightness = if (isDark) -0.02f else 0.08f, saturation = 1.35f)
-                            blur(28f.dp.toPx())
-                        },
-                        highlight = null,
-                        shadow = null,
-                        onDrawSurface = { drawRect(subTint) }
-                    )
-                } else {
-                    Modifier.background(MaterialTheme.colorScheme.background)
-                }
 
                 Box(
                     modifier = Modifier
@@ -674,7 +666,7 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                                 effectiveGlass = effectiveGlass,
                                 onToggleWeekend = viewModel::setShowWeekend,
                                 onSetGlassLevel = viewModel::setGlassLevel,
-                                onSetGlassClear = viewModel::setGlassClear,
+                                onSetGlassBlur = viewModel::setGlassBlur,
                                 onSetThemeMode = viewModel::setThemeMode,
                                 onNavigateSub = { nested -> openSub(nested, null, 20f) },
                                 onBack = closeTopSub
@@ -797,10 +789,11 @@ private fun AnchoredLiquidGlassPopupOverlay(
                 shape = { RoundedCornerShape(24.dp) },
                 effects = {
                     colorControls(brightness = if (isDark) -0.02f else 0.14f, saturation = 1.5f)
-                    blur(22f.dp.toPx())
+                    val popupBlurPx = com.haoan.ahmujw.ui.components.GlassStyle.blur * 34f.dp.toPx()
+                    if (popupBlurPx > 0.5f) blur(popupBlurPx)
                     lens(16f.dp.toPx(), 32f.dp.toPx(), depthEffect = true)
                 },
-                highlight = null,
+                highlight = { com.kyant.backdrop.highlight.Highlight.Ambient },
                 shadow = {
                     Shadow(
                         radius = 22.dp,
@@ -809,7 +802,8 @@ private fun AnchoredLiquidGlassPopupOverlay(
                     )
                 },
                 onDrawSurface = {
-                    drawRect(if (isDark) Color(0xFF161922).copy(0.68f) else Color.White.copy(0.76f))
+                    val gb = com.haoan.ahmujw.ui.components.GlassStyle.blur
+                    drawRect(if (isDark) Color(0xFF161922).copy(0.30f + 0.38f * gb) else Color.White.copy(0.32f + 0.44f * gb))
                 }
             )
         } else {
@@ -840,40 +834,14 @@ private fun AnchoredLiquidGlassPopupOverlay(
         ) {
             when (popup) {
                 is AnchoredPopupState.ListMenu -> {
-                    popup.options.forEach { (key, label) ->
-                        val selected = key == popup.selectedKey
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(
-                                    if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
-                                    else Color.Transparent
-                                )
-                                .clickable {
-                                    popup.onSelect(key)
-                                    onDismiss()
-                                }
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = label,
-                                fontSize = 14.sp,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                            )
-                            if (selected) {
-                                Text(
-                                    text = "✓",
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
+                    com.haoan.ahmujw.ui.components.kyant.LiquidListMenu(
+                        options = popup.options,
+                        selectedKey = popup.selectedKey,
+                        onSelect = { key ->
+                            popup.onSelect(key)
+                            onDismiss()
                         }
-                    }
+                    )
                 }
                 is AnchoredPopupState.WeekGrid -> {
                     Text(

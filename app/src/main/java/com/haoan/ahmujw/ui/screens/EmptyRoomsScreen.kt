@@ -41,6 +41,10 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.haoan.ahmujw.core.storage.AppPreferences
@@ -249,6 +253,8 @@ fun EmptyRoomsScreen(
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
                             )
                         }
@@ -269,11 +275,11 @@ private fun RoomOccupancyCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(6.dp, RoundedCornerShape(22.dp), clip = false, ambientColor = Color.Black.copy(alpha = 0.08f))
+            .shadow(8.dp, RoundedCornerShape(22.dp), clip = false, ambientColor = Color(0x142563EB), spotColor = Color(0x14000000))
             .clip(RoundedCornerShape(22.dp))
             .background(MaterialTheme.colorScheme.surface)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -283,9 +289,11 @@ private fun RoomOccupancyCard(
                 val buildingPrefix = room.buildingName.takeIf { it.isNotBlank() }?.let { "$it · " }.orEmpty()
                 Text(
                     text = "$buildingPrefix${room.roomName}",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 val meta = buildList {
                     if (room.roomType.isNotBlank()) add(room.roomType)
@@ -294,55 +302,63 @@ private fun RoomOccupancyCard(
                 }.joinToString(" · ")
                 Text(
                     text = meta,
-                    fontSize = 12.sp,
+                    fontSize = 12.5.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+            Spacer(modifier = Modifier.width(8.dp))
             Box(
                 modifier = Modifier
                     .clip(CircleShape)
-                    .background(AhmuColors.AccentBlue.copy(alpha = 0.12f))
-                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                    .background(AhmuColors.AccentBlue.copy(alpha = 0.10f))
+                    .padding(horizontal = 12.dp, vertical = 5.dp)
             ) {
                 Text(
                     text = "$freeCount 节空",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = AhmuColors.AccentBlue
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = if (isDark) Color(0xFF93C5FD) else AhmuColors.AccentBlue
                 )
             }
         }
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(3.dp)
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             (1..units).forEach { unit ->
                 val isFree = room.isFreeAt(unit)
-                val bg = if (isFree) {
-                    if (isDark) Color(0xFF1E3A8A) else Color(0xFFE0ECFF)
+                val chipShape = RoundedCornerShape(6.dp)
+                val chipMod = if (isFree) {
+                    Modifier
+                        .background(AhmuColors.AccentBlue.copy(alpha = 0.12f), chipShape)
+                        .border(1.dp, AhmuColors.AccentBlue.copy(alpha = 0.22f), chipShape)
                 } else {
-                    if (isDark) Color(0xFF1F242D) else Color(0xFFF3F4F6)
-                }
-                val fg = if (isFree) {
-                    if (isDark) Color(0xFF93C5FD) else AhmuColors.AccentBlue
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+                    Modifier.background(
+                        if (isDark) Color(0xFF1F242D) else Color(0xFFF5F6F9),
+                        chipShape
+                    )
                 }
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .height(25.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(bg),
+                        .height(22.dp)
+                        .then(chipMod),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = "$unit",
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = fg,
-                        textAlign = TextAlign.Center
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = if (isFree) {
+                            if (isDark) Color(0xFF93C5FD) else AhmuColors.AccentBlue
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                        },
+                        textDecoration = if (isFree) TextDecoration.None else TextDecoration.LineThrough,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }
@@ -412,11 +428,16 @@ internal fun SubpageTopBar(
         Spacer(modifier = Modifier.width(12.dp))
         Text(
             text = title,
-            fontSize = 20.sp,
+            fontSize = 19.sp,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onBackground,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )
-        trailing?.invoke()
+        if (trailing != null) {
+            Box(modifier = Modifier.padding(start = 8.dp).widthIn(max = 176.dp)) { trailing() }
+        }
     }
 }

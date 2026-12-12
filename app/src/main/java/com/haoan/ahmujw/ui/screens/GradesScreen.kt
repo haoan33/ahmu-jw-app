@@ -142,7 +142,7 @@ fun GradesScreen(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "我的成绩",
+                        text = "成绩",
                         style = TextStyle(
                             fontSize = 29.sp,
                             fontWeight = FontWeight.Bold,
@@ -244,12 +244,6 @@ fun GradesScreen(
                         SmallMetric(
                             label = "平均考试课绩点",
                             value = gradeMetrics.examCourseAvgGpa,
-                            labelColor = faintInk,
-                            modifier = Modifier.weight(1f)
-                        )
-                        SmallMetric(
-                            label = "考试课学分加权",
-                            value = gradeMetrics.examWeightedScore,
                             labelColor = faintInk,
                             modifier = Modifier.weight(1f)
                         )

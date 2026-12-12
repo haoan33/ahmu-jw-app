@@ -1,6 +1,7 @@
 package com.haoan.ahmujw.ui.components.kyant
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -62,13 +63,13 @@ fun LiquidSlider(
     val trackBackdrop = rememberLayerBackdrop()
 
     BoxWithConstraints(
-        modifier.fillMaxWidth(),
+        modifier.fillMaxWidth().height(36f.dp),
         contentAlignment = Alignment.CenterStart
     ) {
         val trackWidth = constraints.maxWidth
         val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
         val animationScope = rememberCoroutineScope()
-        var didDrag by remember { mutableStateOf(false) }
+        var dragging by remember { mutableStateOf(false) }
         val dampedDragAnimation = remember(animationScope) {
             DampedDragAnimation(
                 animationScope = animationScope,
@@ -78,21 +79,20 @@ fun LiquidSlider(
                 initialScale = 1f,
                 pressedScale = 1.5f,
                 onDragStarted = {},
-                onDragStopped = { if (didDrag) onValueChange(targetValue) },
-                onDrag = { _, dragAmount ->
-                    if (!didDrag) didDrag = dragAmount.x != 0f
-                    val delta = (valueRange.endInclusive - valueRange.start) * (dragAmount.x / trackWidth)
-                    onValueChange(
-                        if (isLtr) (targetValue + delta).coerceIn(valueRange)
-                        else (targetValue - delta).coerceIn(valueRange)
-                    )
-                }
+                onDragStopped = {},
+                onDrag = { _, _ -> }
             )
         }
         LaunchedEffect(dampedDragAnimation) {
             snapshotFlow { value() }.collectLatest { v ->
-                if (dampedDragAnimation.targetValue != v) dampedDragAnimation.updateValue(v)
+                if (!dragging && dampedDragAnimation.targetValue != v) dampedDragAnimation.updateValue(v)
             }
+        }
+
+        fun valueAtX(x: Float): Float {
+            val f = (x / trackWidth.coerceAtLeast(1)).coerceIn(0f, 1f)
+            val frac = if (isLtr) f else 1f - f
+            return valueRange.start + (valueRange.endInclusive - valueRange.start) * frac
         }
 
         Box(Modifier.layerBackdrop(trackBackdrop)) {
@@ -100,14 +100,6 @@ fun LiquidSlider(
                 Modifier
                     .clip(Capsule())
                     .background(trackColor)
-                    .pointerInput(animationScope) {
-                        detectTapGestures { position ->
-                            val delta = (valueRange.endInclusive - valueRange.start) * (position.x / trackWidth)
-                            val target = (if (isLtr) valueRange.start + delta else valueRange.endInclusive - delta).coerceIn(valueRange)
-                            dampedDragAnimation.animateToValue(target)
-                            onValueChange(target)
-                        }
-                    }
                     .height(6f.dp)
                     .fillMaxWidth()
             )
@@ -130,7 +122,6 @@ fun LiquidSlider(
                     translationX = (-size.width / 2f + trackWidth * dampedDragAnimation.progress)
                         .fastCoerceIn(-size.width / 4f, trackWidth - size.width * 3f / 4f) * if (isLtr) 1f else -1f
                 }
-                .then(dampedDragAnimation.modifier)
                 .drawBackdrop(
                     backdrop = rememberCombinedBackdrop(
                         backdrop,
@@ -173,6 +164,44 @@ fun LiquidSlider(
                     }
                 )
                 .size(40f.dp, 24f.dp)
+        )
+
+        // Full-size touch layer: tap anywhere to jump, press & drag anywhere to slide (thumb follows finger)
+        Box(
+            Modifier
+                .matchParentSize()
+                .pointerInput(trackWidth, isLtr, valueRange) {
+                    detectTapGestures { position ->
+                        val target = valueAtX(position.x)
+                        dampedDragAnimation.animateToValue(target)
+                        onValueChange(target)
+                    }
+                }
+                .pointerInput(trackWidth, isLtr, valueRange) {
+                    detectHorizontalDragGestures(
+                        onDragStart = { offset ->
+                            dragging = true
+                            dampedDragAnimation.press()
+                            val v = valueAtX(offset.x)
+                            dampedDragAnimation.updateValue(v)
+                            onValueChange(v)
+                        },
+                        onDragEnd = {
+                            dragging = false
+                            dampedDragAnimation.release()
+                        },
+                        onDragCancel = {
+                            dragging = false
+                            dampedDragAnimation.release()
+                        },
+                        onHorizontalDrag = { change, _ ->
+                            change.consume()
+                            val v = valueAtX(change.position.x)
+                            dampedDragAnimation.updateValue(v)
+                            onValueChange(v)
+                        }
+                    )
+                }
         )
     }
 }

@@ -60,7 +60,7 @@ fun SettingsHomeScreen(
     effectiveGlass: GlassLevel,
     onToggleWeekend: (Boolean) -> Unit,
     onSetGlassLevel: (GlassLevel) -> Unit,
-    onSetGlassClear: (Boolean) -> Unit,
+    onSetGlassBlur: (Float) -> Unit,
     onSetThemeMode: (ThemeMode) -> Unit,
     onNavigateSub: (SubRoute) -> Unit,
     onBack: () -> Unit
@@ -152,26 +152,55 @@ fun SettingsHomeScreen(
                             )
                         }
                     }
-                    Text(
-                        text = "玻璃质感",
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurface
+                }
+            }
+
+            // Glass blur strength (clear glass ... frosted glass)
+            item {
+                val blurBackdrop = rememberLayerBackdrop()
+                val isLightTheme = !isDarkPalette(preferences.themeMode)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(22.dp))
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .background(MaterialTheme.colorScheme.surface)
+                            .layerBackdrop(blurBackdrop)
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(false to "带模糊", true to "全透").forEach { (clear, label) ->
-                            FilterPillChip(
-                                label = label,
-                                selected = preferences.glassClear == clear,
-                                onClick = { onSetGlassClear(clear) }
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = "玻璃模糊程度",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                text = if (preferences.glassBlur < 0.03f) "全透" else "${(preferences.glassBlur * 100).toInt()}%",
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
+                        LiquidSlider(
+                            value = { preferences.glassBlur },
+                            onValueChange = onSetGlassBlur,
+                            valueRange = 0f..1f,
+                            visibilityThreshold = 0.005f,
+                            backdrop = blurBackdrop,
+                            isLightTheme = isLightTheme
+                        )
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("全透", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("带模糊", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
-                    Text(
-                        text = "带模糊：背景被磨砂虚化；全透：像透明玻璃，几乎不虚化",
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
                 }
             }
 
