@@ -203,7 +203,9 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
 
     LaunchedEffect(subStack.isNotEmpty(), isSubClosing) {
         if (subStack.isNotEmpty() && !isSubClosing) {
-            // Let the first-tap subpage composition/layout commit on frame 0 before starting the clock
+            // Wait 2 frames so subpage composition, layout AND first GPU draw (at alpha 0.001f)
+            // complete BEFORE the animation clock starts — prevents mid-crossfade frame drops.
+            withFrameNanos { }
             withFrameNanos { }
             morphTime.animateTo(
                 targetValue = 1f,
@@ -279,7 +281,12 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
     }
 
     val t = morphTime.value.coerceIn(0f, 1f)
-    val p = ContainerMorphEasing.transform(t).coerceIn(0f, 1f)
+    // Both open and close use fast-out, slow-in spatial easing (never inverted slow-out on close!)
+    val p = if (isSubClosing) {
+        (1f - ContainerMorphEasing.transform(1f - t)).coerceIn(0f, 1f)
+    } else {
+        ContainerMorphEasing.transform(t).coerceIn(0f, 1f)
+    }
     val subVisible = subStack.isNotEmpty() || t > 0.005f
     val firstSub = subStack.firstOrNull()
     val hiddenSourceRoute = if (
@@ -694,20 +701,24 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                     val hasSourceProxy = rootEntry.sourceContent != null
                     val useMorphGlass = effectiveGlass != GlassLevel.OFF
 
-                    val shellAlpha = if (hasSourceProxy) 1f else (t / 0.08f).coerceIn(0f, 1f)
-                    // Opacity crossfades are driven by linear time `t` (NOT fast-out spatial `p`) so the dissolve
-                    // always spans a generous ~140-155ms (10-18 smooth frames) instead of getting compressed into 2 frames.
-                    val sourceFadeRaw = ((t - 0.10f) / 0.24f).coerceIn(0f, 1f)
-                    val sourceAlpha = 1f - FastOutSlowInEasing.transform(sourceFadeRaw)
-                    val subFadeRaw = ((t - 0.18f) / 0.28f).coerceIn(0f, 1f)
-                    val subpageAlpha = if (hasSourceProxy) {
-                        FastOutSlowInEasing.transform(subFadeRaw)
+                    val shellAlpha = if (hasSourceProxy) 1f else (p / 0.08f).coerceIn(0f, 1f)
+                    // Opacity crossfade runs on linear elapsed time (0 -> 1 in BOTH open and close)
+                    // so the dissolve always spans ~120-145ms cleanly while spatial geometry stays fast-out slow-in.
+                    val elapsed = if (isSubClosing) (1f - t) else t
+                    val sourceAlpha = if (isSubClosing) {
+                        FastOutSlowInEasing.transform(((elapsed - 0.12f) / 0.24f).coerceIn(0f, 1f))
                     } else {
-                        ((t - 0.04f) / 0.22f).coerceIn(0f, 1f)
+                        1f - FastOutSlowInEasing.transform(((elapsed - 0.06f) / 0.22f).coerceIn(0f, 1f))
                     }
-                    // Strictly complementary to subpageAlpha so the glass proxy and translucent subpage
-                    // never double-stack into an opaque white flash during crossfade.
-                    val morphShellAlpha = (1f - subpageAlpha).coerceIn(0f, 1f)
+                    val subpageAlpha = if (!hasSourceProxy) {
+                        if (isSubClosing) (1f - elapsed / 0.24f).coerceIn(0f, 1f)
+                        else ((elapsed - 0.04f) / 0.22f).coerceIn(0f, 1f)
+                    } else if (isSubClosing) {
+                        1f - FastOutSlowInEasing.transform(((elapsed - 0.04f) / 0.24f).coerceIn(0f, 1f))
+                    } else {
+                        FastOutSlowInEasing.transform(((elapsed - 0.12f) / 0.26f).coerceIn(0f, 1f))
+                    }
+                    val morphTintFactor = (1f - subpageAlpha).coerceIn(0f, 1f)
                     val sourceScale = minOf(curW / startW, curH / startH).coerceIn(1f, 2.2f)
                     val contentScale = (curW / rootW).coerceIn(0.2f, 1f)
 
@@ -729,11 +740,10 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                                 .graphicsLayer { alpha = shellAlpha }
                                 .then(activeClipMod)
                         ) {
-                            // Bottom layer: kept mounted until animation settles (p < 0.999f) to avoid mid-flight unmount hitch,
-                            // while smoothly dissolving via morphShellAlpha so translucent Type 2 subpage never pops at p = 1.
-                            if (hasSourceProxy && p < 0.999f) {
+                            // Bottom layer: live liquid-glass source proxy (no graphicsLayer alpha wrapper on drawBackdrop
+                            // to avoid offscreen saveLayer glitches; tint fades cleanly via morphTintFactor).
+                            if (hasSourceProxy && subpageAlpha < 0.995f) {
                                 val morphCardMod = if (useMorphGlass) {
-                                    // Type 1 (Settings Gear button) always has 0 blur & sheer 0-brightness lens; Type 5 main cards use cardBlur
                                     val isCircleSource = rootEntry.route == SubRoute.SETTINGS
                                     val blurLevel = if (isCircleSource) 0f else com.haoan.ahmujw.ui.components.GlassStyle.cardBlur
                                     val blurDp = blurLevel * (if (effectiveGlass == GlassLevel.FULL) 36f else 18f)
@@ -744,11 +754,11 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                                         GlassLevel.MEDIUM -> if (isDark) 0.70f else 0.76f
                                         GlassLevel.OFF -> 1f
                                     }
-                                    val surfaceAlpha = if (isCircleSource) {
+                                    val surfaceAlpha = (if (isCircleSource) {
                                         if (isDark) 0.14f else 0.08f
                                     } else {
                                         lerp(if (isDark) 0.14f else 0.16f, baseAlpha, blurLevel)
-                                    }
+                                    }) * morphTintFactor
                                     val surfaceTint = if (isDark) {
                                         Color(0xFF14171D).copy(alpha = surfaceAlpha)
                                     } else {
@@ -757,7 +767,6 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                                     val morphBackdrop = if (isCircleSource) navBackdrop else bgBackdrop
                                     Modifier
                                         .fillMaxSize()
-                                        .graphicsLayer { alpha = morphShellAlpha }
                                         .drawBackdrop(
                                             backdrop = morphBackdrop,
                                             shape = { curShape },
@@ -781,8 +790,7 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                                 } else {
                                     Modifier
                                         .fillMaxSize()
-                                        .graphicsLayer { alpha = morphShellAlpha }
-                                        .background(MaterialTheme.colorScheme.surface)
+                                        .background(MaterialTheme.colorScheme.surface.copy(alpha = morphTintFactor))
                                 }
 
                                 Box(
@@ -803,11 +811,12 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                                 }
                             }
 
-                            // Top layer: subpage surface + full-screen content fading in/out over the live glass card
+                            // Top layer: subpage pre-warms GPU RenderNode on frame 0 via alpha floor 0.001f
+                            // so it never stalls/drops frames when subpageAlpha rises above 0.
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .graphicsLayer { alpha = subpageAlpha }
+                                    .graphicsLayer { alpha = subpageAlpha.coerceAtLeast(0.001f) }
                                     .background(subBgColor),
                                 contentAlignment = Alignment.TopCenter
                             ) {
