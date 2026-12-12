@@ -70,22 +70,15 @@ fun SettingsHomeScreen(
     onBack: () -> Unit
 ) {
     val isDark = isDarkPalette(preferences.themeMode)
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .statusBarsPadding()
-    ) {
-        SubpageTopBar(
-            title = "设置",
-            preferences = preferences,
-            backdrop = backdrop,
-            effectiveGlass = effectiveGlass,
-            onBack = onBack
-        )
-
+    SubpageScaffold(
+        title = "设置",
+        preferences = preferences,
+        effectiveGlass = effectiveGlass,
+        onBack = onBack
+    ) { topInset ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 36.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topInset + 6.dp, bottom = 36.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             // Weekend toggle row
@@ -308,22 +301,15 @@ fun SettingsBellsScreen(
         }, h, m, true).show()
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .statusBarsPadding()
-    ) {
-        SubpageTopBar(
-            title = "作息与每日节数",
-            preferences = preferences,
-            backdrop = backdrop,
-            effectiveGlass = effectiveGlass,
-            onBack = onBack
-        )
-
+    SubpageScaffold(
+        title = "作息与每日节数",
+        preferences = preferences,
+        effectiveGlass = effectiveGlass,
+        onBack = onBack
+    ) { topInset ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 36.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topInset + 6.dp, bottom = 36.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             item {
@@ -472,22 +458,15 @@ fun SettingsBackgroundScreen(
         "mine" to "我的"
     )
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .statusBarsPadding()
-    ) {
-        SubpageTopBar(
-            title = "自定义背景",
-            preferences = preferences,
-            backdrop = backdrop,
-            effectiveGlass = effectiveGlass,
-            onBack = onBack
-        )
-
+    SubpageScaffold(
+        title = "自定义背景",
+        preferences = preferences,
+        effectiveGlass = effectiveGlass,
+        onBack = onBack
+    ) { topInset ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 36.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topInset + 6.dp, bottom = 36.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
@@ -645,20 +624,13 @@ fun ElectiveStatusScreen(
 ) {
     LaunchedEffect(Unit) { onEnterScreen() }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .statusBarsPadding()
-    ) {
-        SubpageTopBar(
-            title = "选课开放状态",
-            preferences = preferences,
-            backdrop = backdrop,
-            effectiveGlass = effectiveGlass,
-            onBack = onBack
-        )
-
-        Box(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+    SubpageScaffold(
+        title = "选课开放状态",
+        preferences = preferences,
+        effectiveGlass = effectiveGlass,
+        onBack = onBack
+    ) { topInset ->
+        Box(modifier = Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, bottom = 16.dp, top = topInset + 6.dp)) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()

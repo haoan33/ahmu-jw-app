@@ -16,6 +16,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -127,16 +130,66 @@ fun EmptyRoomsScreen(
     }
 
     val isDark = isDarkPalette(preferences.themeMode)
-    val scrollBackdrop = rememberLayerBackdrop()
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    SubpageScaffold(
+        title = "空教室查询",
+        preferences = preferences,
+        effectiveGlass = effectiveGlass,
+        onBack = onBack
+    ) { topInset ->
         LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .layerBackdrop(scrollBackdrop),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = androidx.compose.foundation.layout.WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 66.dp, bottom = 36.dp),
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topInset + 6.dp, bottom = 36.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            if (campuses.isNotEmpty()) {
+                item {
+                    GlassCard(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onGloballyPositioned { campusTriggerBounds = it.boundsInRoot() },
+                        backdrop = backdrop,
+                        glassLevel = GlassLevel.OFF,
+                        themeMode = preferences.themeMode,
+                        useGlassOnCard = false,
+                        cornerRadius = 18.dp,
+                        onClick = {
+                            val opts = campuses.map { it.id to it.name }
+                            onOpenCampusPopup(campusTriggerBounds, activeCampus?.id.orEmpty(), opts) { cId ->
+                                selectedCampusId = cId
+                                selectedFloor = "ALL"
+                                campuses.firstOrNull { it.id == cId }?.buildings?.firstOrNull()?.id?.let(onSelectBuilding)
+                            }
+                        }
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 11.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "校区",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Text(
+                                text = activeCampus?.name ?: "选择校区",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                text = "▾",
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
             if (buildings.isNotEmpty()) {
                 item {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -222,44 +275,58 @@ fun EmptyRoomsScreen(
                 }
             }
         }
+    }
+}
 
-        // Top Bar with Liquid Glass Back button + right-anchored Liquid Glass Campus Picker
+/**
+ * Shared layout for every secondary page: scrolling content fills the whole screen (recorded as a
+ * backdrop so the glass buttons refract it), a soft background-coloured fade masks content that
+ * scrolls under the status bar / title bar, and the glass title bar floats on top.
+ */
+@Composable
+internal fun SubpageScaffold(
+    title: String,
+    preferences: AppPreferences,
+    effectiveGlass: GlassLevel,
+    onBack: () -> Unit,
+    trailing: (@Composable (LayerBackdrop) -> Unit)? = null,
+    content: @Composable (topInset: Dp) -> Unit
+) {
+    val scrollBackdrop = rememberLayerBackdrop()
+    val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val topInset = statusTop + 60.dp
+    val fadeHeight = 18.dp
+    val bg = MaterialTheme.colorScheme.background
+    val solidStop = topInset.value / (topInset.value + fadeHeight.value)
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        Box(modifier = Modifier.fillMaxSize().layerBackdrop(scrollBackdrop)) {
+            content(topInset)
+        }
+        // Fade mask hiding list elements that slide up behind the title bar
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(topInset + fadeHeight)
+                .background(
+                    Brush.verticalGradient(
+                        colorStops = arrayOf(
+                            0f to bg.copy(alpha = 0.98f),
+                            solidStop to bg.copy(alpha = 0.92f),
+                            1f to bg.copy(alpha = 0f)
+                        )
+                    )
+                )
+        )
         Box(modifier = Modifier.statusBarsPadding()) {
             SubpageTopBar(
-                title = "空教室查询",
+                title = title,
                 preferences = preferences,
                 backdrop = scrollBackdrop,
                 effectiveGlass = effectiveGlass,
                 onBack = onBack,
-                trailing = if (campuses.isNotEmpty()) {
-                    {
-                        GlassCard(
-                            modifier = Modifier.onGloballyPositioned { campusTriggerBounds = it.boundsInRoot() },
-                            backdrop = scrollBackdrop,
-                            glassLevel = effectiveGlass,
-                            themeMode = preferences.themeMode,
-                            useGlassOnCard = effectiveGlass != GlassLevel.OFF,
-                            cornerRadius = 18.dp,
-                            onClick = {
-                                val opts = campuses.map { it.id to it.name }
-                                onOpenCampusPopup(campusTriggerBounds, activeCampus?.id.orEmpty(), opts) { cId ->
-                                    selectedCampusId = cId
-                                    selectedFloor = "ALL"
-                                    campuses.firstOrNull { it.id == cId }?.buildings?.firstOrNull()?.id?.let(onSelectBuilding)
-                                }
-                            }
-                        ) {
-                            Text(
-                                text = "${activeCampus?.name ?: "选择校区"} ▾",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-                            )
-                        }
-                    }
+                trailing = if (trailing != null) {
+                    { trailing(scrollBackdrop) }
                 } else null
             )
         }

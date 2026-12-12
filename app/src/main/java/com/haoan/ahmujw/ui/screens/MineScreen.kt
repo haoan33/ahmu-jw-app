@@ -91,6 +91,12 @@ fun MineScreen(
 
     // Safe sibling scroll backdrop: captures cards scrolling UNDERNEATH Gear & Logout buttons without cycling!
     val mineScrollBackdrop = rememberLayerBackdrop()
+    // Glass buttons refract BOTH the page canvas/wallpaper and the cards scrolling underneath
+    val mineButtonBackdrop: com.kyant.backdrop.Backdrop = if (backdrop != null) {
+        com.kyant.backdrop.backdrops.rememberCombinedBackdrop(backdrop, mineScrollBackdrop)
+    } else {
+        mineScrollBackdrop
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
@@ -281,7 +287,7 @@ fun MineScreen(
         // Top-right Gear floating Liquid Glass button (sibling of LazyColumn -> NEVER cycles!)
         GlassCircleButton(
             onClick = { onNavigateSubWithBounds(SubRoute.SETTINGS, gearBounds, 21f) },
-            backdrop = mineScrollBackdrop,
+            backdrop = mineButtonBackdrop,
             glassLevel = effectiveGlass,
             themeMode = preferences.themeMode,
             size = 44.dp,
@@ -303,7 +309,7 @@ fun MineScreen(
         // Bottom-right Logout floating Liquid Glass button above bottom tabs
         GlassCircleButton(
             onClick = { showLogoutDialog = true },
-            backdrop = mineScrollBackdrop,
+            backdrop = mineButtonBackdrop,
             glassLevel = effectiveGlass,
             themeMode = preferences.themeMode,
             size = 46.dp,

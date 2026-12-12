@@ -72,18 +72,12 @@ fun CountdownsScreen(
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .statusBarsPadding()
-    ) {
-        SubpageTopBar(
-            title = "倒计时管理",
-            preferences = preferences,
-            backdrop = backdrop,
-            effectiveGlass = effectiveGlass,
-            onBack = onBack,
-            trailing = {
+    SubpageScaffold(
+        title = "倒计时管理",
+        preferences = preferences,
+        effectiveGlass = effectiveGlass,
+        onBack = onBack,
+        trailing = { sb ->
                 GlassCircleButton(
                     onClick = {
                         isCreating = true
@@ -94,7 +88,7 @@ fun CountdownsScreen(
                             tag = "考试"
                         )
                     },
-                    backdrop = backdrop,
+                    backdrop = sb,
                     glassLevel = effectiveGlass,
                     themeMode = preferences.themeMode,
                     size = 40.dp
@@ -106,12 +100,11 @@ fun CountdownsScreen(
                         modifier = Modifier.size(20.dp)
                     )
                 }
-            }
-        )
-
+        }
+    ) { topInset ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 36.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topInset + 6.dp, bottom = 36.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             if (sortedList.isEmpty()) {

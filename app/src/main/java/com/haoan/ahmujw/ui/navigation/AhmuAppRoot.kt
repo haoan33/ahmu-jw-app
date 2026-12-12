@@ -569,15 +569,7 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
 
                 // Solid, opaque subpage background (no see-through to the scaled-down main page behind)
                 val subBgColor = MaterialTheme.colorScheme.background
-                val subAccent = MaterialTheme.colorScheme.primary
-                val subpageBgMod = Modifier
-                    .background(subBgColor)
-                    .background(
-                        androidx.compose.ui.graphics.Brush.verticalGradient(
-                            colors = listOf(subAccent.copy(alpha = if (isDark) 0.10f else 0.07f), Color.Transparent),
-                            endY = rootH * 0.42f
-                        )
-                    )
+                val subpageBgMod = Modifier.background(subBgColor)
 
                 Box(
                     modifier = Modifier

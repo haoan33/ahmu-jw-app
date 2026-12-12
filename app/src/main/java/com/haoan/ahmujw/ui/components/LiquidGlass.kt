@@ -40,6 +40,7 @@ import androidx.compose.ui.util.lerp
 import com.haoan.ahmujw.domain.model.GlassLevel
 import com.haoan.ahmujw.domain.model.ThemeMode
 import com.haoan.ahmujw.ui.components.kyant.InteractiveHighlight
+import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
@@ -266,7 +267,7 @@ fun GlassCard(
 @Composable
 fun GlassCircleButton(
     onClick: () -> Unit,
-    backdrop: LayerBackdrop?,
+    backdrop: Backdrop?,
     glassLevel: GlassLevel,
     themeMode: ThemeMode,
     size: Dp = 44.dp,
@@ -279,8 +280,8 @@ fun GlassCircleButton(
 
     val baseMod = modifier.size(size)
     val styledMod = if (backdrop != null && glassLevel != GlassLevel.OFF) {
-        val blurDp = GlassStyle.blur * (if (glassLevel == GlassLevel.FULL) 28f else 14f)
-        val tintA = lerp(0.12f, if (isDark) 0.44f else 0.48f, GlassStyle.blur)
+        val blurDp = GlassStyle.blur * (if (glassLevel == GlassLevel.FULL) 5f else 3f)
+        val tintA = lerp(0.16f, if (isDark) 0.34f else 0.40f, GlassStyle.blur)
         val surfaceTint = if (isDark) Color(0xFF14171D).copy(alpha = tintA) else Color.White.copy(alpha = tintA)
         baseMod
             .drawBackdrop(
@@ -304,7 +305,7 @@ fun GlassCircleButton(
                         color = if (isDark) Color.Black.copy(alpha = 0.34f) else Color(0xFF0F172A).copy(alpha = 0.075f)
                     )
                 },
-                innerShadow = { InnerShadow(radius = 4f.dp, alpha = 0.4f) },
+                innerShadow = { InnerShadow(radius = 3f.dp, alpha = 0.16f) },
                 layerBlock = {
                     val width = this.size.width
                     val heightPx = this.size.height

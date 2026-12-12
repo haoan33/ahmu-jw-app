@@ -67,39 +67,28 @@ fun ExamsAndCalendarScreen(
     val today = remember { LocalDate.now() }
     val isDark = isDarkPalette(preferences.themeMode)
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .statusBarsPadding()
-    ) {
-        SubpageTopBar(
-            title = "考试与校历",
-            preferences = preferences,
-            backdrop = backdrop,
-            effectiveGlass = effectiveGlass,
-            onBack = onBack
-        )
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            ExamCalTab.entries.forEach { tab ->
-                FilterPillChip(
-                    label = tab.label,
-                    selected = activeTab == tab,
-                    onClick = { activeTab = tab }
-                )
-            }
-        }
-
+    SubpageScaffold(
+        title = "考试与校历",
+        preferences = preferences,
+        effectiveGlass = effectiveGlass,
+        onBack = onBack
+    ) { topInset ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 36.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topInset + 6.dp, bottom = 36.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ExamCalTab.entries.forEach { tab ->
+                        FilterPillChip(
+                            label = tab.label,
+                            selected = activeTab == tab,
+                            onClick = { activeTab = tab }
+                        )
+                    }
+                }
+            }
             when (activeTab) {
                 ExamCalTab.EXAMS -> {
                     if (examTasks.isEmpty()) {

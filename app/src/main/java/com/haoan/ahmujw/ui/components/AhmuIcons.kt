@@ -33,33 +33,31 @@ object AhmuIcons {
         }.build()
     }
 
+    /** Classic 8-tooth cog (filled) with a round centre hole - the familiar "settings" gear. */
     val Gear: ImageVector by lazy {
         ImageVector.Builder("Gear", 24.dp, 24.dp, 24f, 24f).apply {
-            path(stroke = androidx.compose.ui.graphics.SolidColor(Color.Black), strokeLineWidth = 1.9f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
-                moveTo(12f, 15f)
-                arcTo(3f, 3f, 0f, true, true, 12f, 9f)
-                arcTo(3f, 3f, 0f, true, true, 12f, 15f)
+            path(
+                fill = androidx.compose.ui.graphics.SolidColor(Color.Black),
+                pathFillType = androidx.compose.ui.graphics.PathFillType.EvenOdd
+            ) {
+                val cx = 12f
+                val cy = 12f
+                val rTip = 10.2f
+                val rRoot = 7.7f
+                val teeth = 8
+                fun px(r: Float, deg: Float): Float = cx + (r * kotlin.math.cos(Math.toRadians(deg.toDouble()))).toFloat()
+                fun py(r: Float, deg: Float): Float = cy + (r * kotlin.math.sin(Math.toRadians(deg.toDouble()))).toFloat()
+                for (i in 0 until teeth) {
+                    val a = i * (360f / teeth) - 90f
+                    if (i == 0) moveTo(px(rRoot, a - 15f), py(rRoot, a - 15f)) else lineTo(px(rRoot, a - 15f), py(rRoot, a - 15f))
+                    lineTo(px(rTip, a - 9f), py(rTip, a - 9f))
+                    lineTo(px(rTip, a + 9f), py(rTip, a + 9f))
+                    lineTo(px(rRoot, a + 15f), py(rRoot, a + 15f))
+                }
                 close()
-                moveTo(19.4f, 15f)
-                lineTo(21f, 12f)
-                lineTo(19.4f, 9f)
-                lineTo(17.2f, 8.2f)
-                lineTo(16.3f, 5.8f)
-                lineTo(13.5f, 4.8f)
-                lineTo(12f, 3f)
-                lineTo(10.5f, 4.8f)
-                lineTo(7.7f, 5.8f)
-                lineTo(6.8f, 8.2f)
-                lineTo(4.6f, 9f)
-                lineTo(3f, 12f)
-                lineTo(4.6f, 15f)
-                lineTo(6.8f, 15.8f)
-                lineTo(7.7f, 18.2f)
-                lineTo(10.5f, 19.2f)
-                lineTo(12f, 21f)
-                lineTo(13.5f, 19.2f)
-                lineTo(16.3f, 18.2f)
-                lineTo(17.2f, 15.8f)
+                moveTo(cx + 3.4f, cy)
+                arcTo(3.4f, 3.4f, 0f, true, false, cx - 3.4f, cy)
+                arcTo(3.4f, 3.4f, 0f, true, false, cx + 3.4f, cy)
                 close()
             }
         }.build()

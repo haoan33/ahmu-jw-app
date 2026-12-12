@@ -99,15 +99,17 @@ fun StudyPlanScreen(
         }
     }
 
-    val scrollBackdrop = rememberLayerBackdrop()
     val isDark = isDarkPalette(preferences.themeMode)
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    SubpageScaffold(
+        title = "培养计划",
+        preferences = preferences,
+        effectiveGlass = effectiveGlass,
+        onBack = onBack
+    ) { topInset ->
         LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .layerBackdrop(scrollBackdrop),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = androidx.compose.foundation.layout.WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 66.dp, bottom = 36.dp),
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topInset + 6.dp, bottom = 36.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (bundle == null || bundle.groups.isEmpty()) {
@@ -304,16 +306,6 @@ fun StudyPlanScreen(
                     }
                 }
             }
-        }
-
-        Box(modifier = Modifier.statusBarsPadding()) {
-            SubpageTopBar(
-                title = "培养计划",
-                preferences = preferences,
-                backdrop = scrollBackdrop,
-                effectiveGlass = effectiveGlass,
-                onBack = onBack
-            )
         }
     }
 }
