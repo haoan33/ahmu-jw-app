@@ -56,6 +56,7 @@ import com.haoan.ahmujw.domain.model.GlassLevel
 import com.haoan.ahmujw.ui.components.AhmuIcons
 import com.haoan.ahmujw.ui.components.GlassCard
 import com.haoan.ahmujw.ui.components.GlassCircleButton
+import com.haoan.ahmujw.ui.components.LiquidGlassPillButton
 import com.haoan.ahmujw.ui.components.isDarkPalette
 import com.haoan.ahmujw.ui.components.softBoxShadow
 import com.haoan.ahmujw.ui.components.softCardSurface
@@ -84,11 +85,11 @@ fun EmptyRoomsScreen(
     onEnterScreen: () -> Unit,
     onSelectBuilding: (String) -> Unit,
     onSelectDate: (String) -> Unit,
-    onOpenCampusPopup: (
+    onOpenLocationPopup: (
         anchorBounds: Rect?,
         selectedCampusId: String,
-        options: List<Pair<String, String>>,
-        onSelect: (String) -> Unit
+        selectedBuildingId: String,
+        onSelect: (campusId: String, buildingId: String) -> Unit
     ) -> Unit,
     onBack: () -> Unit
 ) {
@@ -101,10 +102,26 @@ fun EmptyRoomsScreen(
     }
     var selectedFloor by remember { mutableStateOf("ALL") }
     var periodPreset by remember { mutableStateOf(RoomPeriodPreset.ALL) }
-    var campusTriggerBounds by remember { mutableStateOf<Rect?>(null) }
+    var locationTriggerBounds by remember { mutableStateOf<Rect?>(null) }
 
     val activeCampus = campuses.firstOrNull { it.id == selectedCampusId } ?: campuses.firstOrNull()
     val buildings = activeCampus?.buildings.orEmpty()
+    val activeBuilding = buildings.firstOrNull { it.id == selectedBuildingId } ?: buildings.firstOrNull()
+
+    val shortLocationLabel = remember(activeCampus, activeBuilding) {
+        val cName = activeCampus?.name
+            ?.removeSuffix("校区")
+            ?.removeSuffix("学院")
+            ?.ifBlank { activeCampus.name }
+            .orEmpty()
+        val bName = activeBuilding?.name.orEmpty()
+        when {
+            cName.isNotBlank() && bName.isNotBlank() -> "$cName · $bName ▾"
+            bName.isNotBlank() -> "$bName ▾"
+            cName.isNotBlank() -> "$cName ▾"
+            else -> "选楼栋 ▾"
+        }
+    }
 
     val floors = remember(rooms) {
         rooms.mapNotNull { r -> r.floor.trim().takeIf { it.isNotEmpty() } }
@@ -135,80 +152,50 @@ fun EmptyRoomsScreen(
         title = "空教室查询",
         preferences = preferences,
         effectiveGlass = effectiveGlass,
-        onBack = onBack
+        onBack = onBack,
+        trailing = if (campuses.isNotEmpty()) {
+            { barBackdrop ->
+                LiquidGlassPillButton(
+                    backdrop = barBackdrop,
+                    glassLevel = effectiveGlass,
+                    themeMode = preferences.themeMode,
+                    modifier = Modifier.onGloballyPositioned { locationTriggerBounds = it.boundsInRoot() },
+                    onClick = {
+                        onOpenLocationPopup(
+                            locationTriggerBounds,
+                            activeCampus?.id.orEmpty(),
+                            activeBuilding?.id.orEmpty()
+                        ) { cId, bId ->
+                            selectedCampusId = cId
+                            selectedFloor = "ALL"
+                            onSelectBuilding(bId)
+                        }
+                    }
+                ) {
+                    Text(
+                        text = shortLocationLabel,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                    )
+                }
+            }
+        } else null
     ) { topInset ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topInset + 6.dp, bottom = 36.dp),
+            contentPadding = PaddingValues(top = topInset + 6.dp, bottom = 36.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            if (campuses.isNotEmpty()) {
-                item {
-                    GlassCard(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .onGloballyPositioned { campusTriggerBounds = it.boundsInRoot() },
-                        backdrop = backdrop,
-                        glassLevel = GlassLevel.OFF,
-                        themeMode = preferences.themeMode,
-                        useGlassOnCard = false,
-                        cornerRadius = 18.dp,
-                        onClick = {
-                            val opts = campuses.map { it.id to it.name }
-                            onOpenCampusPopup(campusTriggerBounds, activeCampus?.id.orEmpty(), opts) { cId ->
-                                selectedCampusId = cId
-                                selectedFloor = "ALL"
-                                campuses.firstOrNull { it.id == cId }?.buildings?.firstOrNull()?.id?.let(onSelectBuilding)
-                            }
-                        }
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 11.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "校区",
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Text(
-                                text = activeCampus?.name ?: "选择校区",
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Text(
-                                text = "▾",
-                                fontSize = 13.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-            }
-            if (buildings.isNotEmpty()) {
-                item {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(buildings, key = { it.id }) { b ->
-                            FilterPillChip(
-                                label = b.name,
-                                selected = b.id == selectedBuildingId,
-                                onClick = {
-                                    selectedFloor = "ALL"
-                                    onSelectBuilding(b.id)
-                                }
-                            )
-                        }
-                    }
-                }
-            }
-
             item {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     items(RoomPeriodPreset.entries) { preset ->
                         FilterPillChip(
                             label = preset.label,
@@ -228,7 +215,11 @@ fun EmptyRoomsScreen(
 
             if (floors.isNotEmpty()) {
                 item {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LazyRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         item {
                             FilterPillChip(
                                 label = "全部楼层",
@@ -250,28 +241,32 @@ fun EmptyRoomsScreen(
 
             if (filteredRooms.isEmpty()) {
                 item {
-                    GlassCard(
-                        backdrop = backdrop,
-                        glassLevel = GlassLevel.OFF,
-                        themeMode = preferences.themeMode,
-                        useGlassOnCard = false,
-                        cornerRadius = 22.dp
-                    ) {
-                        Text(
-                            text = if (rooms.isEmpty()) "请先登录手机版教务或选择楼栋" else "当前筛选条件下暂无符合教室",
-                            fontSize = 14.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(18.dp)
-                        )
+                    Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                        GlassCard(
+                            backdrop = backdrop,
+                            glassLevel = GlassLevel.OFF,
+                            themeMode = preferences.themeMode,
+                            useGlassOnCard = false,
+                            cornerRadius = 22.dp
+                        ) {
+                            Text(
+                                text = if (rooms.isEmpty()) "请先登录教务或选择楼栋" else "暂无符合条件的教室",
+                                fontSize = 14.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(18.dp)
+                            )
+                        }
                     }
                 }
             } else {
                 items(filteredRooms, key = { it.roomId.ifBlank { it.roomName } }) { room ->
-                    RoomOccupancyCard(
-                        room = room,
-                        units = preferences.dailyUnits.coerceIn(10, 14),
-                        isDark = isDark
-                    )
+                    Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                        RoomOccupancyCard(
+                            room = room,
+                            units = preferences.dailyUnits.coerceIn(10, 14),
+                            isDark = isDark
+                        )
+                    }
                 }
             }
         }
@@ -280,7 +275,7 @@ fun EmptyRoomsScreen(
 
 /**
  * Shared layout for every secondary page: scrolling content fills the whole screen (recorded as a
- * backdrop so the glass buttons refract it), a soft background-coloured fade masks content that
+ * backdrop so the glass buttons refract it), a soft frosted-surface fade masks content that
  * scrolls under the status bar / title bar, and the glass title bar floats on top.
  */
 @Composable
@@ -296,14 +291,15 @@ internal fun SubpageScaffold(
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val topInset = statusTop + 60.dp
     val fadeHeight = 18.dp
-    val bg = MaterialTheme.colorScheme.background
+    val isDark = isDarkPalette(preferences.themeMode)
+    val frostedTint = if (isDark) Color(0xFF0E1118) else Color(0xFFF6F8FC)
     val solidStop = topInset.value / (topInset.value + fadeHeight.value)
 
     Box(modifier = Modifier.fillMaxSize()) {
         Box(modifier = Modifier.fillMaxSize().layerBackdrop(scrollBackdrop)) {
             content(topInset)
         }
-        // Fade mask hiding list elements that slide up behind the title bar
+        // Soft translucent frosted fade mask matching Type 2 secondary-page backdrop
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -311,9 +307,9 @@ internal fun SubpageScaffold(
                 .background(
                     Brush.verticalGradient(
                         colorStops = arrayOf(
-                            0f to bg.copy(alpha = 0.98f),
-                            solidStop to bg.copy(alpha = 0.92f),
-                            1f to bg.copy(alpha = 0f)
+                            0f to frostedTint.copy(alpha = 0.86f),
+                            solidStop to frostedTint.copy(alpha = 0.72f),
+                            1f to frostedTint.copy(alpha = 0f)
                         )
                     )
                 )

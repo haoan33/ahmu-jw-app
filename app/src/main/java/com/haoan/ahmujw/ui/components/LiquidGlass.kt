@@ -55,9 +55,18 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.tanh
 
-/** Global glass look: blur 0f = fully clear glass (no blur, almost no tint), 1f = strongly frosted. */
+/**
+ * Global categorized liquid glass blur settings:
+ * - Type 1 (GlassCircleButton): always 0 blur (clear optical lens), not configurable.
+ * - Type 5 (Main content cards): `cardBlur`, readability-first.
+ * - Type 4 (Menus, bottom tabs, filter pills & popups): `menuBlur`.
+ */
 object GlassStyle {
-    var blur by androidx.compose.runtime.mutableStateOf(0.6f)
+    var cardBlur by androidx.compose.runtime.mutableStateOf(0.68f)
+    var menuBlur by androidx.compose.runtime.mutableStateOf(0.55f)
+    var blur: Float
+        get() = cardBlur
+        set(value) { cardBlur = value }
 }
 
 @Composable
@@ -198,7 +207,7 @@ fun Modifier.ahmuLiquidGlass(
             .border(1.dp, borderColor, shape)
     }
 
-    val blurLevel = GlassStyle.blur
+    val blurLevel = GlassStyle.cardBlur
     val blurDp = blurLevel * (if (glassLevel == GlassLevel.FULL) 36f else 18f)
     val refractionH = if (glassLevel == GlassLevel.FULL) 14f else 7f
     val refractionAmt = if (glassLevel == GlassLevel.FULL) 28f else 12f
@@ -284,17 +293,15 @@ fun GlassCircleButton(
     val interactiveHighlight = remember(animationScope) { InteractiveHighlight(animationScope) }
 
     val baseMod = modifier.size(size)
+    // Type 1: Circular functional buttons are ALWAYS 0 blur (fully clear refractive glass lens)
     val styledMod = if (backdrop != null && glassLevel != GlassLevel.OFF) {
-        val blurDp = GlassStyle.blur * (if (glassLevel == GlassLevel.FULL) 5f else 3f)
-        val tintA = lerp(0.16f, if (isDark) 0.34f else 0.40f, GlassStyle.blur)
-        val surfaceTint = if (isDark) Color(0xFF14171D).copy(alpha = tintA) else Color.White.copy(alpha = tintA)
+        val surfaceTint = if (isDark) Color(0xFF14171D).copy(alpha = 0.22f) else Color.White.copy(alpha = 0.20f)
         baseMod
             .drawBackdrop(
                 backdrop = backdrop,
                 shape = { CircleShape },
                 effects = {
-                    colorControls(brightness = if (isDark) -0.02f else 0.12f, saturation = 1.45f)
-                    if (blurDp > 0.5f) blur(blurDp.dp.toPx())
+                    colorControls(brightness = if (isDark) -0.02f else 0.10f, saturation = 1.45f)
                     lens(
                         14f.dp.toPx(),
                         28f.dp.toPx(),
@@ -339,6 +346,60 @@ fun GlassCircleButton(
                 fallbackSurfaceColor = MaterialTheme.colorScheme.surface,
                 isDark = isDark
             )
+            .clickable(onClick = onClick)
+    }
+
+    Box(
+        modifier = styledMod,
+        contentAlignment = Alignment.Center,
+        content = content
+    )
+}
+
+/**
+ * Type 4: Liquid Glass pill button for menu/filter triggers (e.g. "全部学期 ▾", Campus/Building selector).
+ * Follows `GlassStyle.menuBlur`.
+ */
+@Composable
+fun LiquidGlassPillButton(
+    onClick: () -> Unit,
+    backdrop: Backdrop?,
+    glassLevel: GlassLevel,
+    themeMode: ThemeMode,
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit
+) {
+    val isDark = isDarkPalette(themeMode)
+    val shape = CircleShape
+    val styledMod = if (backdrop != null && glassLevel != GlassLevel.OFF) {
+        val blurLevel = GlassStyle.menuBlur
+        val blurDp = blurLevel * (if (glassLevel == GlassLevel.FULL) 26f else 14f)
+        val tintAlpha = lerp(if (isDark) 0.20f else 0.24f, if (isDark) 0.56f else 0.64f, blurLevel)
+        val surfaceTint = if (isDark) Color(0xFF14171D).copy(alpha = tintAlpha) else Color.White.copy(alpha = tintAlpha)
+        modifier
+            .drawBackdrop(
+                backdrop = backdrop,
+                shape = { shape },
+                effects = {
+                    colorControls(brightness = if (isDark) -0.02f else 0.12f, saturation = 1.48f)
+                    if (blurDp > 0.5f) blur(blurDp.dp.toPx())
+                    lens(10f.dp.toPx(), 20f.dp.toPx(), depthEffect = true)
+                },
+                highlight = { Highlight.Ambient },
+                shadow = {
+                    Shadow(
+                        radius = 14.dp,
+                        offset = DpOffset(0.dp, 4.dp),
+                        color = if (isDark) Color.Black.copy(alpha = 0.32f) else Color(0xFF0F172A).copy(alpha = 0.08f)
+                    )
+                },
+                innerShadow = null,
+                onDrawSurface = { drawRect(surfaceTint) }
+            )
+            .clickable(onClick = onClick)
+    } else {
+        modifier
+            .softCardSurface(cornerRadius = 999.dp, isDark = isDark)
             .clickable(onClick = onClick)
     }
 

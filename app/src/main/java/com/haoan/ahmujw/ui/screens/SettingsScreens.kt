@@ -64,7 +64,8 @@ fun SettingsHomeScreen(
     effectiveGlass: GlassLevel,
     onToggleWeekend: (Boolean) -> Unit,
     onSetGlassLevel: (GlassLevel) -> Unit,
-    onSetGlassBlur: (Float) -> Unit,
+    onSetCardGlassBlur: (Float) -> Unit,
+    onSetMenuGlassBlur: (Float) -> Unit,
     onSetThemeMode: (ThemeMode) -> Unit,
     onNavigateSub: (SubRoute) -> Unit,
     onBack: () -> Unit
@@ -78,21 +79,21 @@ fun SettingsHomeScreen(
     ) { topInset ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topInset + 6.dp, bottom = 36.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topInset + 4.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             // Weekend toggle row
             item {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .softCardSurface(cornerRadius = 22.dp, isDark = isDark)
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                        .softCardSurface(cornerRadius = 18.dp, isDark = isDark)
+                        .padding(horizontal = 14.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = "显示周末课表",
-                        fontSize = 15.sp,
+                        fontSize = 14.5.sp,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.weight(1f)
@@ -115,8 +116,8 @@ fun SettingsHomeScreen(
 
             item {
                 SettingNavRow(
-                    title = "自定义背景",
-                    valueText = if (preferences.customBgUri.isNotBlank()) "已设置" else "默认纯白",
+                    title = "背景设置",
+                    valueText = if (preferences.useCustomBg && preferences.customBgUri.isNotBlank()) "自定义图片" else "默认晴空",
                     isDark = isDark,
                     onClick = { onNavigateSub(SubRoute.SETTINGS_BG) }
                 )
@@ -127,13 +128,13 @@ fun SettingsHomeScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .softCardSurface(cornerRadius = 22.dp, isDark = isDark)
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                        .softCardSurface(cornerRadius = 18.dp, isDark = isDark)
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
                         text = "液态玻璃",
-                        fontSize = 15.sp,
+                        fontSize = 14.5.sp,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -153,17 +154,17 @@ fun SettingsHomeScreen(
                 }
             }
 
-            // Glass blur strength (clear glass ... frosted glass)
+            // Categorized blur strength: Type 5 (main cards) & Type 4 (menus/filters). Type 1 buttons are fixed 0 blur.
             item {
                 val blurBackdrop = rememberLayerBackdrop()
                 val isLightTheme = !isDark
-                val cardShape = RoundedCornerShape(22.dp)
+                val cardShape = RoundedCornerShape(18.dp)
                 val borderCol = if (isDark) Color.White.copy(alpha = 0.07f) else Color(0xFF0F172A).copy(alpha = 0.06f)
                 val shadowCol = if (isDark) Color.Black.copy(alpha = 0.32f) else Color(0xFF0F172A).copy(alpha = 0.055f)
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .softBoxShadow(cardShape, if (isDark) 20.dp else 16.dp, offsetY = if (isDark) 6.dp else 4.dp, color = shadowCol)
+                        .softBoxShadow(cardShape, if (isDark) 18.dp else 14.dp, offsetY = if (isDark) 5.dp else 3.dp, color = shadowCol)
                         .clip(cardShape)
                         .border(1.dp, borderCol, cardShape)
                 ) {
@@ -174,35 +175,56 @@ fun SettingsHomeScreen(
                             .layerBackdrop(blurBackdrop)
                     )
                     Column(
-                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                text = "玻璃模糊程度",
-                                fontSize = 15.sp,
+                                text = "主内容卡片模糊",
+                                fontSize = 14.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.weight(1f)
                             )
                             Text(
-                                text = if (preferences.glassBlur < 0.03f) "全透" else "${(preferences.glassBlur * 100).toInt()}%",
-                                fontSize = 13.sp,
+                                text = if (preferences.cardGlassBlur < 0.03f) "全透" else "${(preferences.cardGlassBlur * 100).toInt()}%",
+                                fontSize = 12.5.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         LiquidSlider(
-                            value = { preferences.glassBlur },
-                            onValueChange = onSetGlassBlur,
+                            value = { preferences.cardGlassBlur },
+                            onValueChange = onSetCardGlassBlur,
                             valueRange = 0f..1f,
                             visibilityThreshold = 0.005f,
                             backdrop = blurBackdrop,
                             isLightTheme = isLightTheme
                         )
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("全透", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text("带模糊", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+                        Spacer(modifier = Modifier.height(2.dp))
+
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = "菜单与筛选模糊",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                text = if (preferences.menuGlassBlur < 0.03f) "全透" else "${(preferences.menuGlassBlur * 100).toInt()}%",
+                                fontSize = 12.5.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
+                        LiquidSlider(
+                            value = { preferences.menuGlassBlur },
+                            onValueChange = onSetMenuGlassBlur,
+                            valueRange = 0f..1f,
+                            visibilityThreshold = 0.005f,
+                            backdrop = blurBackdrop,
+                            isLightTheme = isLightTheme
+                        )
                     }
                 }
             }
@@ -212,13 +234,13 @@ fun SettingsHomeScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .softCardSurface(cornerRadius = 22.dp, isDark = isDark)
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                        .softCardSurface(cornerRadius = 18.dp, isDark = isDark)
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
                         text = "深色模式",
-                        fontSize = 15.sp,
+                        fontSize = 14.5.sp,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -251,24 +273,24 @@ private fun SettingNavRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .softCardSurface(cornerRadius = 22.dp, isDark = isDark)
+            .softCardSurface(cornerRadius = 18.dp, isDark = isDark)
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 14.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             text = title,
-            fontSize = 15.sp,
+            fontSize = 14.5.sp,
             fontWeight = FontWeight.Medium,
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f)
         )
         Text(
             text = valueText,
-            fontSize = 13.sp,
+            fontSize = 12.5.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Spacer(modifier = Modifier.width(6.dp))
+        Spacer(modifier = Modifier.width(4.dp))
         Icon(
             imageVector = AhmuIcons.ChevronRight,
             contentDescription = null,
@@ -415,10 +437,12 @@ fun SettingsBackgroundScreen(
     preferences: AppPreferences,
     backdrop: LayerBackdrop?,
     effectiveGlass: GlassLevel,
+    onSetUseCustomBg: (Boolean) -> Unit,
     onSaveBackground: (String, Float, Float, Set<String>) -> Unit,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
+    val isDark = isDarkPalette(preferences.themeMode)
     val mediaPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri: Uri? ->
@@ -429,6 +453,7 @@ fun SettingsBackgroundScreen(
                     Intent.FLAG_GRANT_READ_URI_PERMISSION
                 )
             }
+            onSetUseCustomBg(true)
             onSaveBackground(
                 uri.toString(),
                 preferences.bgBrightness,
@@ -442,6 +467,7 @@ fun SettingsBackgroundScreen(
         contract = ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
         if (uri != null) {
+            onSetUseCustomBg(true)
             onSaveBackground(
                 uri.toString(),
                 preferences.bgBrightness,
@@ -459,151 +485,181 @@ fun SettingsBackgroundScreen(
     )
 
     SubpageScaffold(
-        title = "自定义背景",
+        title = "背景设置",
         preferences = preferences,
         effectiveGlass = effectiveGlass,
         onBack = onBack
     ) { topInset ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topInset + 6.dp, bottom = 36.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topInset + 4.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .softCardSurface(cornerRadius = 22.dp, isDark = isDarkPalette(preferences.themeMode))
-                        .padding(16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Button(
-                        onClick = {
-                            runCatching {
-                                mediaPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                            }.onFailure {
-                                runCatching { legacyImagePicker.launch("image/*") }
-                            }
-                        },
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text(if (preferences.customBgUri.isBlank()) "选择相册图片" else "更换背景图")
-                    }
-                    if (preferences.customBgUri.isNotBlank()) {
-                        OutlinedButton(onClick = {
-                            onSaveBackground("", 1.0f, 0.85f, preferences.bgEnabledPages)
-                        }) {
-                            Text("清除")
-                        }
-                    }
-                }
-            }
-
-            item {
-                val sliderBgBackdrop = rememberLayerBackdrop()
-                val isDark = isDarkPalette(preferences.themeMode)
-                val isLight = !isDark
-                val cardShape = RoundedCornerShape(22.dp)
-                val borderCol = if (isDark) Color.White.copy(alpha = 0.07f) else Color(0xFF0F172A).copy(alpha = 0.06f)
-                val shadowCol = if (isDark) Color.Black.copy(alpha = 0.32f) else Color(0xFF0F172A).copy(alpha = 0.055f)
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .softBoxShadow(cardShape, if (isDark) 20.dp else 16.dp, offsetY = if (isDark) 6.dp else 4.dp, color = shadowCol)
-                        .clip(cardShape)
-                        .border(1.dp, borderCol, cardShape)
-                ) {
-                    // Sibling background layer ONLY — never wrap LiquidSlider inside its own backdrop!
-                    Box(
-                        modifier = Modifier
-                            .matchParentSize()
-                            .background(MaterialTheme.colorScheme.surface)
-                            .layerBackdrop(sliderBgBackdrop)
-                    )
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Text(
-                            text = "背景亮度  ${(preferences.bgBrightness * 100).toInt()}%",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        LiquidSlider(
-                            value = { preferences.bgBrightness },
-                            onValueChange = { b ->
-                                onSaveBackground(preferences.customBgUri, b, preferences.bgOpacity, preferences.bgEnabledPages)
-                            },
-                            valueRange = 0.35f..1.20f,
-                            visibilityThreshold = 0.01f,
-                            backdrop = sliderBgBackdrop,
-                            isLightTheme = isLight
-                        )
-                        Text(
-                            text = "不透明度  ${(preferences.bgOpacity * 100).toInt()}%",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        LiquidSlider(
-                            value = { preferences.bgOpacity },
-                            onValueChange = { op ->
-                                onSaveBackground(preferences.customBgUri, preferences.bgBrightness, op, preferences.bgEnabledPages)
-                            },
-                            valueRange = 0.15f..1.0f,
-                            visibilityThreshold = 0.01f,
-                            backdrop = sliderBgBackdrop,
-                            isLightTheme = isLight
-                        )
-                    }
-                }
-            }
-
+            // Top selector: Default (晴空浅蓝) vs Custom Background (switching to Default preserves saved custom URI/settings)
             item {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .softCardSurface(cornerRadius = 22.dp, isDark = isDarkPalette(preferences.themeMode))
-                        .padding(16.dp),
+                        .softCardSurface(cornerRadius = 18.dp, isDark = isDark)
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = "生效页面",
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        text = "背景模式",
+                        fontSize = 14.5.sp,
+                        fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
-                    pagesList.forEach { (key, label) ->
-                        val enabled = key in preferences.bgEnabledPages
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterPillChip(
+                            label = "默认晴空",
+                            selected = !preferences.useCustomBg,
+                            onClick = { onSetUseCustomBg(false) }
+                        )
+                        FilterPillChip(
+                            label = "自定义背景",
+                            selected = preferences.useCustomBg,
+                            onClick = { onSetUseCustomBg(true) }
+                        )
+                    }
+                }
+            }
+
+            if (preferences.useCustomBg) {
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .softCardSurface(cornerRadius = 18.dp, isDark = isDark)
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Button(
+                            onClick = {
+                                runCatching {
+                                    mediaPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                                }.onFailure {
+                                    runCatching { legacyImagePicker.launch("image/*") }
+                                }
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(if (preferences.customBgUri.isBlank()) "选择相册图片" else "更换背景图")
+                        }
+                        if (preferences.customBgUri.isNotBlank()) {
+                            OutlinedButton(onClick = {
+                                onSaveBackground("", 1.0f, 0.85f, preferences.bgEnabledPages)
+                            }) {
+                                Text("清除")
+                            }
+                        }
+                    }
+                }
+
+                item {
+                    val sliderBgBackdrop = rememberLayerBackdrop()
+                    val isLight = !isDark
+                    val cardShape = RoundedCornerShape(18.dp)
+                    val borderCol = if (isDark) Color.White.copy(alpha = 0.07f) else Color(0xFF0F172A).copy(alpha = 0.06f)
+                    val shadowCol = if (isDark) Color.Black.copy(alpha = 0.32f) else Color(0xFF0F172A).copy(alpha = 0.055f)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .softBoxShadow(cardShape, if (isDark) 18.dp else 14.dp, offsetY = if (isDark) 5.dp else 3.dp, color = shadowCol)
+                            .clip(cardShape)
+                            .border(1.dp, borderCol, cardShape)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .background(MaterialTheme.colorScheme.surface)
+                                .layerBackdrop(sliderBgBackdrop)
+                        )
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Text(
-                                text = label,
+                                text = "背景亮度  ${(preferences.bgBrightness * 100).toInt()}%",
                                 fontSize = 14.sp,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.weight(1f)
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurface
                             )
-                            Switch(
-                                checked = enabled,
-                                onCheckedChange = { checked ->
-                                    val updated = if (checked) {
-                                        preferences.bgEnabledPages + key
-                                    } else {
-                                        preferences.bgEnabledPages - key
+                            LiquidSlider(
+                                value = { preferences.bgBrightness },
+                                onValueChange = { b ->
+                                    onSaveBackground(preferences.customBgUri, b, preferences.bgOpacity, preferences.bgEnabledPages)
+                                },
+                                valueRange = 0.35f..1.20f,
+                                visibilityThreshold = 0.01f,
+                                backdrop = sliderBgBackdrop,
+                                isLightTheme = isLight
+                            )
+                            Text(
+                                text = "不透明度  ${(preferences.bgOpacity * 100).toInt()}%",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            LiquidSlider(
+                                value = { preferences.bgOpacity },
+                                onValueChange = { op ->
+                                    onSaveBackground(preferences.customBgUri, preferences.bgBrightness, op, preferences.bgEnabledPages)
+                                },
+                                valueRange = 0.15f..1.0f,
+                                visibilityThreshold = 0.01f,
+                                backdrop = sliderBgBackdrop,
+                                isLightTheme = isLight
+                            )
+                        }
+                    }
+                }
+
+                item {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .softCardSurface(cornerRadius = 18.dp, isDark = isDark)
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = "生效页面",
+                            fontSize = 14.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        pagesList.forEach { (key, label) ->
+                            val enabled = key in preferences.bgEnabledPages
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = label,
+                                    fontSize = 14.sp,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Switch(
+                                    checked = enabled,
+                                    onCheckedChange = { checked ->
+                                        val updated = if (checked) {
+                                            preferences.bgEnabledPages + key
+                                        } else {
+                                            preferences.bgEnabledPages - key
+                                        }
+                                        onSaveBackground(
+                                            preferences.customBgUri,
+                                            preferences.bgBrightness,
+                                            preferences.bgOpacity,
+                                            updated
+                                        )
                                     }
-                                    onSaveBackground(
-                                        preferences.customBgUri,
-                                        preferences.bgBrightness,
-                                        preferences.bgOpacity,
-                                        updated
-                                    )
-                                }
-                            )
+                                )
+                            }
                         }
                     }
                 }

@@ -21,12 +21,9 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -208,7 +205,7 @@ fun ScheduleScreen(
             Spacer(modifier = Modifier.height(7.dp))
             val semDesc = currentSemester?.let { "${it.year} 第${it.termNumber}学期" } ?: "当前学期"
             Text(
-                text = "$semDesc · $unitCount 节制 · 左右滑切换周次",
+                text = "$semDesc · $unitCount 节制",
                 style = TextStyle(
                     fontSize = 13.sp,
                     color = axisTextColor,
@@ -430,6 +427,7 @@ fun ScheduleScreen(
     inspectedCourse?.let { course ->
         CourseDetailBottomSheet(
             course = course,
+            isDark = isDark,
             onDismiss = { inspectedCourse = null }
         )
     }
@@ -438,42 +436,46 @@ fun ScheduleScreen(
 private val BellScheduleDefaults.Bell14Fallback: List<BellPeriod>
     get() = listOf(BellPeriod(14, "23:10", "23:50"))
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CourseDetailBottomSheet(
     course: CourseScheduleItem,
+    isDark: Boolean = androidx.compose.foundation.isSystemInDarkTheme(),
     onDismiss: () -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 22.dp, vertical = 10.dp)
-                .padding(bottom = 26.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Text(
-                text = course.courseName,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            DetailKeyValueRow("授课教师", course.teacherNames.joinToString("、").ifBlank { "待定" })
-            DetailKeyValueRow("上课时间", "${course.date} · 第 ${course.startUnit}-${course.endUnit} 节 (${course.startTime}–${course.endTime})")
-            DetailKeyValueRow("上课地点", course.fullAddress.ifBlank { course.roomName.ifBlank { "待定" } })
-            if (course.weeksText.isNotBlank()) {
-                DetailKeyValueRow("周次分布", course.weeksText)
-            }
-            if (course.courseCode.isNotBlank()) {
-                DetailKeyValueRow("课程代码", "${course.courseCode}  ${course.lessonNo}".trim())
+    com.haoan.ahmujw.ui.components.AhmuFrostedBottomSheet(
+        isDark = isDark,
+        onDismiss = onDismiss
+    ) { dismiss ->
+        val unitPill = buildString {
+            append("第 ${course.startUnit}")
+            if (course.endUnit > course.startUnit) append("–${course.endUnit}")
+            append(" 节")
+            if (course.startTime.isNotBlank() && course.endTime.isNotBlank()) {
+                append(" · ${course.startTime}–${course.endTime}")
             }
         }
+        com.haoan.ahmujw.ui.components.SheetHighlightPill(text = unitPill, isDark = isDark)
+        Spacer(modifier = Modifier.height(10.dp))
+        Text(
+            text = course.courseName,
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Spacer(modifier = Modifier.height(14.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            DetailKeyValueRow("上课地点", course.fullAddress.ifBlank { course.roomName.ifBlank { "待定" } })
+            DetailKeyValueRow("授课教师", course.teacherNames.joinToString("、").ifBlank { "待定" })
+            if (course.weeksText.isNotBlank()) {
+                DetailKeyValueRow("教学周次", course.weeksText)
+            }
+        }
+        Spacer(modifier = Modifier.height(20.dp))
+        com.haoan.ahmujw.ui.components.SheetPrimaryActionButton(
+            text = "收起",
+            isDark = isDark,
+            onClick = dismiss
+        )
     }
 }
 
@@ -481,21 +483,21 @@ fun CourseDetailBottomSheet(
 internal fun DetailKeyValueRow(label: String, value: String) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.Top
+        verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             text = label,
-            fontSize = 13.sp,
+            fontSize = 14.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.width(82.dp)
         )
         Text(
             text = value,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Medium,
+            fontSize = 14.5.sp,
+            fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f),
-            textAlign = TextAlign.Start
+            textAlign = TextAlign.End
         )
     }
 }

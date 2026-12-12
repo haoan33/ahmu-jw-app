@@ -109,33 +109,35 @@ fun StudyPlanScreen(
     ) { topInset ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topInset + 6.dp, bottom = 36.dp),
+            contentPadding = PaddingValues(top = topInset + 6.dp, bottom = 36.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (bundle == null || bundle.groups.isEmpty()) {
                 item {
-                    GlassCard(
-                        backdrop = backdrop,
-                        glassLevel = GlassLevel.OFF,
-                        themeMode = preferences.themeMode,
-                        useGlassOnCard = false,
-                        cornerRadius = 22.dp
-                    ) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().padding(20.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                    Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                        GlassCard(
+                            backdrop = backdrop,
+                            glassLevel = GlassLevel.OFF,
+                            themeMode = preferences.themeMode,
+                            useGlassOnCard = false,
+                            cornerRadius = 22.dp
                         ) {
-                            Text(
-                                text = "培养计划数据来自电脑版教务系统，请完成授权后自动拉取。",
-                                fontSize = 14.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Button(onClick = { onOpenLogin(LoginChannel.JWGL_WEBVPN) }) {
-                                    Text("WebVPN 授权")
-                                }
-                                Button(onClick = { onOpenLogin(LoginChannel.JWGL_DIRECT) }) {
-                                    Text("校园网直连")
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(20.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Text(
+                                    text = "培养计划需授权电脑版教务后获取",
+                                    fontSize = 14.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Button(onClick = { onOpenLogin(LoginChannel.JWGL_WEBVPN) }) {
+                                        Text("WebVPN 授权")
+                                    }
+                                    Button(onClick = { onOpenLogin(LoginChannel.JWGL_DIRECT) }) {
+                                        Text("校园网直连")
+                                    }
                                 }
                             }
                         }
@@ -144,7 +146,10 @@ fun StudyPlanScreen(
             } else {
                 // Plan vs Completion switch
                 item {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         FilterPillChip(
                             label = "方案课程列表",
                             selected = !showCompletionTab,
@@ -162,7 +167,10 @@ fun StudyPlanScreen(
 
                 if (!showCompletionTab) {
                     item {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
                             listOf("全部", "考试课", "考查课").forEach { mode ->
                                 FilterPillChip(
                                     label = mode,
@@ -175,7 +183,11 @@ fun StudyPlanScreen(
 
                     if (availableTerms.isNotEmpty()) {
                         item {
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            LazyRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                contentPadding = PaddingValues(horizontal = 16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
                                 item {
                                     FilterPillChip(
                                         label = "全部学期",
@@ -196,7 +208,10 @@ fun StudyPlanScreen(
 
                     // Each category merged inside ONE rounded card with thin hairline dividers
                     items(filteredGroups, key = { it.category }) { group ->
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
                                 verticalAlignment = Alignment.CenterVertically
@@ -241,6 +256,7 @@ fun StudyPlanScreen(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .padding(horizontal = 16.dp)
                                     .softCardSurface(cornerRadius = 22.dp, isDark = isDark)
                                     .padding(16.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -262,6 +278,7 @@ fun StudyPlanScreen(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .padding(horizontal = 16.dp)
                                     .softCardSurface(cornerRadius = 22.dp, isDark = isDark)
                                     .padding(14.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp)

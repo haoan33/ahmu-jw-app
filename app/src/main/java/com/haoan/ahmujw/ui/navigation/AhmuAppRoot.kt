@@ -30,6 +30,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -49,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
@@ -68,6 +71,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import androidx.core.view.WindowCompat
+import com.haoan.ahmujw.domain.model.CampusInfo
 import com.haoan.ahmujw.domain.model.GlassLevel
 import com.haoan.ahmujw.domain.schedule.ScheduleCalculator
 import com.haoan.ahmujw.ui.auth.LoginChannel
@@ -125,6 +129,14 @@ private sealed interface AnchoredPopupState {
     data class WeekGrid(
         val anchorBounds: Rect?,
         val selectedWeek: Int
+    ) : AnchoredPopupState
+
+    data class CampusBuilding(
+        val anchorBounds: Rect?,
+        val campuses: List<CampusInfo>,
+        val selectedCampusId: String,
+        val selectedBuildingId: String,
+        val onSelect: (campusId: String, buildingId: String) -> Unit
     ) : AnchoredPopupState
 }
 
@@ -214,7 +226,11 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
     }
 
     val effectiveGlass = rememberEffectiveGlassLevel(preferences.glassLevel)
-    SideEffect { com.haoan.ahmujw.ui.components.GlassStyle.blur = preferences.glassBlur }
+    SideEffect {
+        com.haoan.ahmujw.ui.components.GlassStyle.cardBlur = preferences.cardGlassBlur
+        com.haoan.ahmujw.ui.components.GlassStyle.menuBlur = preferences.menuGlassBlur
+        com.haoan.ahmujw.ui.components.GlassStyle.blur = preferences.cardGlassBlur
+    }
     val isDark = isDarkPalette(preferences.themeMode)
     val density = LocalDensity.current
     val haptics = LocalHapticFeedback.current
@@ -228,7 +244,11 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
         MainTab.GRADES -> "grades"
         MainTab.MINE -> "mine"
     }
-    val hasWallpaperOnPage = wallpaperDecoded != null && activePageKey in preferences.bgEnabledPages
+    val hasWallpaperOnPage = preferences.useCustomBg &&
+        wallpaperDecoded != null &&
+        activePageKey in preferences.bgEnabledPages
+    // Default background is a rich sky-blue gradient, so Type 5 main cards use Liquid Glass on both default and custom backgrounds
+    val useGlassOnPage = effectiveGlass != GlassLevel.OFF
 
     val baseLum = if (isDark) 0.05f else 0.96f
     val wallLum = (wallpaperDecoded?.averageLuminance ?: 1f) * preferences.bgBrightness
@@ -283,7 +303,7 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
-                        val blurPx = with(density) { (18f * p).dp.toPx() }
+                        val blurPx = with(density) { (30f * p).dp.toPx() }
                         renderEffect = if (blurPx > 0.5f) {
                             BlurEffect(
                                 renderEffect = null,
@@ -295,7 +315,19 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                     }
                     .layerBackdrop(navBackdrop)
             ) {
-                // 1a. Full-bleed Canvas + Wallpaper (gently zooms IN slightly on open so edges never reveal white gaps)
+                // 1a. Full-bleed Default Sky-Blue Gradient + Optional Custom Wallpaper
+                val defaultBgBrush = remember(isDark) {
+                    if (isDark) {
+                        Brush.linearGradient(
+                            colors = listOf(Color(0xFF0B1220), Color(0xFF0F172A), Color(0xFF141B2D))
+                        )
+                    } else {
+                        // Prototype "晴空浅蓝": linear-gradient(155deg, #DBEAFE 0%, #EFF6FF 45%, #E0E7FF 100%)
+                        Brush.linearGradient(
+                            colors = listOf(Color(0xFFDBEAFE), Color(0xFFEFF6FF), Color(0xFFE0E7FF))
+                        )
+                    }
+                }
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -309,7 +341,7 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(MaterialTheme.colorScheme.background)
+                            .background(defaultBgBrush)
                     )
                     if (hasWallpaperOnPage && wallpaperDecoded != null) {
                         val b = preferences.bgBrightness
@@ -362,7 +394,7 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                             isStaleOver24h = isStaleOver24h,
                             backdrop = bgBackdrop,
                             effectiveGlass = effectiveGlass,
-                            useGlassOnPage = hasWallpaperOnPage,
+                            useGlassOnPage = useGlassOnPage,
                             hasWallpaperOnPage = hasWallpaperOnPage,
                             preferLightHeaderInk = preferLightHeaderInk,
                             hiddenSourceRoute = hiddenSourceRoute,
@@ -377,7 +409,7 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                             observeWeekCourses = viewModel::observeWeekCourses,
                             backdrop = bgBackdrop,
                             effectiveGlass = effectiveGlass,
-                            useGlassOnPage = hasWallpaperOnPage,
+                            useGlassOnPage = useGlassOnPage,
                             hasWallpaperOnPage = hasWallpaperOnPage,
                             preferLightHeaderInk = preferLightHeaderInk,
                             onSelectWeek = viewModel::selectWeek,
@@ -392,7 +424,7 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                             gradeMetrics = gradeMetrics,
                             backdrop = bgBackdrop,
                             effectiveGlass = effectiveGlass,
-                            useGlassOnPage = hasWallpaperOnPage,
+                            useGlassOnPage = useGlassOnPage,
                             preferLightHeaderInk = preferLightHeaderInk,
                             onEnterScreen = viewModel::onEnterGradesScreen,
                             onOpenSemesterPopup = { bounds, selCode, opts, onPick ->
@@ -403,7 +435,7 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                             preferences = preferences,
                             backdrop = bgBackdrop,
                             effectiveGlass = effectiveGlass,
-                            useGlassOnPage = hasWallpaperOnPage,
+                            useGlassOnPage = useGlassOnPage,
                             preferLightHeaderInk = preferLightHeaderInk,
                             hiddenSourceRoute = hiddenSourceRoute,
                             onNavigateSubWithBounds = { route, bounds, cornerDp, content -> openSub(route, bounds, cornerDp, content) },
@@ -528,7 +560,8 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                 val rootWDp = with(density) { rootW.toDp() }
                 val rootHDp = with(density) { rootH.toDp() }
 
-                val subBgColor = MaterialTheme.colorScheme.background
+                // Type 2: High-radius milky translucent frosted backdrop over the 30dp GPU-blurred primary layer
+                val subBgColor = if (isDark) Color(0xD90E1118) else Color(0xD6F6F8FC)
                 val flightShadowColor = if (isDark) Color.Black.copy(alpha = 0.42f) else Color(0xFF0F172A).copy(alpha = 0.18f)
 
                 val subpageContent: @Composable () -> Unit = {
@@ -557,8 +590,14 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                                 onEnterScreen = { viewModel.onEnterEmptyRoomsScreen() },
                                 onSelectBuilding = viewModel::selectBuilding,
                                 onSelectDate = viewModel::selectRoomDate,
-                                onOpenCampusPopup = { bounds, selId, opts, onPick ->
-                                    activePopup = AnchoredPopupState.ListMenu(bounds, alignEnd = true, selId, opts, onPick)
+                                onOpenLocationPopup = { bounds, selCampusId, selBuildingId, onPick ->
+                                    activePopup = AnchoredPopupState.CampusBuilding(
+                                        anchorBounds = bounds,
+                                        campuses = campuses,
+                                        selectedCampusId = selCampusId,
+                                        selectedBuildingId = selBuildingId,
+                                        onSelect = onPick
+                                    )
                                 },
                                 onBack = closeTopSub
                             )
@@ -604,7 +643,8 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                                 effectiveGlass = effectiveGlass,
                                 onToggleWeekend = viewModel::setShowWeekend,
                                 onSetGlassLevel = viewModel::setGlassLevel,
-                                onSetGlassBlur = viewModel::setGlassBlur,
+                                onSetCardGlassBlur = viewModel::setCardGlassBlur,
+                                onSetMenuGlassBlur = viewModel::setMenuGlassBlur,
                                 onSetThemeMode = viewModel::setThemeMode,
                                 onNavigateSub = { nested -> openSub(nested, null, 20f) },
                                 onBack = closeTopSub
@@ -621,6 +661,7 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                                 preferences = preferences,
                                 backdrop = bgBackdrop,
                                 effectiveGlass = effectiveGlass,
+                                onSetUseCustomBg = viewModel::setUseCustomBg,
                                 onSaveBackground = viewModel::setBackgroundSettings,
                                 onBack = closeTopSub
                             )
@@ -648,8 +689,7 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                     val activeClipMod = if (p < 0.999f) Modifier.clip(curShape) else Modifier
 
                     val hasSourceProxy = rootEntry.sourceContent != null
-                    val useMorphGlass = effectiveGlass != GlassLevel.OFF &&
-                        (hasWallpaperOnPage || rootEntry.route == SubRoute.SETTINGS)
+                    val useMorphGlass = effectiveGlass != GlassLevel.OFF
 
                     val shellAlpha = if (hasSourceProxy) 1f else (p / 0.08f).coerceIn(0f, 1f)
                     // Staggered crossfade tuned for fast-out easing:
@@ -687,7 +727,8 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                             // Bottom layer: kept mounted until animation settles (p < 0.999f) to avoid mid-flight unmount hitch
                             if (hasSourceProxy && p < 0.999f) {
                                 val morphCardMod = if (useMorphGlass) {
-                                    val blurLevel = com.haoan.ahmujw.ui.components.GlassStyle.blur
+                                    // Type 1 (Settings Gear button) always has 0 blur; Type 5 main cards use cardBlur
+                                    val blurLevel = if (rootEntry.route == SubRoute.SETTINGS) 0f else com.haoan.ahmujw.ui.components.GlassStyle.cardBlur
                                     val blurDp = blurLevel * (if (effectiveGlass == GlassLevel.FULL) 36f else 18f)
                                     val refractionH = if (effectiveGlass == GlassLevel.FULL) 14f else 7f
                                     val refractionAmt = if (effectiveGlass == GlassLevel.FULL) 28f else 12f
@@ -850,9 +891,15 @@ private fun AnchoredLiquidGlassPopupOverlay(
     val anchor = when (popup) {
         is AnchoredPopupState.ListMenu -> popup.anchorBounds
         is AnchoredPopupState.WeekGrid -> popup.anchorBounds
+        is AnchoredPopupState.CampusBuilding -> popup.anchorBounds
     }
-    val alignEnd = popup is AnchoredPopupState.ListMenu && popup.alignEnd
-    val popupWidthDp = if (popup is AnchoredPopupState.WeekGrid) 288.dp else 236.dp
+    val alignEnd = (popup is AnchoredPopupState.ListMenu && popup.alignEnd) ||
+        popup is AnchoredPopupState.CampusBuilding
+    val popupWidthDp = when (popup) {
+        is AnchoredPopupState.WeekGrid -> 288.dp
+        is AnchoredPopupState.CampusBuilding -> 248.dp
+        is AnchoredPopupState.ListMenu -> 236.dp
+    }
     val popupWidthPx = with(density) { popupWidthDp.toPx() }
     val marginPx = with(density) { 16.dp.toPx() }
     val gapPx = with(density) { 8.dp.toPx() }
@@ -884,14 +931,14 @@ private fun AnchoredLiquidGlassPopupOverlay(
                 shape = { popupShape },
                 effects = {
                     colorControls(brightness = if (isDark) -0.02f else 0.14f, saturation = 1.5f)
-                    val popupBlurPx = com.haoan.ahmujw.ui.components.GlassStyle.blur * 34f.dp.toPx()
+                    val popupBlurPx = com.haoan.ahmujw.ui.components.GlassStyle.menuBlur * 34f.dp.toPx()
                     if (popupBlurPx > 0.5f) blur(popupBlurPx)
                     lens(16f.dp.toPx(), 32f.dp.toPx(), depthEffect = true)
                 },
                 highlight = { com.kyant.backdrop.highlight.Highlight.Ambient },
                 shadow = null,
                 onDrawSurface = {
-                    val gb = com.haoan.ahmujw.ui.components.GlassStyle.blur
+                    val gb = com.haoan.ahmujw.ui.components.GlassStyle.menuBlur
                     drawRect(if (isDark) Color(0xFF161922).copy(0.30f + 0.38f * gb) else Color.White.copy(0.32f + 0.44f * gb))
                 }
             )
@@ -989,6 +1036,65 @@ private fun AnchoredLiquidGlassPopupOverlay(
                                 }
                             }
                         }
+                    }
+                }
+                is AnchoredPopupState.CampusBuilding -> {
+                    var activeCampusId by remember(popup) {
+                        mutableStateOf(
+                            popup.selectedCampusId.ifBlank { popup.campuses.firstOrNull()?.id.orEmpty() }
+                        )
+                    }
+                    val currentCampus = popup.campuses.firstOrNull { it.id == activeCampusId }
+                        ?: popup.campuses.firstOrNull()
+                    if (popup.campuses.size > 1) {
+                        LazyRow(
+                            modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            items(popup.campuses, key = { it.id }) { campus ->
+                                val isSel = campus.id == currentCampus?.id
+                                val shortName = campus.name
+                                    .removeSuffix("校区")
+                                    .removeSuffix("学院")
+                                    .ifBlank { campus.name }
+                                Box(
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(
+                                            if (isSel) MaterialTheme.colorScheme.primary
+                                            else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+                                        )
+                                        .clickable { activeCampusId = campus.id }
+                                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                                ) {
+                                    Text(
+                                        text = shortName,
+                                        fontSize = 12.sp,
+                                        fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
+                                        color = if (isSel) Color.White else MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    val buildingOpts = currentCampus?.buildings.orEmpty().map { it.id to it.name }
+                    if (buildingOpts.isNotEmpty()) {
+                        com.haoan.ahmujw.ui.components.kyant.LiquidListMenu(
+                            options = buildingOpts,
+                            selectedKey = popup.selectedBuildingId,
+                            onSelect = { bId ->
+                                popup.onSelect(currentCampus?.id.orEmpty(), bId)
+                                onDismiss()
+                            }
+                        )
+                    } else {
+                        Text(
+                            text = "暂无可选楼栋",
+                            fontSize = 12.5.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+                        )
                     }
                 }
             }

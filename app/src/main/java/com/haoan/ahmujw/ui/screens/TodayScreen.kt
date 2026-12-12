@@ -251,12 +251,6 @@ fun TodayScreen(
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "长按底部「今日」可随时静默刷新最新教务数据",
-                            fontSize = 12.5.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
                     } else {
                         val c = nextOrCurrent.course
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -524,54 +518,75 @@ fun TodayScreen(
                         )
                         Spacer(modifier = Modifier.weight(1f))
                         Text(
-                            text = "管理全部 (${preferences.countdowns.size})",
-                            fontSize = 12.sp,
+                            text = "管理 (${preferences.countdowns.size}) ›",
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Medium,
                             color = MaterialTheme.colorScheme.primary
                         )
                     }
                     Spacer(modifier = Modifier.height(10.dp))
                     if (activeCountdowns.isEmpty()) {
                         Text(
-                            text = "点击添加考试、放假或重要日程倒计时",
+                            text = "点击添加考试或放假倒计时",
                             fontSize = 13.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     } else {
-                        activeCountdowns.take(3).forEach { (cd, days) ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = cd.tag,
-                                    fontSize = 10.sp,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
-                                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = cd.title,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.weight(1f),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            activeCountdowns.take(3).forEach { (cd, days) ->
+                                val isUrgent = days in 0..7
+                                val pillBg = if (isUrgent) {
+                                    AhmuColors.DangerRed.copy(alpha = if (isDark) 0.22f else 0.12f)
+                                } else {
+                                    AhmuColors.AccentBlue.copy(alpha = if (isDark) 0.22f else 0.11f)
+                                }
+                                val pillFg = if (isUrgent) {
+                                    if (isDark) Color(0xFFFCA5A5) else AhmuColors.DangerRed
+                                } else {
+                                    if (isDark) Color(0xFF93C5FD) else AhmuColors.AccentBlue
+                                }
                                 val daysText = when {
-                                    days > 0 -> "还剩 $days 天"
+                                    days > 0 -> "剩 $days 天"
                                     days == 0L -> "就在今天"
                                     else -> "已过 ${-days} 天"
                                 }
-                                Text(
-                                    text = daysText,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (days in 0..7) AhmuColors.DangerRed else MaterialTheme.colorScheme.primary
-                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = cd.title,
+                                            fontSize = 14.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Spacer(modifier = Modifier.height(2.dp))
+                                        Text(
+                                            text = "${cd.tag} · ${cd.targetDate.take(10)}",
+                                            fontSize = 12.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .background(pillBg)
+                                            .padding(horizontal = 11.dp, vertical = 5.dp)
+                                    ) {
+                                        Text(
+                                            text = daysText,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = pillFg
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -597,6 +612,7 @@ fun TodayScreen(
     inspectedCourse?.let { course ->
         CourseDetailBottomSheet(
             course = course,
+            isDark = isDark,
             onDismiss = { inspectedCourse = null }
         )
     }

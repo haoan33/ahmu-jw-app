@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -116,7 +115,7 @@ fun CountdownsScreen(
                             .padding(20.dp)
                     ) {
                         Text(
-                            text = "暂无倒计时，点击右上角「+」创建考试、放假或自定义目标倒计时。",
+                            text = "暂无倒计时",
                             fontSize = 14.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -197,9 +196,10 @@ fun CountdownsScreen(
     }
 
     editingItem?.let { item ->
-        CountdownEditDialog(
+        CountdownEditBottomSheet(
             initial = item,
             isNew = isCreating,
+            isDark = isDark,
             onDismiss = { editingItem = null },
             onSave = { updated ->
                 val list = if (isCreating) {
@@ -216,9 +216,10 @@ fun CountdownsScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun CountdownEditDialog(
+private fun CountdownEditBottomSheet(
     initial: CountdownItem,
     isNew: Boolean,
+    isDark: Boolean,
     onDismiss: () -> Unit,
     onSave: (CountdownItem) -> Unit
 ) {
@@ -227,49 +228,58 @@ private fun CountdownEditDialog(
     var dateStr by remember { mutableStateOf(initial.targetDate) }
     var showDatePicker by remember { mutableStateOf(false) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (isNew) "新增倒计时" else "编辑倒计时") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
-                    value = title,
-                    onValueChange = { title = it },
-                    label = { Text("标题") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("考试", "放假", "自定义").forEach { option ->
-                        FilterPillChip(
-                            label = option,
-                            selected = tag == option,
-                            onClick = { tag = option }
-                        )
-                    }
-                }
-                OutlinedButton(
-                    onClick = { showDatePicker = true },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("目标日期：$dateStr")
+    com.haoan.ahmujw.ui.components.AhmuFrostedBottomSheet(
+        isDark = isDark,
+        onDismiss = onDismiss
+    ) { dismiss ->
+        com.haoan.ahmujw.ui.components.SheetHighlightPill(
+            text = if (isNew) "新建倒计时" else "编辑倒计时",
+            isDark = isDark
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        Text(
+            text = if (title.isNotBlank()) title else (if (isNew) "添加目标日程" else "修改倒计时"),
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Spacer(modifier = Modifier.height(14.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlinedTextField(
+                value = title,
+                onValueChange = { title = it },
+                label = { Text("标题") },
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth()
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("考试", "放假", "自定义").forEach { option ->
+                    FilterPillChip(
+                        label = option,
+                        selected = tag == option,
+                        onClick = { tag = option }
+                    )
                 }
             }
-        },
-        confirmButton = {
-            TextButton(
-                enabled = title.trim().isNotEmpty(),
-                onClick = {
-                    onSave(initial.copy(title = title.trim(), tag = tag, targetDate = dateStr))
-                }
+            OutlinedButton(
+                onClick = { showDatePicker = true },
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Text("保存")
+                Text("目标日期：$dateStr")
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("取消") }
         }
-    )
+        Spacer(modifier = Modifier.height(18.dp))
+        com.haoan.ahmujw.ui.components.SheetPrimaryActionButton(
+            text = "保存",
+            isDark = isDark,
+            enabled = title.trim().isNotEmpty(),
+            onClick = {
+                onSave(initial.copy(title = title.trim(), tag = tag, targetDate = dateStr))
+            }
+        )
+    }
 
     if (showDatePicker) {
         val initialMillis = remember(dateStr) {

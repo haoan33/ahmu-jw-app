@@ -112,7 +112,7 @@ fun LiquidBottomTabs(
     content: @Composable RowScope.() -> Unit
 ) {
     val accentColor = if (isLightTheme) Color(0xFF2563EB) else Color(0xFF60A5FA)
-    val blurLevel = GlassStyle.blur
+    val blurLevel = GlassStyle.menuBlur
     val containerColor = if (isLightTheme) {
         Color(0xFFFAFAFA).copy(lerp(0.14f, 0.45f, blurLevel))
     } else {

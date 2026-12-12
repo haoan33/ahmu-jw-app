@@ -56,7 +56,9 @@ data class JwglSession(
 
 data class AppPreferences(
     val glassLevel: GlassLevel = GlassLevel.FULL,
-    val glassBlur: Float = 0.6f,
+    val glassBlur: Float = 0.68f,
+    val cardGlassBlur: Float = 0.68f,
+    val menuGlassBlur: Float = 0.55f,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val showWeekend: Boolean = true,
     val dailyUnits: Int = 13,
@@ -65,6 +67,7 @@ data class AppPreferences(
     val sessionExpired: Boolean = false,
     val lastSyncEpochMs: Long = 0L,
     val customBellPeriods: List<BellPeriod> = emptyList(),
+    val useCustomBg: Boolean = false,
     val customBgUri: String = "",
     val bgBrightness: Float = 1.0f,
     val bgOpacity: Float = 0.85f,
@@ -102,9 +105,17 @@ class EncryptedSessionStore(
         val bgPages = prefs[KEY_BG_PAGES]?.split(",")?.filter(String::isNotBlank)?.toSet()
             ?: setOf("today", "schedule", "grades", "mine")
 
+        val legacyBlur = (prefs[KEY_GLASS_BLUR] ?: 0.68f).coerceIn(0f, 1f)
+        val cardBlur = (prefs[KEY_CARD_GLASS_BLUR] ?: legacyBlur).coerceIn(0f, 1f)
+        val menuBlur = (prefs[KEY_MENU_GLASS_BLUR] ?: (prefs[KEY_GLASS_BLUR] ?: 0.55f)).coerceIn(0f, 1f)
+        val bgUri = prefs[KEY_BG_URI] ?: ""
+        val useCustomBg = prefs[KEY_USE_CUSTOM_BG] ?: bgUri.isNotBlank()
+
         AppPreferences(
             glassLevel = glass,
-            glassBlur = (prefs[KEY_GLASS_BLUR] ?: 0.6f).coerceIn(0f, 1f),
+            glassBlur = cardBlur,
+            cardGlassBlur = cardBlur,
+            menuGlassBlur = menuBlur,
             themeMode = theme,
             showWeekend = prefs[KEY_SHOW_WEEKEND] ?: true,
             dailyUnits = (prefs[KEY_DAILY_UNITS] ?: 13).coerceIn(10, 14),
@@ -113,7 +124,8 @@ class EncryptedSessionStore(
             sessionExpired = prefs[KEY_SESSION_EXPIRED] ?: false,
             lastSyncEpochMs = prefs[KEY_LAST_SYNC_MS] ?: 0L,
             customBellPeriods = customBells,
-            customBgUri = prefs[KEY_BG_URI] ?: "",
+            useCustomBg = useCustomBg,
+            customBgUri = bgUri,
             bgBrightness = (prefs[KEY_BG_BRIGHTNESS] ?: 1.0f).coerceIn(0.3f, 1.2f),
             bgOpacity = (prefs[KEY_BG_OPACITY] ?: 0.85f).coerceIn(0.15f, 1.0f),
             bgEnabledPages = bgPages,
@@ -176,7 +188,31 @@ class EncryptedSessionStore(
     }
 
     suspend fun setGlassBlur(level: Float) {
-        context.ahmuPrefsDataStore.edit { prefs -> prefs[KEY_GLASS_BLUR] = level.coerceIn(0f, 1f) }
+        val v = level.coerceIn(0f, 1f)
+        context.ahmuPrefsDataStore.edit { prefs ->
+            prefs[KEY_GLASS_BLUR] = v
+            prefs[KEY_CARD_GLASS_BLUR] = v
+        }
+    }
+
+    suspend fun setCardGlassBlur(level: Float) {
+        val v = level.coerceIn(0f, 1f)
+        context.ahmuPrefsDataStore.edit { prefs ->
+            prefs[KEY_CARD_GLASS_BLUR] = v
+            prefs[KEY_GLASS_BLUR] = v
+        }
+    }
+
+    suspend fun setMenuGlassBlur(level: Float) {
+        context.ahmuPrefsDataStore.edit { prefs ->
+            prefs[KEY_MENU_GLASS_BLUR] = level.coerceIn(0f, 1f)
+        }
+    }
+
+    suspend fun setUseCustomBg(enabled: Boolean) {
+        context.ahmuPrefsDataStore.edit { prefs ->
+            prefs[KEY_USE_CUSTOM_BG] = enabled
+        }
     }
 
     suspend fun setShowWeekend(show: Boolean) {
@@ -233,6 +269,9 @@ class EncryptedSessionStore(
         val KEY_GLASS_LEVEL = stringPreferencesKey("glass_level")
         val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
         val KEY_GLASS_BLUR = floatPreferencesKey("glass_blur")
+        val KEY_CARD_GLASS_BLUR = floatPreferencesKey("card_glass_blur")
+        val KEY_MENU_GLASS_BLUR = floatPreferencesKey("menu_glass_blur")
+        val KEY_USE_CUSTOM_BG = booleanPreferencesKey("use_custom_bg")
         val KEY_SHOW_WEEKEND = booleanPreferencesKey("show_weekend")
         val KEY_DAILY_UNITS = intPreferencesKey("daily_units")
         val KEY_CAMPUS_ID = stringPreferencesKey("active_campus_id")

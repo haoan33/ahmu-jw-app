@@ -362,7 +362,8 @@ fun MineScreen(
                             shape = { dialogShape },
                             effects = {
                                 colorControls(brightness = if (isDark) -0.04f else 0.14f, saturation = 1.45f)
-                                blur(22f.dp.toPx())
+                                val mb = com.haoan.ahmujw.ui.components.GlassStyle.menuBlur * 32f.dp.toPx()
+                                if (mb > 0.5f) blur(mb)
                                 lens(16f.dp.toPx(), 32f.dp.toPx(), depthEffect = true)
                             },
                             highlight = null,
@@ -435,7 +436,8 @@ fun MineScreen(
                             shape = { dialogShape },
                             effects = {
                                 colorControls(brightness = if (isDark) -0.04f else 0.14f, saturation = 1.45f)
-                                blur(22f.dp.toPx())
+                                val mb = com.haoan.ahmujw.ui.components.GlassStyle.menuBlur * 32f.dp.toPx()
+                                if (mb > 0.5f) blur(mb)
                                 lens(16f.dp.toPx(), 32f.dp.toPx(), depthEffect = true)
                             },
                             highlight = null,

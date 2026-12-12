@@ -18,12 +18,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -161,13 +158,11 @@ fun GradesScreen(
                         )
                     )
                 }
-                GlassCard(
+                com.haoan.ahmujw.ui.components.LiquidGlassPillButton(
                     modifier = Modifier.onGloballyPositioned { triggerBounds = it.boundsInRoot() },
                     backdrop = backdrop,
                     glassLevel = effectiveGlass,
                     themeMode = preferences.themeMode,
-                    useGlassOnCard = useGlassOnPage || effectiveGlass != GlassLevel.OFF,
-                    cornerRadius = 20.dp,
                     onClick = {
                         val options = listOf("ALL" to "全部学期") + semesterGroups.map { sem ->
                             sem.semesterCode to "${sem.semesterCode} (GPA ${sem.semesterGpa})"
@@ -396,6 +391,7 @@ fun GradesScreen(
         GradeDetailBottomSheet(
             grade = item,
             isExam = GradeMetricsCalculator.isExamCourse(item, examCodesFromPlan),
+            isDark = isDarkPalette(preferences.themeMode),
             onDismiss = { inspectedGrade = null }
         )
     }
@@ -445,61 +441,47 @@ private fun SmallMetric(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun GradeDetailBottomSheet(
     grade: CourseGradeItem,
     isExam: Boolean,
+    isDark: Boolean = androidx.compose.foundation.isSystemInDarkTheme(),
     onDismiss: () -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 22.dp, vertical = 10.dp)
-                .padding(bottom = 26.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Text(
-                text = grade.courseName,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            DetailKeyValueRow("考核性质", if (isExam) "考试课" else "非考试课")
-            DetailKeyValueRow("总评成绩", grade.scoreText)
-            DetailKeyValueRow("学分 / 绩点", "${grade.credit} 学分  ·  GPA ${grade.gpa?.let { "%.2f".format(it) } ?: "--"}")
-            DetailKeyValueRow("课程代码", grade.courseCode.ifBlank { grade.code })
-
-            if (grade.details.isNotEmpty()) {
-                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-                Text(
-                    text = "分项成绩明细",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                grade.details.forEach { d ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(text = d.type, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(
-                            text = d.scoreText,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (d.passed) MaterialTheme.colorScheme.onSurface else AhmuColors.DangerRed
-                        )
-                    }
-                }
+    com.haoan.ahmujw.ui.components.AhmuFrostedBottomSheet(
+        isDark = isDark,
+        onDismiss = onDismiss
+    ) { dismiss ->
+        val pillText = buildString {
+            append(if (isExam) "考试课" else "非考试课")
+            if (grade.semesterCode.isNotBlank()) {
+                append(" · ${grade.semesterCode}")
             }
         }
+        com.haoan.ahmujw.ui.components.SheetHighlightPill(text = pillText, isDark = isDark)
+        Spacer(modifier = Modifier.height(10.dp))
+        Text(
+            text = grade.courseName,
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Spacer(modifier = Modifier.height(14.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            DetailKeyValueRow("成绩", grade.scoreText)
+            val gpaStr = grade.gpa?.let { "%.1f".format(it).removeSuffix(".0") } ?: "--"
+            val creditStr = grade.credit.toString().removeSuffix(".0")
+            DetailKeyValueRow("绩点 / 学分", "$gpaStr / $creditStr 学分")
+            if (grade.details.isNotEmpty()) {
+                val composition = grade.details.joinToString(" · ") { "${it.type} ${it.scoreText}" }
+                DetailKeyValueRow("成绩构成", composition)
+            }
+        }
+        Spacer(modifier = Modifier.height(20.dp))
+        com.haoan.ahmujw.ui.components.SheetPrimaryActionButton(
+            text = "收起",
+            isDark = isDark,
+            onClick = dismiss
+        )
     }
 }
