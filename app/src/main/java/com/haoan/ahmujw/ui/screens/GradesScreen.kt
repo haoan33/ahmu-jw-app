@@ -89,7 +89,7 @@ fun GradesScreen(
 
     var selectedSemesterCode by remember { mutableStateOf("ALL") }
     var filter by remember { mutableStateOf(GradeFilter.ALL) }
-    var inspectedGrade by remember { mutableStateOf<CourseGradeItem?>(null) }
+    var inspectedGrade by remember { mutableStateOf<Pair<CourseGradeItem, String>?>(null) }
     var triggerBounds by remember { mutableStateOf<Rect?>(null) }
 
     val examCodesFromPlan = remember(studyPlanBundle) {
@@ -326,7 +326,7 @@ fun GradesScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable { inspectedGrade = item }
+                                    .clickable { inspectedGrade = item to semCode }
                                     .padding(horizontal = 16.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -387,9 +387,10 @@ fun GradesScreen(
         }
     }
 
-    inspectedGrade?.let { item ->
+    inspectedGrade?.let { (item, semCode) ->
         GradeDetailBottomSheet(
             grade = item,
+            semesterCode = semCode,
             isExam = GradeMetricsCalculator.isExamCourse(item, examCodesFromPlan),
             isDark = isDarkPalette(preferences.themeMode),
             onDismiss = { inspectedGrade = null }
@@ -444,6 +445,7 @@ private fun SmallMetric(
 @Composable
 private fun GradeDetailBottomSheet(
     grade: CourseGradeItem,
+    semesterCode: String,
     isExam: Boolean,
     isDark: Boolean = androidx.compose.foundation.isSystemInDarkTheme(),
     onDismiss: () -> Unit
@@ -454,8 +456,8 @@ private fun GradeDetailBottomSheet(
     ) { dismiss ->
         val pillText = buildString {
             append(if (isExam) "考试课" else "非考试课")
-            if (grade.semesterCode.isNotBlank()) {
-                append(" · ${grade.semesterCode}")
+            if (semesterCode.isNotBlank()) {
+                append(" · $semesterCode")
             }
         }
         com.haoan.ahmujw.ui.components.SheetHighlightPill(text = pillText, isDark = isDark)
