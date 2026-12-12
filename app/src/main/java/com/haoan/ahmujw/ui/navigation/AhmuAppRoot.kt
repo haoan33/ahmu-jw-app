@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -44,17 +46,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
@@ -103,7 +101,9 @@ import com.kyant.backdrop.effects.colorControls
 import com.kyant.backdrop.effects.lens
 import kotlinx.coroutines.delay
 import java.time.LocalDate
+import kotlin.math.PI
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 private data class SubNavEntry(
     val route: SubRoute,
@@ -126,9 +126,10 @@ private sealed interface AnchoredPopupState {
     ) : AnchoredPopupState
 }
 
-// Smooth iOS / OriginOS cubic-bezier opening & closing curves
-private val ContainerOpenEasing = CubicBezierEasing(0.22f, 1.0f, 0.36f, 1.0f)
-private val ContainerCloseEasing = CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
+// Exact time-reversed cubic-bezier pair: ContainerCloseEasing(t) == 1 - ContainerOpenEasing(1 - t)
+private val ContainerOpenEasing = CubicBezierEasing(0.28f, 0.72f, 0.22f, 0.98f)
+private val ContainerCloseEasing = CubicBezierEasing(0.78f, 0.02f, 0.72f, 0.28f)
+private const val ContainerMorphDurationMs = 380
 
 @Composable
 fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
@@ -175,12 +176,12 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
         if (subStack.isNotEmpty() && !isSubClosing) {
             morphProgress.animateTo(
                 targetValue = 1f,
-                animationSpec = tween(durationMillis = 460, easing = ContainerOpenEasing)
+                animationSpec = tween(durationMillis = ContainerMorphDurationMs, easing = ContainerOpenEasing)
             )
         } else if (isSubClosing) {
             morphProgress.animateTo(
                 targetValue = 0f,
-                animationSpec = tween(durationMillis = 400, easing = ContainerCloseEasing)
+                animationSpec = tween(durationMillis = ContainerMorphDurationMs, easing = ContainerCloseEasing)
             )
             subStack.clear()
             isSubClosing = false
@@ -240,7 +241,7 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
 
     val p = morphProgress.value.coerceIn(0f, 1f)
     val subVisible = subStack.isNotEmpty() || p > 0.005f
-    val hiddenSourceRoute = if (p > 0.01f && subStack.firstOrNull()?.sourceBounds != null) {
+    val hiddenSourceRoute = if (p > 0.06f && subStack.firstOrNull()?.sourceBounds != null) {
         subStack.firstOrNull()?.route
     } else null
 
@@ -256,23 +257,32 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                 .fillMaxSize()
                 .layerBackdrop(popupBackdrop)
         ) {
-            // 1. Primary Layer (Wallpaper + Main Tabs) — 120Hz smooth scale-down during container expand
+            // 1. Primary Layer: full-bleed wallpaper + receding foreground UI, with edge-clamped GPU Gaussian blur
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
-                        val s = lerp(1f, 0.92f, p)
-                        scaleX = s
-                        scaleY = s
-                        shape = RoundedCornerShape((28f * p).dp)
-                        clip = p > 0.005f
+                        val blurPx = with(density) { (22f * p).dp.toPx() }
+                        renderEffect = if (blurPx > 0.5f) {
+                            BlurEffect(
+                                renderEffect = null,
+                                radiusX = blurPx,
+                                radiusY = blurPx,
+                                edgeTreatment = TileMode.Clamp
+                            )
+                        } else null
                     }
                     .layerBackdrop(navBackdrop)
             ) {
-                // Canvas + Wallpaper recorded inside bgBackdrop
+                // 1a. Full-bleed Canvas + Wallpaper (gently zooms IN slightly on open so edges never reveal white gaps)
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
+                        .graphicsLayer {
+                            val bgScale = lerp(1f, 1.05f, p)
+                            scaleX = bgScale
+                            scaleY = bgScale
+                        }
                         .layerBackdrop(bgBackdrop)
                 ) {
                     Box(
@@ -305,14 +315,24 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                     }
                 }
 
-                AnimatedContent(
-                    targetState = activeTab,
-                    transitionSpec = {
-                        fadeIn(tween(180, easing = FastOutSlowInEasing)) togetherWith
-                            fadeOut(tween(140, easing = FastOutSlowInEasing))
-                    },
-                    label = "main_tab_transition"
-                ) { tab ->
+                // 1b. Main Tabs Foreground UI (recedes back gently over the full-bleed wallpaper)
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            val fgScale = lerp(1f, 0.92f, p)
+                            scaleX = fgScale
+                            scaleY = fgScale
+                        }
+                ) {
+                    AnimatedContent(
+                        targetState = activeTab,
+                        transitionSpec = {
+                            fadeIn(tween(180, easing = FastOutSlowInEasing)) togetherWith
+                                fadeOut(tween(140, easing = FastOutSlowInEasing))
+                        },
+                        label = "main_tab_transition"
+                    ) { tab ->
                     when (tab) {
                         MainTab.TODAY -> TodayScreen(
                             preferences = preferences,
@@ -371,10 +391,11 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                         )
                     }
                 }
+                }
             }
 
-            // 2. 1:1 Kyant0 LiquidBottomTabs (Tap + Drag synced cleanly)
-            if (activeLoginChannel == null && p < 0.85f) {
+            // 2. 1:1 Kyant0 LiquidBottomTabs — naturally slides downward, shrinks slightly, and fades back on subpage open
+            if (activeLoginChannel == null && p < 0.99f) {
                 val tabItems = remember {
                     listOf(
                         MainTab.TODAY to "今日",
@@ -390,8 +411,12 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                     .padding(vertical = 14.dp)
                     .width(264.dp)
                     .graphicsLayer {
-                        alpha = (1f - p * 3f).coerceIn(0f, 1f)
-                        translationY = 44f * p
+                        val navScale = lerp(1f, 0.86f, p)
+                        scaleX = navScale
+                        scaleY = navScale
+                        transformOrigin = TransformOrigin(0.5f, 0.75f)
+                        translationY = with(density) { (72f * p).dp.toPx() }
+                        alpha = (1f - p * 1.45f).coerceIn(0f, 1f)
                     }
 
                 if (effectiveGlass != GlassLevel.OFF) {
@@ -463,80 +488,29 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                 }
             }
 
-            // 3. Constant-radius 120Hz Gaussian Blur Backdrop behind opening subpage (never stalls!)
+            // 3. Subtle depth scrim over the GPU-blurred primary layer
             if (p > 0.005f) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .graphicsLayer { alpha = p }
-                        .drawBackdrop(
-                            backdrop = navBackdrop,
-                            shape = { RectangleShape },
-                            effects = { blur(26f.dp.toPx()) },
-                            highlight = null,
-                            shadow = null,
-                            onDrawSurface = {
-                                drawRect(Color.Black.copy(alpha = if (isDark) 0.34f else 0.14f))
-                            }
-                        )
+                        .background(Color.Black.copy(alpha = (if (isDark) 0.34f else 0.16f) * p))
                 )
             }
 
-            // 4. Container-Transform Subpage (expands/shrinks directly from source card bounds with frosted blur!)
+            // 4. True Launcher Container-Transform Subpage (rounded card seamlessly morphs to/from source bounds)
             if (subVisible && subStack.isNotEmpty() && rootSize.width > 0 && rootSize.height > 0) {
                 val rootEntry = subStack.first()
                 val activeEntry = subStack.last()
                 val startRect = rootEntry.sourceBounds
                 val rootW = rootSize.width.toFloat()
                 val rootH = rootSize.height.toFloat()
+                val rootWDp = with(density) { rootW.toDp() }
+                val rootHDp = with(density) { rootH.toDp() }
 
-                val startCenterX = startRect?.let { (it.left + it.right) / 2f } ?: (rootW / 2f)
-                val startCenterY = startRect?.let { (it.top + it.bottom) / 2f } ?: (rootH / 2f)
-                val originX = (startCenterX / rootW).coerceIn(0f, 1f)
-                val originY = (startCenterY / rootH).coerceIn(0f, 1f)
-
-                val minScaleX = startRect?.let { (it.width / rootW).coerceIn(0.18f, 1f) } ?: 0.92f
-                val minScaleY = startRect?.let { (it.height / rootH).coerceIn(0.12f, 1f) } ?: 0.92f
-                val contentAlpha = if (startRect != null) (p / 0.28f).coerceIn(0f, 1f) else p
-
-                val clipModifier = if (startRect != null && p < 0.998f) {
-                    Modifier.drawWithContent {
-                        val l = lerp(startRect.left, 0f, p)
-                        val t = lerp(startRect.top, 0f, p)
-                        val r = lerp(startRect.right, rootW, p)
-                        val b = lerp(startRect.bottom, rootH, p)
-                        val cornerPx = with(density) { lerp(rootEntry.cornerRadiusDp, 0f, p).dp.toPx() }
-                        val path = Path().apply {
-                            addRoundRect(RoundRect(l, t, r, b, CornerRadius(cornerPx, cornerPx)))
-                        }
-                        clipPath(path) {
-                            this@drawWithContent.drawContent()
-                        }
-                    }
-                } else {
-                    Modifier
-                }
-
-                // Solid, opaque subpage background (no see-through to the scaled-down main page behind)
                 val subBgColor = MaterialTheme.colorScheme.background
-                val subpageBgMod = Modifier.background(subBgColor)
+                val flightShadowColor = if (isDark) Color.Black.copy(alpha = 0.42f) else Color(0xFF0F172A).copy(alpha = 0.18f)
 
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .then(clipModifier)
-                        .graphicsLayer {
-                            alpha = contentAlpha
-                            if (startRect != null) {
-                                scaleX = lerp(minScaleX * 0.98f + 0.50f * (1f - minScaleX), 1f, p)
-                                scaleY = lerp(minScaleY * 0.98f + 0.50f * (1f - minScaleY), 1f, p)
-                                transformOrigin = TransformOrigin(originX, originY)
-                            } else {
-                                translationY = (1f - p) * rootH * 0.05f
-                            }
-                        }
-                        .then(subpageBgMod)
-                ) {
+                val subpageContent: @Composable () -> Unit = {
                     AnimatedContent(
                         targetState = activeEntry.route,
                         transitionSpec = {
@@ -630,6 +604,73 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                                 onBack = closeTopSub
                             )
                         }
+                    }
+                }
+
+                if (startRect != null) {
+                    val curL = lerp(startRect.left, 0f, p)
+                    val curT = lerp(startRect.top, 0f, p)
+                    val curR = lerp(startRect.right, rootW, p)
+                    val curB = lerp(startRect.bottom, rootH, p)
+                    val curW = (curR - curL).coerceAtLeast(1f)
+                    val curH = (curB - curT).coerceAtLeast(1f)
+                    val curCornerDp = lerp(rootEntry.cornerRadiusDp, 0f, p).dp
+                    val curShape = RoundedCornerShape(curCornerDp)
+                    val shellAlpha = (p / 0.08f).coerceIn(0f, 1f)
+                    val innerContentAlpha = ((p - 0.08f) / 0.28f).coerceIn(0f, 1f)
+                    val contentScale = (curW / rootW).coerceIn(0.2f, 1f)
+
+                    Box(
+                        modifier = Modifier
+                            .offset { IntOffset(curL.roundToInt(), curT.roundToInt()) }
+                            .size(with(density) { curW.toDp() }, with(density) { curH.toDp() })
+                            .softBoxShadow(
+                                shape = curShape,
+                                blurRadius = 24.dp,
+                                offsetY = 8.dp,
+                                color = flightShadowColor,
+                                alphaProvider = { sin(p * PI).toFloat().coerceIn(0f, 1f) }
+                            )
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer {
+                                    shape = curShape
+                                    clip = p < 0.999f
+                                    alpha = shellAlpha
+                                }
+                                .background(subBgColor),
+                            contentAlignment = Alignment.TopCenter
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .requiredSize(rootWDp, rootHDp)
+                                    .graphicsLayer {
+                                        scaleX = contentScale
+                                        scaleY = contentScale
+                                        transformOrigin = TransformOrigin(0.5f, 0f)
+                                        alpha = innerContentAlpha
+                                    }
+                            ) {
+                                subpageContent()
+                            }
+                        }
+                    }
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                val s = lerp(0.94f, 1f, p)
+                                scaleX = s
+                                scaleY = s
+                                translationY = (1f - p) * rootH * 0.04f
+                                alpha = p
+                            }
+                            .background(subBgColor)
+                    ) {
+                        subpageContent()
                     }
                 }
             }
