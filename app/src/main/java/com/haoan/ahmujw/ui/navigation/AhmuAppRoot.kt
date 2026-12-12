@@ -43,6 +43,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -188,6 +189,8 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
 
     LaunchedEffect(subStack.isNotEmpty(), isSubClosing) {
         if (subStack.isNotEmpty() && !isSubClosing) {
+            // Let the first-tap subpage composition/layout commit on frame 0 before starting the clock
+            withFrameNanos { }
             morphProgress.animateTo(
                 targetValue = 1f,
                 animationSpec = tween(durationMillis = ContainerOpenDurationMs, easing = ContainerMorphEasing)
@@ -278,7 +281,7 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
-                        val blurPx = with(density) { (22f * p).dp.toPx() }
+                        val blurPx = with(density) { (18f * p).dp.toPx() }
                         renderEffect = if (blurPx > 0.5f) {
                             BlurEffect(
                                 renderEffect = null,
@@ -643,13 +646,14 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                         (hasWallpaperOnPage || rootEntry.route == SubRoute.SETTINGS)
 
                     val shellAlpha = if (hasSourceProxy) 1f else (p / 0.08f).coerceIn(0f, 1f)
-                    // Staggered crossfade (错位淡入淡出):
-                    // Open: live liquid-glass source widget expands at 100% (0..0.12), subpage surface + content
-                    //       fade IN early (0.12..0.34), source content fades OUT slightly later (0.18..0.44).
-                    // Close: exact reverse — subpage fades out to reveal the live liquid-glass card + shrinking widget.
-                    val sourceAlpha = (1f - (p - 0.18f) / 0.26f).coerceIn(0f, 1f)
+                    // Staggered crossfade tuned for fast-out easing:
+                    // Open: live liquid-glass source card expands pure at 100% (p 0..0.30),
+                    //       subpage fades IN (p 0.30..0.62) while source fades OUT slightly later (p 0.40..0.72).
+                    // Close: exact reverse — subpage fades out by p=0.30 so the entire final landing glides
+                    //        in as the pure live liquid-glass card with zero solid-white flash.
+                    val sourceAlpha = (1f - (p - 0.40f) / 0.32f).coerceIn(0f, 1f)
                     val subpageAlpha = if (hasSourceProxy) {
-                        ((p - 0.12f) / 0.22f).coerceIn(0f, 1f)
+                        ((p - 0.30f) / 0.32f).coerceIn(0f, 1f)
                     } else {
                         ((p - 0.06f) / 0.24f).coerceIn(0f, 1f)
                     }
@@ -675,7 +679,7 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                                 .then(activeClipMod)
                         ) {
                             // Bottom layer: live Liquid Glass card surface + real source widget magnifying/shrinking
-                            if (hasSourceProxy && p < 0.52f) {
+                            if (hasSourceProxy && p < 0.76f) {
                                 val morphCardMod = if (useMorphGlass) {
                                     val blurLevel = com.haoan.ahmujw.ui.components.GlassStyle.blur
                                     val blurDp = blurLevel * (if (effectiveGlass == GlassLevel.FULL) 36f else 18f)
@@ -692,10 +696,11 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                                     } else {
                                         Color.White.copy(alpha = surfaceAlpha)
                                     }
+                                    val morphBackdrop = if (rootEntry.route == SubRoute.SETTINGS) navBackdrop else bgBackdrop
                                     Modifier
                                         .fillMaxSize()
                                         .drawBackdrop(
-                                            backdrop = navBackdrop,
+                                            backdrop = morphBackdrop,
                                             shape = { curShape },
                                             effects = {
                                                 colorControls(
