@@ -516,11 +516,11 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                         targetState = activeEntry.route,
                         transitionSpec = {
                             if (subStack.size > 1) {
-                                (slideInHorizontally(tween(280, easing = ContainerOpenEasing)) { it / 4 } + fadeIn(tween(200))) togetherWith
+                                (slideInHorizontally(tween(280, easing = ContainerMorphEasing)) { it / 4 } + fadeIn(tween(200))) togetherWith
                                     fadeOut(tween(140))
                             } else {
                                 fadeIn(tween(160)) togetherWith
-                                    (slideOutHorizontally(tween(240, easing = ContainerCloseEasing)) { it / 4 } + fadeOut(tween(160)))
+                                    (slideOutHorizontally(tween(240, easing = ContainerMorphEasing)) { it / 4 } + fadeOut(tween(160)))
                             }
                         },
                         label = "nested_subroute"
@@ -733,7 +733,7 @@ private fun AnchoredLiquidGlassPopupOverlay(
     val density = LocalDensity.current
     val anim = remember { Animatable(0f) }
     LaunchedEffect(popup) {
-        anim.animateTo(1f, tween(durationMillis = 280, easing = ContainerOpenEasing))
+        anim.animateTo(1f, tween(durationMillis = 280, easing = ContainerMorphEasing))
     }
 
     val anchor = when (popup) {
