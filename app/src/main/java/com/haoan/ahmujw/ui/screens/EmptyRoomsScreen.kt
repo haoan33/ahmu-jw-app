@@ -66,6 +66,21 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import java.time.LocalDate
 
+internal fun shortCampusName(raw: String): String {
+    val trimmed = raw.trim()
+    if (trimmed.contains("杏林路")) return "杏林路"
+    val cleaned = trimmed
+        .replace("新医科中心", "")
+        .replace("（", "")
+        .replace("）", "")
+        .replace("(", "")
+        .replace(")", "")
+        .removeSuffix("校区")
+        .removeSuffix("学院")
+        .trim()
+    return cleaned.ifBlank { trimmed }
+}
+
 private enum class RoomPeriodPreset(val label: String, val range: IntRange?) {
     ALL("全部节次", null),
     MORNING("1–4 节", 1..4),
@@ -109,11 +124,7 @@ fun EmptyRoomsScreen(
     val activeBuilding = buildings.firstOrNull { it.id == selectedBuildingId } ?: buildings.firstOrNull()
 
     val shortLocationLabel = remember(activeCampus, activeBuilding) {
-        val cName = activeCampus?.name
-            ?.removeSuffix("校区")
-            ?.removeSuffix("学院")
-            ?.ifBlank { activeCampus.name }
-            .orEmpty()
+        val cName = activeCampus?.name?.let(::shortCampusName).orEmpty()
         val bName = activeBuilding?.name.orEmpty()
         when {
             cName.isNotBlank() && bName.isNotBlank() -> "$cName · $bName ▾"
@@ -307,8 +318,8 @@ internal fun SubpageScaffold(
                 .background(
                     Brush.verticalGradient(
                         colorStops = arrayOf(
-                            0f to frostedTint.copy(alpha = 0.86f),
-                            solidStop to frostedTint.copy(alpha = 0.72f),
+                            0f to frostedTint.copy(alpha = 0.78f),
+                            solidStop to frostedTint.copy(alpha = 0.52f),
                             1f to frostedTint.copy(alpha = 0f)
                         )
                     )
@@ -500,7 +511,7 @@ internal fun SubpageTopBar(
             modifier = Modifier.weight(1f)
         )
         if (trailing != null) {
-            Box(modifier = Modifier.padding(start = 8.dp).widthIn(max = 176.dp)) { trailing() }
+            Box(modifier = Modifier.padding(start = 8.dp).widthIn(max = 152.dp)) { trailing() }
         }
     }
 }

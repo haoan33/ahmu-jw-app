@@ -293,18 +293,19 @@ fun GlassCircleButton(
     val interactiveHighlight = remember(animationScope) { InteractiveHighlight(animationScope) }
 
     val baseMod = modifier.size(size)
-    // Type 1: Circular functional buttons are ALWAYS 0 blur (fully clear refractive glass lens)
+    // Type 1: Circular functional buttons are ALWAYS 0 blur (fully clear refractive glass lens).
+    // Keep brightness at 0f and tint ultra-sheer so light pastel backgrounds never clip to solid white.
     val styledMod = if (backdrop != null && glassLevel != GlassLevel.OFF) {
-        val surfaceTint = if (isDark) Color(0xFF14171D).copy(alpha = 0.22f) else Color.White.copy(alpha = 0.20f)
+        val surfaceTint = if (isDark) Color(0xFF14171D).copy(alpha = 0.14f) else Color.White.copy(alpha = 0.08f)
         baseMod
             .drawBackdrop(
                 backdrop = backdrop,
                 shape = { CircleShape },
                 effects = {
-                    colorControls(brightness = if (isDark) -0.02f else 0.10f, saturation = 1.45f)
+                    colorControls(brightness = if (isDark) -0.02f else 0f, saturation = 1.38f)
                     lens(
-                        14f.dp.toPx(),
-                        28f.dp.toPx(),
+                        16f.dp.toPx(),
+                        32f.dp.toPx(),
                         depthEffect = true,
                         chromaticAberration = interactiveHighlight.pressProgress > 0.05f
                     )

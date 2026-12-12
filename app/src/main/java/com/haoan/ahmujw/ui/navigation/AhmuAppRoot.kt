@@ -561,7 +561,7 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                 val rootHDp = with(density) { rootH.toDp() }
 
                 // Type 2: High-radius milky translucent frosted backdrop over the 30dp GPU-blurred primary layer
-                val subBgColor = if (isDark) Color(0xD90E1118) else Color(0xD6F6F8FC)
+                val subBgColor = if (isDark) Color(0xC40E1118) else Color(0xB8F6F8FC)
                 val flightShadowColor = if (isDark) Color.Black.copy(alpha = 0.42f) else Color(0xFF0F172A).copy(alpha = 0.18f)
 
                 val subpageContent: @Composable () -> Unit = {
@@ -699,12 +699,14 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                     //       never pops when animation settles at p = 1.
                     // Close: exact reverse.
                     val sourceAlpha = (1f - (p - 0.16f) / 0.22f).coerceIn(0f, 1f)
-                    val morphShellAlpha = (1f - (p - 0.34f) / 0.24f).coerceIn(0f, 1f)
                     val subpageAlpha = if (hasSourceProxy) {
                         ((p - 0.28f) / 0.26f).coerceIn(0f, 1f)
                     } else {
                         ((p - 0.06f) / 0.24f).coerceIn(0f, 1f)
                     }
+                    // Strictly complementary to subpageAlpha so the glass proxy and translucent subpage
+                    // never double-stack into an opaque white flash during crossfade.
+                    val morphShellAlpha = (1f - subpageAlpha).coerceIn(0f, 1f)
                     val sourceScale = minOf(curW / startW, curH / startH).coerceIn(1f, 2.2f)
                     val contentScale = (curW / rootW).coerceIn(0.2f, 1f)
 
@@ -730,23 +732,28 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                             // while smoothly dissolving via morphShellAlpha so translucent Type 2 subpage never pops at p = 1.
                             if (hasSourceProxy && p < 0.999f) {
                                 val morphCardMod = if (useMorphGlass) {
-                                    // Type 1 (Settings Gear button) always has 0 blur; Type 5 main cards use cardBlur
-                                    val blurLevel = if (rootEntry.route == SubRoute.SETTINGS) 0f else com.haoan.ahmujw.ui.components.GlassStyle.cardBlur
+                                    // Type 1 (Settings Gear button) always has 0 blur & sheer 0-brightness lens; Type 5 main cards use cardBlur
+                                    val isCircleSource = rootEntry.route == SubRoute.SETTINGS
+                                    val blurLevel = if (isCircleSource) 0f else com.haoan.ahmujw.ui.components.GlassStyle.cardBlur
                                     val blurDp = blurLevel * (if (effectiveGlass == GlassLevel.FULL) 36f else 18f)
-                                    val refractionH = if (effectiveGlass == GlassLevel.FULL) 14f else 7f
-                                    val refractionAmt = if (effectiveGlass == GlassLevel.FULL) 28f else 12f
+                                    val refractionH = if (isCircleSource) 16f else if (effectiveGlass == GlassLevel.FULL) 14f else 7f
+                                    val refractionAmt = if (isCircleSource) 32f else if (effectiveGlass == GlassLevel.FULL) 28f else 12f
                                     val baseAlpha = when (effectiveGlass) {
                                         GlassLevel.FULL -> if (isDark) 0.48f else 0.56f
                                         GlassLevel.MEDIUM -> if (isDark) 0.70f else 0.76f
                                         GlassLevel.OFF -> 1f
                                     }
-                                    val surfaceAlpha = lerp(if (isDark) 0.14f else 0.16f, baseAlpha, blurLevel)
+                                    val surfaceAlpha = if (isCircleSource) {
+                                        if (isDark) 0.14f else 0.08f
+                                    } else {
+                                        lerp(if (isDark) 0.14f else 0.16f, baseAlpha, blurLevel)
+                                    }
                                     val surfaceTint = if (isDark) {
                                         Color(0xFF14171D).copy(alpha = surfaceAlpha)
                                     } else {
                                         Color.White.copy(alpha = surfaceAlpha)
                                     }
-                                    val morphBackdrop = if (rootEntry.route == SubRoute.SETTINGS) navBackdrop else bgBackdrop
+                                    val morphBackdrop = if (isCircleSource) navBackdrop else bgBackdrop
                                     Modifier
                                         .fillMaxSize()
                                         .graphicsLayer { alpha = morphShellAlpha }
@@ -755,8 +762,12 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                                             shape = { curShape },
                                             effects = {
                                                 colorControls(
-                                                    brightness = if (isDark) -0.04f else 0.12f,
-                                                    saturation = 1.48f
+                                                    brightness = if (isCircleSource) {
+                                                        if (isDark) -0.02f else 0f
+                                                    } else {
+                                                        if (isDark) -0.04f else 0.12f
+                                                    },
+                                                    saturation = if (isCircleSource) 1.38f else 1.48f
                                                 )
                                                 if (blurDp > 0f) blur(blurDp.dp.toPx())
                                                 lens(refractionH.dp.toPx(), refractionAmt.dp.toPx(), depthEffect = true)
@@ -1058,10 +1069,7 @@ private fun AnchoredLiquidGlassPopupOverlay(
                         ) {
                             items(popup.campuses, key = { it.id }) { campus ->
                                 val isSel = campus.id == currentCampus?.id
-                                val shortName = campus.name
-                                    .removeSuffix("校区")
-                                    .removeSuffix("学院")
-                                    .ifBlank { campus.name }
+                                val shortName = com.haoan.ahmujw.ui.screens.shortCampusName(campus.name)
                                 Box(
                                     modifier = Modifier
                                         .clip(CircleShape)
