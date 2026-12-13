@@ -66,7 +66,7 @@ class SchoolCalendarHelperTest {
         val holidays = schoolCal.holidayDates.map(LocalDate::parse).toSet()
 
         val sampleCourse = CourseScheduleItem(
-            lessonId = "1",
+            lessonId = 1L,
             lessonNo = "01",
             courseCode = "MED101",
             courseName = "生理学",
@@ -84,7 +84,7 @@ class SchoolCalendarHelperTest {
         )
         val sampleExam = ExamTaskItem(
             examTaskId = "e1",
-            lessonId = "1",
+            lessonId = 1L,
             lessonNo = "01",
             courseCode = "MED101",
             courseName = "生理学",
@@ -92,7 +92,7 @@ class SchoolCalendarHelperTest {
             timeStart = "19:00",
             timeEnd = "21:00",
             placeName = "知源楼 A204",
-            examType = "1",
+            examType = 1,
             examTypeName = "期末考试",
             finished = false
         )
