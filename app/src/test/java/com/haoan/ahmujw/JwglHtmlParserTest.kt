@@ -128,17 +128,19 @@ class JwglHtmlParserTest {
     }
 
     @Test
-    fun `parseSchoolCalendar extracts range, week count, and weekly rows`() {
+    fun `parseSchoolCalendar extracts range, week count, weekly rows, and holiday dates`() {
         val html = """
             <html><body>
             <table class="infoTable">
               <tr><td>学年度/学期：</td><td>2026-2027 1</td><td>开始/结束日期：</td><td>Aug 31, 2026~Jan 17, 2027 (20)</td></tr>
+              <tr><td colspan="4">图例：<span style="background-color:#ffd24d"></span>今日 <span style="background-color:#fff3cc"></span>节假日</td></tr>
             </table>
             <table class="infoTable">
               <tr><th>月份</th><th>星期一</th><th>星期二</th><th>星期三</th><th>星期四</th><th>星期五</th><th>星期六</th><th>星期日</th><th>教学周</th></tr>
               <tr><td>8月</td><td>31</td><td></td><td></td><td></td><td></td><td></td><td></td><td>第1周</td></tr>
-              <tr><td>9月</td><td></td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td></tr>
+              <tr><td>9月</td><td></td><td>1</td><td>2</td><td>3</td><td>4</td><td style="background-color:#fff3cc">5</td><td style="background-color:#fff3cc">6</td></tr>
               <tr><td>7</td><td>8</td><td>9</td><td>10</td><td>11</td><td>12</td><td>13</td><td>第2周</td></tr>
+              <tr><td>2027年01月</td><td></td><td></td><td></td><td></td><td class="holiday">1</td><td class="holiday">2</td><td class="holiday">3</td><td>第18周</td></tr>
             </table>
             </body></html>
         """.trimIndent()
@@ -148,9 +150,16 @@ class JwglHtmlParserTest {
         assertEquals(20, cal.totalWeeks)
         assertEquals("Aug 31, 2026", cal.startDateText)
         assertEquals("Jan 17, 2027", cal.endDateText)
-        assertEquals(3, cal.weeks.size)
+        assertEquals("2026-08-31", cal.startDateIso)
+        assertEquals("2027-01-17", cal.endDateIso)
+        assertEquals(4, cal.weeks.size)
         assertEquals(1, cal.weeks[0].weekNumber)
         assertEquals(2, cal.weeks[2].weekNumber)
+        assertTrue(cal.holidayDates.contains("2026-09-05"))
+        assertTrue(cal.holidayDates.contains("2026-09-06"))
+        assertTrue(cal.holidayDates.contains("2027-01-01"))
+        assertTrue(cal.holidayDates.contains("2027-01-03"))
+        assertFalse(cal.holidayDates.contains("2026-09-07"))
     }
 
     @Test

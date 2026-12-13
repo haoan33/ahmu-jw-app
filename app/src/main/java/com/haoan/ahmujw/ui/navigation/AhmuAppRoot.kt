@@ -160,6 +160,8 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
     val examTasks by viewModel.examTasks.collectAsState()
     val otherExams by viewModel.otherExams.collectAsState()
     val schoolCalendar by viewModel.schoolCalendar.collectAsState()
+    val semesterCourses by viewModel.semesterCourses.collectAsState()
+    val syncedCalendarMonths by viewModel.syncedCalendarMonths.collectAsState()
     val campuses by viewModel.campuses.collectAsState()
     val selectedBuildingId by viewModel.selectedBuildingId.collectAsState()
     val selectedRoomDate by viewModel.selectedRoomDate.collectAsState()
@@ -623,12 +625,16 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                             )
                             SubRoute.EXAMS_CALENDAR -> ExamsAndCalendarScreen(
                                 preferences = preferences,
+                                currentSemester = currentSemester,
                                 examTasks = examTasks,
                                 otherExams = otherExams,
                                 schoolCalendar = schoolCalendar,
+                                semesterCourses = semesterCourses,
+                                syncedCalendarMonths = syncedCalendarMonths,
                                 backdrop = bgBackdrop,
                                 effectiveGlass = effectiveGlass,
                                 onEnterScreen = viewModel::onEnterExamsAndCalendar,
+                                onSelectCalendarMonth = viewModel::syncCalendarMonth,
                                 onOpenLogin = viewModel::openLogin,
                                 onBack = closeTopSub
                             )

@@ -92,26 +92,31 @@ class AcademicRepository(
 
     fun observeCoursesInRange(startDate: String, endDate: String): Flow<List<CourseScheduleItem>> =
         dao.observeCoursesInRange(startDate, endDate).map { rows ->
-            rows.map {
-                CourseScheduleItem(
-                    lessonId = it.lessonId,
-                    lessonNo = it.lessonNo,
-                    courseCode = it.courseCode,
-                    courseName = it.courseName,
-                    date = it.date,
-                    startUnit = it.startUnit,
-                    endUnit = it.endUnit,
-                    startTime = it.startTime,
-                    endTime = it.endTime,
-                    roomName = it.roomName,
-                    buildingName = it.buildingName,
-                    fullAddress = it.fullAddress,
-                    teacherNames = it.teacherNamesJoined.split("|").filter(String::isNotBlank),
-                    weeksText = it.weeksText,
-                    weekState = it.weekState
-                )
-            }
+            rows.map { it.toDomain() }
         }
+
+    fun observeCoursesForSemester(semesterId: String): Flow<List<CourseScheduleItem>> =
+        dao.observeCoursesForSemester(semesterId).map { rows ->
+            rows.map { it.toDomain() }
+        }
+
+    private fun CourseScheduleEntity.toDomain(): CourseScheduleItem = CourseScheduleItem(
+        lessonId = lessonId,
+        lessonNo = lessonNo,
+        courseCode = courseCode,
+        courseName = courseName,
+        date = date,
+        startUnit = startUnit,
+        endUnit = endUnit,
+        startTime = startTime,
+        endTime = endTime,
+        roomName = roomName,
+        buildingName = buildingName,
+        fullAddress = fullAddress,
+        teacherNames = teacherNamesJoined.split("|").filter(String::isNotBlank),
+        weeksText = weeksText,
+        weekState = weekState
+    )
 
     fun observeGrades(): Flow<GradeSummary?> =
         dao.observeGrades().map { rows ->
@@ -424,6 +429,51 @@ class AcademicRepository(
         val jwglSession = sessionStore.loadJwglSession()
             ?: return Result.failure(SessionExpiredException("尚未登录电脑版教务"))
         return runCatching { jwglWeb.fetchElectiveStatus(jwglSession.useWebVpn) }
+    }
+
+    suspend fun syncCoursesForDateRange(
+        semester: SemesterInfo,
+        startDate: LocalDate,
+        endDate: LocalDate
+    ): Boolean {
+        val session = sessionStore.loadJwwxSession() ?: return false
+        val prefs = sessionStore.preferencesFlow.first()
+        return runCatching {
+            val courses = jwwxApi.getCourseTables(
+                session = session,
+                semesterId = semester.id,
+                startDate = startDate.toString(),
+                endDate = endDate.toString(),
+                customBellPeriods = prefs.customBellPeriods
+            )
+            dao.replaceCoursesInRange(
+                semesterId = semester.id,
+                startDate = startDate.toString(),
+                endDate = endDate.toString(),
+                items = courses.map { c ->
+                    CourseScheduleEntity(
+                        cacheKey = "${semester.id}_${c.lessonId}_${c.date}_${c.startUnit}",
+                        semesterId = semester.id,
+                        lessonId = c.lessonId,
+                        lessonNo = c.lessonNo,
+                        courseCode = c.courseCode,
+                        courseName = c.courseName,
+                        date = c.date,
+                        startUnit = c.startUnit,
+                        endUnit = c.endUnit,
+                        startTime = c.startTime,
+                        endTime = c.endTime,
+                        roomName = c.roomName,
+                        buildingName = c.buildingName,
+                        fullAddress = c.fullAddress,
+                        teacherNamesJoined = c.teacherNames.joinToString("|"),
+                        weeksText = c.weeksText,
+                        weekState = c.weekState
+                    )
+                }
+            )
+            true
+        }.getOrDefault(false)
     }
 
     suspend fun syncWeekCourses(semester: SemesterInfo, weekNumber: Int): List<CourseScheduleItem> {

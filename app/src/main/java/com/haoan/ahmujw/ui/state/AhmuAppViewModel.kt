@@ -151,6 +151,14 @@ class AhmuAppViewModel(application: Application) : AndroidViewModel(application)
         if (sem == null) flowOf(null) else repository.observeSchoolCalendar(sem.id)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
+    val semesterCourses: StateFlow<List<CourseScheduleItem>> = currentSemester.flatMapLatest { sem ->
+        if (sem == null) flowOf(emptyList()) else repository.observeCoursesForSemester(sem.id)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private val _syncedCalendarMonths = MutableStateFlow<Set<java.time.YearMonth>>(emptySet())
+    val syncedCalendarMonths: StateFlow<Set<java.time.YearMonth>> = _syncedCalendarMonths.asStateFlow()
+    private val syncingCalendarMonths = mutableSetOf<java.time.YearMonth>()
+
     val campuses: StateFlow<List<CampusInfo>> = repository.observeCampuses()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
@@ -315,11 +323,35 @@ class AhmuAppViewModel(application: Application) : AndroidViewModel(application)
 
     fun onEnterExamsAndCalendar() {
         viewModelScope.launch {
-            currentSemester.value?.id?.let { semId ->
+            val sem = currentSemester.value
+            sem?.id?.let { semId ->
                 repository.refreshExamTasksSilent(semId)
                 repository.refreshSchoolCalendarSilent(semId)
             }
             repository.refreshOtherExamsSilent()
+            if (sem != null) {
+                syncCalendarMonth(java.time.YearMonth.now())
+            }
+        }
+    }
+
+    fun syncCalendarMonth(yearMonth: java.time.YearMonth) {
+        val sem = currentSemester.value ?: return
+        if (yearMonth in _syncedCalendarMonths.value || yearMonth in syncingCalendarMonths) return
+        syncingCalendarMonths.add(yearMonth)
+        viewModelScope.launch {
+            try {
+                val ok = repository.syncCoursesForDateRange(
+                    semester = sem,
+                    startDate = yearMonth.atDay(1),
+                    endDate = yearMonth.atEndOfMonth()
+                )
+                if (ok) {
+                    _syncedCalendarMonths.value = _syncedCalendarMonths.value + yearMonth
+                }
+            } finally {
+                syncingCalendarMonths.remove(yearMonth)
+            }
         }
     }
 

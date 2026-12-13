@@ -251,7 +251,10 @@ data class SchoolCalendarInfo(
     val startDateText: String,
     val endDateText: String,
     val totalWeeks: Int?,
-    val weeks: List<CalendarWeekRow>
+    val weeks: List<CalendarWeekRow>,
+    val startDateIso: String = "",
+    val endDateIso: String = "",
+    val holidayDates: List<String> = emptyList()
 )
 
 @Serializable

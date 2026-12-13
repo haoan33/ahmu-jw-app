@@ -1,7 +1,10 @@
 package com.haoan.ahmujw.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -10,11 +13,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,25 +31,38 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.haoan.ahmujw.core.storage.AppPreferences
 import com.haoan.ahmujw.data.repository.OtherExamsBundle
+import com.haoan.ahmujw.domain.model.CourseScheduleItem
 import com.haoan.ahmujw.domain.model.ExamTaskItem
 import com.haoan.ahmujw.domain.model.GlassLevel
 import com.haoan.ahmujw.domain.model.SchoolCalendarInfo
+import com.haoan.ahmujw.domain.model.SemesterInfo
+import com.haoan.ahmujw.domain.schedule.CalendarDayKind
+import com.haoan.ahmujw.domain.schedule.CalendarDaySummary
+import com.haoan.ahmujw.domain.schedule.SchoolCalendarHelper
+import com.haoan.ahmujw.domain.schedule.SemesterCalendarBounds
 import com.haoan.ahmujw.ui.auth.LoginChannel
 import com.haoan.ahmujw.ui.components.GlassCard
 import com.haoan.ahmujw.ui.components.isDarkPalette
 import com.haoan.ahmujw.ui.components.softCardSurface
 import com.haoan.ahmujw.ui.theme.AhmuColors
 import com.kyant.backdrop.backdrops.LayerBackdrop
+import kotlinx.coroutines.launch
+import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 
 private enum class ExamCalTab(val label: String) {
@@ -52,12 +74,16 @@ private enum class ExamCalTab(val label: String) {
 @Composable
 fun ExamsAndCalendarScreen(
     preferences: AppPreferences,
+    currentSemester: SemesterInfo?,
     examTasks: List<ExamTaskItem>,
     otherExams: OtherExamsBundle?,
     schoolCalendar: SchoolCalendarInfo?,
+    semesterCourses: List<CourseScheduleItem>,
+    syncedCalendarMonths: Set<YearMonth>,
     backdrop: LayerBackdrop?,
     effectiveGlass: GlassLevel,
     onEnterScreen: () -> Unit,
+    onSelectCalendarMonth: (YearMonth) -> Unit,
     onOpenLogin: (LoginChannel) -> Unit,
     onBack: () -> Unit
 ) {
@@ -237,72 +263,876 @@ fun ExamsAndCalendarScreen(
                 }
 
                 ExamCalTab.CALENDAR -> {
-                    val cal = schoolCalendar
-                    if (cal == null) {
+                    val bounds = SchoolCalendarHelper.resolveBounds(currentSemester, schoolCalendar, today)
+                    if (bounds == null) {
                         item {
-                            EmptyStateCard("正在获取校历，若长期为空请先登录账号", isDark)
+                            EmptyStateCard("尚未获取到当前学期信息，请先登录后同步课表", isDark)
                         }
                     } else {
-                        item {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .softCardSurface(cornerRadius = 22.dp, isDark = isDark)
-                                    .padding(16.dp)
-                            ) {
-                                Text(
-                                    text = cal.semesterLabel.ifBlank { "学期校历" },
-                                    fontSize = 17.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = cal.dateRangeLabel.ifBlank { "${cal.startDateText} ~ ${cal.endDateText}" },
-                                    fontSize = 13.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                        item(key = "monthly_calendar_section") {
+                            ClassicMonthlySchoolCalendar(
+                                bounds = bounds,
+                                schoolCalendar = schoolCalendar,
+                                semesterCourses = semesterCourses,
+                                examTasks = examTasks,
+                                syncedCalendarMonths = syncedCalendarMonths,
+                                today = today,
+                                isDark = isDark,
+                                onSelectCalendarMonth = onSelectCalendarMonth,
+                                onOpenLogin = onOpenLogin
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ClassicMonthlySchoolCalendar(
+    bounds: SemesterCalendarBounds,
+    schoolCalendar: SchoolCalendarInfo?,
+    semesterCourses: List<CourseScheduleItem>,
+    examTasks: List<ExamTaskItem>,
+    syncedCalendarMonths: Set<YearMonth>,
+    today: LocalDate,
+    isDark: Boolean,
+    onSelectCalendarMonth: (YearMonth) -> Unit,
+    onOpenLogin: (LoginChannel) -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    val initialMonth = remember(bounds) { SchoolCalendarHelper.initialMonthFor(bounds, today) }
+    val initialPage = remember(bounds, initialMonth) {
+        bounds.months.indexOf(initialMonth).coerceAtLeast(0)
+    }
+    val pagerState = rememberPagerState(initialPage = initialPage) { bounds.months.size }
+    var selectedDate by remember(bounds) {
+        mutableStateOf(SchoolCalendarHelper.initialSelectedDate(bounds, today))
+    }
+
+    val displayedMonth = bounds.months.getOrElse(pagerState.currentPage) { initialMonth }
+
+    // Silently sync the displayed month's courses so every day shows accurate "有课/无课"
+    LaunchedEffect(displayedMonth) {
+        onSelectCalendarMonth(displayedMonth)
+    }
+
+    val schoolHolidaySet = remember(schoolCalendar) {
+        schoolCalendar?.holidayDates
+            ?.mapNotNull { runCatching { LocalDate.parse(it) }.getOrNull() }
+            ?.toSet()
+            .orEmpty()
+    }
+    val coursesByDate = remember(semesterCourses) {
+        semesterCourses
+            .mapNotNull { c ->
+                val d = runCatching { LocalDate.parse(c.date.take(10)) }.getOrNull() ?: return@mapNotNull null
+                d to c
+            }
+            .groupBy({ it.first }, { it.second })
+    }
+    val examsByDate = remember(examTasks) {
+        examTasks
+            .mapNotNull { e ->
+                val d = runCatching { LocalDate.parse(e.date.take(10)) }.getOrNull() ?: return@mapNotNull null
+                d to e
+            }
+            .groupBy({ it.first }, { it.second })
+    }
+    val milestones = remember(bounds) { SchoolCalendarHelper.buildMilestones(bounds) }
+    val currentWeekNum = remember(bounds, today) { SchoolCalendarHelper.computeTeachingWeek(bounds, today) }
+
+    val selectedSummary = remember(
+        selectedDate, bounds, schoolHolidaySet, coursesByDate, examsByDate, syncedCalendarMonths
+    ) {
+        val ym = YearMonth.from(selectedDate)
+        val hasMonthData = (ym in syncedCalendarMonths) ||
+            coursesByDate.keys.any { YearMonth.from(it) == ym }
+        SchoolCalendarHelper.summarizeDay(
+            date = selectedDate,
+            bounds = bounds,
+            schoolHolidaySet = schoolHolidaySet,
+            coursesByDate = coursesByDate,
+            examsByDate = examsByDate,
+            isMonthSynced = hasMonthData
+        )
+    }
+
+    val accentBlue = AhmuColors.AccentBlue
+    val holidayAccent = if (isDark) Color(0xFFFB7185) else Color(0xFFE11D48)
+    val holidayBg = if (isDark) Color(0xFFFB7185).copy(alpha = 0.13f) else Color(0xFFFFF1F2)
+    val weekendText = if (isDark) Color(0xFFFCA5A5) else Color(0xFFDC2626)
+    val selectedBg = if (isDark) Color(0xFFF1F5F9) else Color(0xFF0F172A)
+    val selectedFg = if (isDark) Color(0xFF0F172A) else Color.White
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // 1. Main Monthly Calendar Card
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .softCardSurface(cornerRadius = 22.dp, isDark = isDark)
+                .padding(horizontal = 14.dp, vertical = 14.dp)
+        ) {
+            // Semester context line + "回到今天" quick action
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val weekDesc = if (currentWeekNum != null) {
+                    "第${currentWeekNum}周 / 共${bounds.totalWeeks}周"
+                } else {
+                    "共${bounds.totalWeeks}教学周"
+                }
+                Text(
+                    text = "${bounds.semesterTitle} · $weekDesc",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                val showBackToToday = displayedMonth != initialMonth || selectedDate != today
+                if (showBackToToday) {
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(accentBlue.copy(alpha = if (isDark) 0.20f else 0.10f))
+                            .clickable {
+                                selectedDate = SchoolCalendarHelper.initialSelectedDate(bounds, today)
+                                scope.launch { pagerState.animateScrollToPage(initialPage) }
+                            }
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = "今天",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (isDark) Color(0xFF93C5FD) else accentBlue
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Month title + prev/next arrows
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val monthGridForHeader = remember(displayedMonth) {
+                    SchoolCalendarHelper.buildMonthGrid(displayedMonth)
+                }
+                val weekNumsInMonth = remember(monthGridForHeader, bounds) {
+                    monthGridForHeader.flatten().filterNotNull()
+                        .mapNotNull { SchoolCalendarHelper.computeTeachingWeek(bounds, it) }
+                        .distinct()
+                }
+                val weekSpanText = when {
+                    weekNumsInMonth.isEmpty() -> ""
+                    weekNumsInMonth.size == 1 -> "第${weekNumsInMonth.first()}周"
+                    else -> "第${weekNumsInMonth.first()}–${weekNumsInMonth.last()}周"
+                }
+
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "${displayedMonth.year}年${displayedMonth.monthValue}月",
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    if (weekSpanText.isNotEmpty()) {
+                        Text(
+                            text = weekSpanText,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(bottom = 2.dp)
+                        )
+                    }
+                }
+
+                val canPrev = pagerState.currentPage > 0
+                val canNext = pagerState.currentPage < bounds.months.lastIndex
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    MonthStepperButton(
+                        symbol = "‹",
+                        enabled = canPrev,
+                        isDark = isDark,
+                        onClick = {
+                            if (canPrev) {
+                                scope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) }
                             }
                         }
-                        items(cal.weeks, key = { "${it.weekLabel}_${it.monthLabel}" }) { week ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .softCardSurface(cornerRadius = 16.dp, isDark = isDark)
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                    )
+                    MonthStepperButton(
+                        symbol = "›",
+                        enabled = canNext,
+                        isDark = isDark,
+                        onClick = {
+                            if (canNext) {
+                                scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
+                            }
+                        }
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Weekday Header Row (Week column + Mon..Sun)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "周",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.width(26.dp)
+                )
+                val labels = listOf("一", "二", "三", "四", "五", "六", "日")
+                labels.forEachIndexed { idx, wd ->
+                    Text(
+                        text = wd,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (idx >= 5) {
+                            weekendText.copy(alpha = 0.78f)
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            // Swipeable Month Grid Pager
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Top
+            ) { page ->
+                val ym = bounds.months[page]
+                val weekRows = remember(ym) { SchoolCalendarHelper.buildMonthGrid(ym) }
+                val isMonthSynced = (ym in syncedCalendarMonths) ||
+                    coursesByDate.keys.any { YearMonth.from(it) == ym }
+
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    weekRows.forEach { rowDates ->
+                        val rowWeekNum = rowDates.firstNotNullOfOrNull { d ->
+                            SchoolCalendarHelper.computeTeachingWeek(bounds, d)
+                        }
+                        val isCurrentWeekRow = rowWeekNum != null && rowWeekNum == currentWeekNum
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            // Teaching week number on the left
+                            Box(
+                                modifier = Modifier.width(26.dp),
+                                contentAlignment = Alignment.Center
                             ) {
-                                Column(modifier = Modifier.weight(0.28f)) {
+                                if (rowWeekNum != null) {
                                     Text(
-                                        text = week.weekLabel.ifBlank { "第${week.weekNumber ?: ""}周" },
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                    Text(
-                                        text = week.monthLabel,
-                                        fontSize = 10.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        text = "$rowWeekNum",
+                                        fontSize = 10.5.sp,
+                                        fontWeight = if (isCurrentWeekRow) FontWeight.Bold else FontWeight.Normal,
+                                        color = if (isCurrentWeekRow) {
+                                            accentBlue
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.60f)
+                                        },
+                                        textAlign = TextAlign.Center
                                     )
                                 }
-                                Row(
-                                    modifier = Modifier.weight(0.72f),
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    week.dayCells.forEach { d ->
-                                        Text(
-                                            text = d.ifBlank { "-" },
-                                            fontSize = 12.sp,
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                    }
+                            }
+
+                            rowDates.forEach { date ->
+                                if (date == null) {
+                                    Box(modifier = Modifier.weight(1f).height(48.dp))
+                                } else {
+                                    val summary = SchoolCalendarHelper.summarizeDay(
+                                        date = date,
+                                        bounds = bounds,
+                                        schoolHolidaySet = schoolHolidaySet,
+                                        coursesByDate = coursesByDate,
+                                        examsByDate = examsByDate,
+                                        isMonthSynced = isMonthSynced
+                                    )
+                                    val isSelected = date == selectedDate
+                                    val isToday = date == today
+
+                                    CalendarDayCell(
+                                        summary = summary,
+                                        isSelected = isSelected,
+                                        isToday = isToday,
+                                        accentBlue = accentBlue,
+                                        holidayAmber = holidayAccent,
+                                        holidayBg = holidayBg,
+                                        weekendText = weekendText,
+                                        selectedBg = selectedBg,
+                                        selectedFg = selectedFg,
+                                        isDark = isDark,
+                                        onClick = { selectedDate = date },
+                                        modifier = Modifier.weight(1f)
+                                    )
                                 }
                             }
                         }
                     }
                 }
             }
+
+            Spacer(modifier = Modifier.height(10.dp))
+            HorizontalDivider(
+                thickness = 0.5.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Compact legend row
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                LegendDotItem(color = accentBlue, label = "有课")
+                LegendDotItem(color = AhmuColors.DangerRed, label = "考试")
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = "休",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = holidayAccent
+                    )
+                    Text(
+                        text = "节假日",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Spacer(modifier = Modifier.weight(1f))
+                Text(
+                    text = "左右滑切换月份",
+                    fontSize = 10.5.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
+                )
+            }
         }
+
+        // 2. Selected Day Schedule & Holiday Detail Card ("上不上课 / 放不放假" at a glance)
+        SelectedDayAgendaCard(
+            summary = selectedSummary,
+            today = today,
+            isDark = isDark,
+            accentBlue = accentBlue,
+            holidayAmber = holidayAccent
+        )
+
+        // 3. Semester Milestones Quick-Jump Bar
+        if (milestones.isNotEmpty()) {
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(horizontal = 2.dp)
+            ) {
+                items(milestones, key = { it.label + it.date.toString() }) { ms ->
+                    val isPicked = selectedDate == ms.date
+                    val chipBg = when {
+                        isPicked -> selectedBg
+                        ms.isHoliday -> holidayBg
+                        isDark -> Color(0xFF1A202C)
+                        else -> Color.White
+                    }
+                    val chipText = when {
+                        isPicked -> selectedFg
+                        ms.isHoliday -> holidayAccent
+                        else -> MaterialTheme.colorScheme.onSurface
+                    }
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(chipBg)
+                            .border(
+                                width = 0.8.dp,
+                                color = if (isPicked) Color.Transparent
+                                else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                shape = CircleShape
+                            )
+                            .clickable {
+                                selectedDate = ms.date
+                                val targetPage = bounds.months.indexOf(YearMonth.from(ms.date))
+                                if (targetPage >= 0) {
+                                    scope.launch { pagerState.animateScrollToPage(targetPage) }
+                                }
+                            }
+                            .padding(horizontal = 12.dp, vertical = 7.dp)
+                    ) {
+                        Text(
+                            text = ms.label,
+                            fontSize = 12.sp,
+                            fontWeight = if (isPicked || ms.isHoliday) FontWeight.SemiBold else FontWeight.Medium,
+                            color = chipText
+                        )
+                    }
+                }
+            }
+        }
+
+        // 4. Subtle optional hint if desktop school calendar HTML has not been synced yet
+        if (schoolCalendar == null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .softCardSurface(cornerRadius = 18.dp, isDark = isDark)
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "当前已按本学期自动生成月历，授权电脑版教务可同步学校官方放假标注",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f)
+                )
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(accentBlue.copy(alpha = if (isDark) 0.22f else 0.12f))
+                        .clickable { onOpenLogin(LoginChannel.JWGL_WEBVPN) }
+                        .padding(horizontal = 11.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        text = "同步校历",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (isDark) Color(0xFF93C5FD) else accentBlue
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MonthStepperButton(
+    symbol: String,
+    enabled: Boolean,
+    isDark: Boolean,
+    onClick: () -> Unit
+) {
+    val bg = if (isDark) Color.White.copy(alpha = if (enabled) 0.08f else 0.03f)
+    else Color(0xFF0F172A).copy(alpha = if (enabled) 0.06f else 0.025f)
+    val fg = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 0.88f else 0.25f)
+    Box(
+        modifier = Modifier
+            .size(32.dp)
+            .clip(CircleShape)
+            .background(bg)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = symbol,
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Medium,
+            color = fg,
+            lineHeight = 18.sp
+        )
+    }
+}
+
+@Composable
+private fun CalendarDayCell(
+    summary: CalendarDaySummary,
+    isSelected: Boolean,
+    isToday: Boolean,
+    accentBlue: Color,
+    holidayAmber: Color,
+    holidayBg: Color,
+    weekendText: Color,
+    selectedBg: Color,
+    selectedFg: Color,
+    isDark: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val cellShape = RoundedCornerShape(13.dp)
+    val cellBg = when {
+        isSelected -> selectedBg
+        isToday -> accentBlue.copy(alpha = if (isDark) 0.20f else 0.11f)
+        summary.inSemester && summary.kind == CalendarDayKind.HOLIDAY -> holidayBg
+        else -> Color.Transparent
+    }
+    val todayBorder = if (!isSelected && isToday) {
+        Modifier.border(1.dp, accentBlue.copy(alpha = 0.55f), cellShape)
+    } else {
+        Modifier
+    }
+    val dayColor = when {
+        isSelected -> selectedFg
+        !summary.inSemester -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.28f)
+        isToday -> if (isDark) Color(0xFF93C5FD) else accentBlue
+        summary.isWeekend -> weekendText
+        else -> MaterialTheme.colorScheme.onSurface
+    }
+
+    Box(
+        modifier = modifier
+            .height(48.dp)
+            .padding(horizontal = 1.5.dp)
+            .clip(cellShape)
+            .background(cellBg)
+            .then(todayBorder)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        // Top-right corner micro-badge: "考" (exam) or "休" (holiday/rest)
+        val cornerText = when {
+            summary.exams.isNotEmpty() -> "考"
+            summary.inSemester && summary.isSchoolHoliday && summary.courses.isEmpty() -> "休"
+            else -> null
+        }
+        if (cornerText != null) {
+            val cornerColor = when {
+                isSelected && cornerText == "考" -> if (isDark) AhmuColors.DangerRed else Color(0xFFFCA5A5)
+                isSelected -> if (isDark) holidayAmber else Color(0xFFFDE68A)
+                cornerText == "考" -> AhmuColors.DangerRed
+                else -> holidayAmber
+            }
+            Text(
+                text = cornerText,
+                fontSize = 8.sp,
+                fontWeight = FontWeight.Bold,
+                color = cornerColor,
+                lineHeight = 9.sp,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 2.dp, end = 3.dp)
+            )
+        }
+
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text(
+                text = summary.date.dayOfMonth.toString(),
+                fontSize = 14.sp,
+                fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Medium,
+                color = dayColor,
+                lineHeight = 16.sp
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Box(
+                modifier = Modifier.height(11.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                val fest = summary.festivalShortName
+                when {
+                    fest != null -> {
+                        Text(
+                            text = fest,
+                            fontSize = 8.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = when {
+                                isSelected -> selectedFg.copy(alpha = 0.85f)
+                                !summary.inSemester -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+                                else -> holidayAmber
+                            },
+                            lineHeight = 10.sp,
+                            maxLines = 1
+                        )
+                    }
+                    summary.courses.isNotEmpty() || summary.exams.isNotEmpty() -> {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (summary.courses.isNotEmpty()) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(4.5.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            if (isSelected) {
+                                                if (isDark) accentBlue else Color(0xFF93C5FD)
+                                            } else accentBlue
+                                        )
+                                )
+                            }
+                            if (summary.exams.isNotEmpty()) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(4.5.dp)
+                                        .clip(CircleShape)
+                                        .background(AhmuColors.DangerRed)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SelectedDayAgendaCard(
+    summary: CalendarDaySummary,
+    today: LocalDate,
+    isDark: Boolean,
+    accentBlue: Color,
+    holidayAmber: Color
+) {
+    val wdLabel = when (summary.date.dayOfWeek) {
+        DayOfWeek.MONDAY -> "周一"
+        DayOfWeek.TUESDAY -> "周二"
+        DayOfWeek.WEDNESDAY -> "周三"
+        DayOfWeek.THURSDAY -> "周四"
+        DayOfWeek.FRIDAY -> "周五"
+        DayOfWeek.SATURDAY -> "周六"
+        DayOfWeek.SUNDAY -> "周日"
+    }
+    val dateTitle = "${summary.date.monthValue}月${summary.date.dayOfMonth}日 $wdLabel"
+    val todayTag = if (summary.date == today) " · 今天" else ""
+    val weekTag = summary.teachingWeek?.let { "第${it}教学周" } ?: "非本学期教学周"
+
+    val totalUnits = summary.courses.sumOf { (it.endUnit - it.startUnit + 1).coerceAtLeast(1) }
+    val (statusLabel, statusBg, statusFg) = when (summary.kind) {
+        CalendarDayKind.EXAM -> Triple(
+            if (summary.courses.isNotEmpty()) "有考试 · 有课" else "有考试",
+            AhmuColors.DangerRed.copy(alpha = if (isDark) 0.22f else 0.12f),
+            if (isDark) Color(0xFFFCA5A5) else AhmuColors.DangerRed
+        )
+        CalendarDayKind.HAS_CLASS -> Triple(
+            "有课 · 共${totalUnits}节",
+            accentBlue.copy(alpha = if (isDark) 0.22f else 0.12f),
+            if (isDark) Color(0xFF93C5FD) else accentBlue
+        )
+        CalendarDayKind.HOLIDAY -> Triple(
+            "${summary.festivalFullName ?: "节假日"} · 不上课",
+            holidayAmber.copy(alpha = if (isDark) 0.22f else 0.14f),
+            holidayAmber
+        )
+        CalendarDayKind.WEEKEND_FREE -> Triple(
+            "周末 · 不上课",
+            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+            MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        CalendarDayKind.WEEKDAY_FREE -> Triple(
+            "当天无课",
+            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f),
+            MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        CalendarDayKind.TEACHING_UNSYNCED -> Triple(
+            "教学日",
+            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+            MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        CalendarDayKind.OUTSIDE_TERM -> Triple(
+            "非本学期",
+            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f),
+            MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .softCardSurface(cornerRadius = 22.dp, isDark = isDark)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "$dateTitle$todayTag",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = if (summary.festivalFullName != null && summary.kind != CalendarDayKind.HOLIDAY) {
+                        "$weekTag · ${summary.festivalFullName}"
+                    } else {
+                        weekTag
+                    },
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(statusBg)
+                    .padding(horizontal = 11.dp, vertical = 5.dp)
+            ) {
+                Text(
+                    text = statusLabel,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = statusFg
+                )
+            }
+        }
+
+        if (summary.isSchoolHoliday && summary.courses.isNotEmpty()) {
+            Text(
+                text = "校历标注节假日，但课表显示当天仍有排课，请注意上课时间。",
+                fontSize = 12.sp,
+                color = holidayAmber
+            )
+        }
+
+        if (summary.exams.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                summary.exams.forEach { exam ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(AhmuColors.DangerRed.copy(alpha = if (isDark) 0.14f else 0.07f))
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(3.dp)
+                                .height(30.dp)
+                                .clip(CircleShape)
+                                .background(AhmuColors.DangerRed)
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "${exam.courseName}（${exam.examTypeName.ifBlank { "考试" }}）",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "${exam.timeStart}–${exam.timeEnd} · ${exam.placeName.ifBlank { "考场待定" }}",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (summary.courses.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                summary.courses.forEach { c ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(
+                                if (isDark) Color.White.copy(alpha = 0.05f)
+                                else Color(0xFF0F172A).copy(alpha = 0.035f)
+                            )
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(3.dp)
+                                .height(30.dp)
+                                .clip(CircleShape)
+                                .background(accentBlue)
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = c.courseName,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            val roomText = c.fullAddress.ifBlank { c.roomName.ifBlank { "地点待定" } }
+                            Text(
+                                text = "${c.startTime}–${c.endTime} · 第${c.startUnit}–${c.endUnit}节 · $roomText",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (summary.courses.isEmpty() && summary.exams.isEmpty()) {
+            val emptyDesc = when (summary.kind) {
+                CalendarDayKind.HOLIDAY -> "当天为${summary.festivalFullName ?: "学校节假日"}，全天不上课，好好休息。"
+                CalendarDayKind.WEEKEND_FREE -> "周末无课程与考试安排，好好休息。"
+                CalendarDayKind.WEEKDAY_FREE -> "当天没有课程与考试安排，可自由规划时间。"
+                CalendarDayKind.TEACHING_UNSYNCED -> "正在同步本月课表，同步完成后将自动显示当天课程。"
+                CalendarDayKind.OUTSIDE_TERM -> "该日期不在本学期教学周范围内。"
+                else -> "当天无安排。"
+            }
+            Text(
+                text = emptyDesc,
+                fontSize = 13.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun LegendDotItem(color: Color, label: String) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(6.dp)
+                .clip(CircleShape)
+                .background(color)
+        )
+        Text(
+            text = label,
+            fontSize = 11.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 

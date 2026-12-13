@@ -371,6 +371,30 @@ object JwglHtmlParser {
         var endDateText = ""
         var totalWeeks: Int? = null
         val weeks = mutableListOf<CalendarWeekRow>()
+        val holidayDates = linkedSetOf<String>()
+
+        // Detect holiday swatch class / background color from the legend ("图例： 今日 / 节假日")
+        val legendHolidayClasses = mutableSetOf<String>()
+        val legendHolidayColors = mutableSetOf<String>()
+        val legendTodayColors = mutableSetOf<String>()
+        doc.select("td, th, div, p, span").forEach { el ->
+            val own = el.cleanText()
+            if (own.contains("图例") && own.contains("节假日") && own.length <= 120) {
+                val swatches = el.select("span, div, td, font, label, i, b")
+                swatches.forEach { sw ->
+                    val swBg = extractBgColor(sw)
+                    val swClasses = sw.classNames().filter { it.isNotBlank() }
+                    val nextText = sw.nextSibling()?.toString().orEmpty() + " " + sw.cleanText()
+                    val prevText = sw.previousSibling()?.toString().orEmpty()
+                    if (nextText.contains("节假日") || sw.cleanText().contains("节假日")) {
+                        if (swBg != null) legendHolidayColors.add(swBg)
+                        legendHolidayClasses.addAll(swClasses)
+                    } else if (nextText.contains("今日") || sw.cleanText().contains("今日") || prevText.contains("今日")) {
+                        if (swBg != null) legendTodayColors.add(swBg)
+                    }
+                }
+            }
+        }
 
         val tables = doc.select("table.infoTable, table")
         for (table in tables) {
@@ -389,15 +413,38 @@ object JwglHtmlParser {
                         }
                     }
                 }
-            } else if (text.contains("月份") && text.contains("教学周")) {
+            }
+        }
+
+        val parsedStart = parseEamsDate(startDateText)
+        val parsedEnd = parseEamsDate(endDateText)
+        var currentYear = parsedStart?.year ?: java.time.LocalDate.now().year
+        var currentMonthNum = parsedStart?.monthValue ?: 0
+
+        for (table in tables) {
+            val text = table.text()
+            if (text.contains("月份") && text.contains("教学周")) {
                 var currentMonth = ""
                 for (row in table.select("tr").drop(1)) {
-                    val cells = row.children().map { it.cleanText() }
-                    if (cells.isEmpty()) continue
-                    // Rows spanning multiple months either have 9 cells (month + 7 days + week) or 8 cells (7 days + week) or 8 cells (month + 7 days when week is rowspan)
+                    val rawCells = row.children()
+                    if (rawCells.isEmpty()) continue
+                    val cells = rawCells.map { it.cleanText() }
                     val first = cells[0]
                     val hasMonthCell = first.endsWith("月")
-                    if (hasMonthCell) currentMonth = first
+                    if (hasMonthCell) {
+                        currentMonth = first
+                        val ymMatch = Regex("""(?:(\d{4})年)?\s*(\d{1,2})月""").find(first)
+                        if (ymMatch != null) {
+                            val explicitYear = ymMatch.groupValues[1].toIntOrNull()
+                            val m = ymMatch.groupValues[2].toIntOrNull() ?: currentMonthNum
+                            if (explicitYear != null) {
+                                currentYear = explicitYear
+                            } else if (currentMonthNum > 0 && m < currentMonthNum) {
+                                currentYear += 1
+                            }
+                            currentMonthNum = m
+                        }
+                    }
                     val last = cells.last()
                     val weekMatch = Regex("""第(\d+)周""").find(last)
                     val weekLabel = if (weekMatch != null) last else ""
@@ -405,6 +452,20 @@ object JwglHtmlParser {
                     val dayStart = if (hasMonthCell) 1 else 0
                     val dayEnd = if (weekMatch != null) cells.size - 1 else cells.size
                     val dayCells = if (dayEnd > dayStart) cells.subList(dayStart, dayEnd) else emptyList()
+                    val dayElements = if (dayEnd > dayStart) rawCells.subList(dayStart, dayEnd) else emptyList()
+
+                    if (currentMonthNum in 1..12) {
+                        dayElements.forEachIndexed { idx, td ->
+                            val dayNum = dayCells.getOrNull(idx)?.toIntOrNull() ?: return@forEachIndexed
+                            val date = runCatching {
+                                java.time.LocalDate.of(currentYear, currentMonthNum, dayNum)
+                            }.getOrNull() ?: return@forEachIndexed
+                            if (isHolidayCell(td, legendHolidayClasses, legendHolidayColors, legendTodayColors)) {
+                                holidayDates.add(date.toString())
+                            }
+                        }
+                    }
+
                     weeks.add(
                         CalendarWeekRow(
                             monthLabel = currentMonth,
@@ -423,8 +484,88 @@ object JwglHtmlParser {
             startDateText = startDateText,
             endDateText = endDateText,
             totalWeeks = totalWeeks,
-            weeks = weeks
+            weeks = weeks,
+            startDateIso = parsedStart?.toString().orEmpty(),
+            endDateIso = parsedEnd?.toString().orEmpty(),
+            holidayDates = holidayDates.sorted()
         )
+    }
+
+    internal fun parseEamsDate(raw: String): java.time.LocalDate? {
+        val cleaned = raw.trim().replace("Sept ", "Sep ")
+        if (cleaned.isBlank()) return null
+        val patterns = listOf(
+            java.time.format.DateTimeFormatter.ISO_LOCAL_DATE,
+            java.time.format.DateTimeFormatter.ofPattern("yyyy/M/d", java.util.Locale.ENGLISH),
+            java.time.format.DateTimeFormatter.ofPattern("MMM d, yyyy", java.util.Locale.ENGLISH),
+            java.time.format.DateTimeFormatter.ofPattern("MMMM d, yyyy", java.util.Locale.ENGLISH),
+            java.time.format.DateTimeFormatter.ofPattern("yyyy-M-d", java.util.Locale.ENGLISH)
+        )
+        for (fmt in patterns) {
+            val parsed = runCatching { java.time.LocalDate.parse(cleaned, fmt) }.getOrNull()
+            if (parsed != null) return parsed
+        }
+        return null
+    }
+
+    private fun isHolidayCell(
+        td: Element,
+        legendHolidayClasses: Set<String>,
+        legendHolidayColors: Set<String>,
+        legendTodayColors: Set<String>
+    ): Boolean {
+        val classStr = (td.className() + " " + td.select("*").joinToString(" ") { it.className() }).lowercase()
+        if (legendHolidayClasses.any { it.isNotBlank() && classStr.contains(it.lowercase()) }) return true
+        if (classStr.contains("holiday") || classStr.contains("vacation") || classStr.contains("festival") || classStr.contains("restday")) {
+            return true
+        }
+        val title = td.attr("title")
+        if (title.contains("节") || title.contains("假") || title.contains("休")) return true
+
+        val bg = extractBgColor(td) ?: td.children().firstNotNullOfOrNull { extractBgColor(it) } ?: return false
+        if (legendHolidayColors.contains(bg)) return true
+        if (legendTodayColors.contains(bg)) return false
+        return isWarmYellowHighlight(bg)
+    }
+
+    private fun extractBgColor(el: Element): String? {
+        val style = el.attr("style")
+        val styleMatch = Regex("""background(?:-color)?\s*:\s*([^;]+)""", RegexOption.IGNORE_CASE).find(style)
+        val raw = styleMatch?.groupValues?.getOrNull(1)?.trim()
+            ?: el.attr("bgcolor").trim().takeIf { it.isNotBlank() }
+            ?: return null
+        return normalizeCssColor(raw)
+    }
+
+    private fun normalizeCssColor(raw: String): String? {
+        val lower = raw.trim().lowercase()
+        if (lower.isBlank() || lower == "transparent" || lower == "none" || lower == "inherit") return null
+        if (lower == "yellow" || lower == "lightyellow" || lower == "lemonchiffon" || lower == "cornsilk") return "#ffffcc"
+        val hex6 = Regex("""#([0-9a-f]{6})\b""").find(lower)
+        if (hex6 != null) return "#${hex6.groupValues[1]}"
+        val hex3 = Regex("""#([0-9a-f]{3})\b""").find(lower)
+        if (hex3 != null) {
+            val s = hex3.groupValues[1]
+            return "#${s[0]}${s[0]}${s[1]}${s[1]}${s[2]}${s[2]}"
+        }
+        val rgb = Regex("""rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)""").find(lower)
+        if (rgb != null) {
+            val r = rgb.groupValues[1].toIntOrNull()?.coerceIn(0, 255) ?: return null
+            val g = rgb.groupValues[2].toIntOrNull()?.coerceIn(0, 255) ?: return null
+            val b = rgb.groupValues[3].toIntOrNull()?.coerceIn(0, 255) ?: return null
+            return String.format(java.util.Locale.US, "#%02x%02x%02x", r, g, b)
+        }
+        return null
+    }
+
+    private fun isWarmYellowHighlight(hex: String): Boolean {
+        if (!hex.startsWith("#") || hex.length != 7) return false
+        val r = hex.substring(1, 3).toIntOrNull(16) ?: return false
+        val g = hex.substring(3, 5).toIntOrNull(16) ?: return false
+        val b = hex.substring(5, 7).toIntOrNull(16) ?: return false
+        // Soft yellow/cream holiday highlight (e.g. #fff2cc, #ffffcc, #fdf5ce, #fff3c4, #fef2cb)
+        // Excludes white (#ffffff), neutral greys (r≈g≈b), and deep orange/amber "今日" (g < 210 or b < 130)
+        return r >= 242 && g >= 220 && b in 140..235 && (r - b) >= 18
     }
 
     fun parseElectiveStatus(html: String): ElectiveCourseStatus {
