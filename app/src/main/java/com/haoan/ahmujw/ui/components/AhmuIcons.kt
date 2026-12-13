@@ -116,6 +116,7 @@ fun HomeTileVectorIcon(kind: HomeTileKind, modifier: Modifier = Modifier) {
     val bg = when (kind) {
         HomeTileKind.EMPTY_ROOMS -> Color(0x1F2563EB)
         HomeTileKind.GRADES -> Color(0x1F4F46E5)
+        HomeTileKind.COMING_SOON -> Color(0x1864748B)
         HomeTileKind.PLAN -> Color(0x1CE11D48)
         HomeTileKind.EXAMS -> Color(0x1F0891B2)
     }
@@ -148,6 +149,33 @@ fun HomeTileVectorIcon(kind: HomeTileKind, modifier: Modifier = Modifier) {
                     drawRoundRect(Color(0xFF818CF8), Offset(w * 0.12f, h * 0.56f), Size(w * 0.2f, h * 0.32f), CornerRadius(w * 0.06f))
                     drawRoundRect(Color(0xFF4F46E5), Offset(w * 0.40f, h * 0.34f), Size(w * 0.2f, h * 0.54f), CornerRadius(w * 0.06f))
                     drawRoundRect(Color(0xFF2563EB), Offset(w * 0.68f, h * 0.14f), Size(w * 0.2f, h * 0.74f), CornerRadius(w * 0.06f))
+                }
+                HomeTileKind.COMING_SOON -> {
+                    val slate = Color(0xFF64748B)
+                    drawRoundRect(
+                        color = slate,
+                        topLeft = Offset(w * 0.14f, h * 0.14f),
+                        size = Size(w * 0.30f, h * 0.30f),
+                        cornerRadius = CornerRadius(w * 0.08f)
+                    )
+                    drawRoundRect(
+                        color = slate.copy(alpha = 0.45f),
+                        topLeft = Offset(w * 0.56f, h * 0.14f),
+                        size = Size(w * 0.30f, h * 0.30f),
+                        cornerRadius = CornerRadius(w * 0.08f)
+                    )
+                    drawRoundRect(
+                        color = slate.copy(alpha = 0.45f),
+                        topLeft = Offset(w * 0.14f, h * 0.56f),
+                        size = Size(w * 0.30f, h * 0.30f),
+                        cornerRadius = CornerRadius(w * 0.08f)
+                    )
+                    drawCircle(
+                        color = slate,
+                        radius = w * 0.14f,
+                        center = Offset(w * 0.71f, h * 0.71f),
+                        style = Stroke(width = w * 0.09f)
+                    )
                 }
                 HomeTileKind.PLAN -> {
                     val leftPage = Path().apply {
@@ -187,5 +215,5 @@ fun HomeTileVectorIcon(kind: HomeTileKind, modifier: Modifier = Modifier) {
 }
 
 enum class HomeTileKind {
-    EMPTY_ROOMS, GRADES, PLAN, EXAMS
+    EMPTY_ROOMS, GRADES, COMING_SOON, PLAN, EXAMS
 }

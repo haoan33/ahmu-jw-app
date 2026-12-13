@@ -91,6 +91,7 @@ import com.haoan.ahmujw.ui.screens.ExamsAndCalendarScreen
 import com.haoan.ahmujw.ui.screens.GradesScreen
 import com.haoan.ahmujw.ui.screens.MineScreen
 import com.haoan.ahmujw.ui.screens.ScheduleScreen
+import com.haoan.ahmujw.ui.screens.SchoolCalendarScreen
 import com.haoan.ahmujw.ui.screens.SettingsBackgroundScreen
 import com.haoan.ahmujw.ui.screens.SettingsBellsScreen
 import com.haoan.ahmujw.ui.screens.SettingsHomeScreen
@@ -404,6 +405,10 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                             preferences = preferences,
                             currentSemester = currentSemester,
                             todayCourses = todayCourses,
+                            schoolCalendar = schoolCalendar,
+                            semesterCourses = semesterCourses,
+                            examTasks = examTasks,
+                            syncedCalendarMonths = syncedCalendarMonths,
                             isStaleOver24h = isStaleOver24h,
                             backdrop = bgBackdrop,
                             effectiveGlass = effectiveGlass,
@@ -411,6 +416,7 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                             hasWallpaperOnPage = hasWallpaperOnPage,
                             preferLightHeaderInk = preferLightHeaderInk,
                             hiddenSourceRoute = hiddenSourceRoute,
+                            onEnsureCalendarLoaded = viewModel::onEnterSchoolCalendar,
                             onNavigateTab = { activeTab = it },
                             onNavigateSubWithBounds = { route, bounds, content -> openSub(route, bounds, 22f, content) },
                             onReloginClick = { viewModel.openLogin(LoginChannel.JWWX_MOBILE) }
@@ -625,15 +631,23 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                             )
                             SubRoute.EXAMS_CALENDAR -> ExamsAndCalendarScreen(
                                 preferences = preferences,
-                                currentSemester = currentSemester,
                                 examTasks = examTasks,
                                 otherExams = otherExams,
-                                schoolCalendar = schoolCalendar,
-                                semesterCourses = semesterCourses,
-                                syncedCalendarMonths = syncedCalendarMonths,
                                 backdrop = bgBackdrop,
                                 effectiveGlass = effectiveGlass,
                                 onEnterScreen = viewModel::onEnterExamsAndCalendar,
+                                onOpenLogin = viewModel::openLogin,
+                                onBack = closeTopSub
+                            )
+                            SubRoute.CALENDAR -> SchoolCalendarScreen(
+                                preferences = preferences,
+                                currentSemester = currentSemester,
+                                examTasks = examTasks,
+                                schoolCalendar = schoolCalendar,
+                                semesterCourses = semesterCourses,
+                                syncedCalendarMonths = syncedCalendarMonths,
+                                effectiveGlass = effectiveGlass,
+                                onEnterScreen = viewModel::onEnterSchoolCalendar,
                                 onSelectCalendarMonth = viewModel::syncCalendarMonth,
                                 onOpenLogin = viewModel::openLogin,
                                 onBack = closeTopSub

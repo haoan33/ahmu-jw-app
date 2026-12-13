@@ -14,16 +14,20 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -45,9 +49,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.haoan.ahmujw.core.storage.AppPreferences
 import com.haoan.ahmujw.domain.model.CourseScheduleItem
+import com.haoan.ahmujw.domain.model.ExamTaskItem
 import com.haoan.ahmujw.domain.model.GlassLevel
+import com.haoan.ahmujw.domain.model.SchoolCalendarInfo
 import com.haoan.ahmujw.domain.model.SemesterInfo
+import com.haoan.ahmujw.domain.schedule.CalendarDayKind
+import com.haoan.ahmujw.domain.schedule.CalendarDaySummary
 import com.haoan.ahmujw.domain.schedule.ScheduleCalculator
+import com.haoan.ahmujw.domain.schedule.SchoolCalendarHelper
 import com.haoan.ahmujw.ui.components.AhmuIcons
 import com.haoan.ahmujw.ui.components.GlassCard
 import com.haoan.ahmujw.ui.components.HomeTileKind
@@ -58,17 +67,63 @@ import com.haoan.ahmujw.ui.state.MainTab
 import com.haoan.ahmujw.ui.state.SubRoute
 import com.haoan.ahmujw.ui.theme.AhmuColors
 import com.kyant.backdrop.backdrops.LayerBackdrop
+import java.time.DayOfWeek
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.YearMonth
 import java.time.temporal.ChronoUnit
+
+private data class FreeDayPrompt(
+    val badge: String,
+    val title: String,
+    val subtitle: String,
+    val tip: String
+)
+
+private val FreeDayPrompts = listOf(
+    FreeDayPrompt(
+        badge = "✨ 今日全天无课",
+        title = "今天没课！去吃顿好的吧 🍜",
+        subtitle = "食堂二楼还是出门探店？先睡个自然醒，再喊上饭搭子出发～",
+        tip = "今日宜：睡饱觉 · 觅食 · 散步"
+    ),
+    FreeDayPrompt(
+        badge = "🎉 解锁自由日",
+        title = "恭喜获得「一整天自由时间」",
+        subtitle = "不用赶早八的日子真香！去操场吹吹风、逛个街，或回宿舍追部剧吧",
+        tip = "今日宜：出门玩 · 拍好看照片"
+    ),
+    FreeDayPrompt(
+        badge = "☀️ 快乐无课日",
+        title = "今天不用打卡教室啦，去哪玩？",
+        subtitle = "奶茶三分糖加波霸，还是去图书馆吹空调假装很用功？全听你的",
+        tip = "今日宜：奶茶续命 · 轻松躺平"
+    ),
+    FreeDayPrompt(
+        badge = "🌿 难得空闲",
+        title = "课表空空如也，心情满满当当",
+        subtitle = "别光在床上刷手机啦，出去晒晒太阳、吃顿热乎的火锅或小烧烤吧",
+        tip = "今日宜：约朋友 · 犒劳自己"
+    ),
+    FreeDayPrompt(
+        badge = "🐟 摸鱼合法化",
+        title = "今日零课程，安心给自己放个假",
+        subtitle = "学累了一周正好充充电，想卷就去自习室，想歇就理直气壮休息",
+        tip = "今日宜：补觉 · 听歌 · 放空"
+    )
+)
 
 @Composable
 fun TodayScreen(
     preferences: AppPreferences,
     currentSemester: SemesterInfo?,
     todayCourses: List<CourseScheduleItem>,
+    schoolCalendar: SchoolCalendarInfo?,
+    semesterCourses: List<CourseScheduleItem>,
+    examTasks: List<ExamTaskItem>,
+    syncedCalendarMonths: Set<YearMonth>,
     isStaleOver24h: Boolean,
     backdrop: LayerBackdrop?,
     effectiveGlass: GlassLevel,
@@ -76,6 +131,7 @@ fun TodayScreen(
     hasWallpaperOnPage: Boolean,
     preferLightHeaderInk: Boolean,
     hiddenSourceRoute: SubRoute? = null,
+    onEnsureCalendarLoaded: () -> Unit = {},
     onNavigateTab: (MainTab) -> Unit,
     onNavigateSubWithBounds: (SubRoute, Rect?, (@Composable () -> Unit)?) -> Unit,
     onReloginClick: () -> Unit
@@ -91,6 +147,14 @@ fun TodayScreen(
     }
     val sortedToday = remember(todayCourses) { todayCourses.sortedBy { it.startTime } }
     var inspectedCourse by remember { mutableStateOf<CourseScheduleItem?>(null) }
+    var freePromptIndex by remember(today) { mutableIntStateOf(today.dayOfYear % FreeDayPrompts.size) }
+    var selectedCalDate by remember(today) { mutableStateOf(today) }
+
+    LaunchedEffect(currentSemester?.id) {
+        if (currentSemester != null) {
+            onEnsureCalendarLoaded()
+        }
+    }
 
     val headerInk = if (preferLightHeaderInk) Color.White else MaterialTheme.colorScheme.onBackground
     val headerSubInk = headerInk.copy(alpha = 0.76f)
@@ -98,7 +162,8 @@ fun TodayScreen(
         Shadow(Color.Black.copy(alpha = 0.45f), Offset(0f, 1.5f), 6f)
     } else null
 
-    var countdownBounds by remember { mutableStateOf<Rect?>(null) }
+    var calCountdownBounds by remember { mutableStateOf<Rect?>(null) }
+    var emptyRoomsHintBounds by remember { mutableStateOf<Rect?>(null) }
 
     LazyColumn(
         modifier = Modifier
@@ -134,8 +199,13 @@ fun TodayScreen(
                     )
                     Spacer(modifier = Modifier.height(7.dp))
                     val semTitle = currentSemester?.let { "${it.year} ${it.season}" } ?: "离线课程表"
+                    val moodSuffix = when {
+                        sortedToday.isEmpty() -> "今日无课，开心万岁"
+                        nextOrCurrent == null -> "今日课程已全部通关"
+                        else -> "今日 ${sortedToday.size} 节课，加油冲"
+                    }
                     Text(
-                        text = "$semTitle · 今日共有 ${sortedToday.size} 节课",
+                        text = "$semTitle · $moodSuffix",
                         style = TextStyle(
                             fontSize = 13.sp,
                             color = headerSubInk,
@@ -152,7 +222,7 @@ fun TodayScreen(
                             .padding(horizontal = 10.dp, vertical = 5.dp)
                     ) {
                         Text(
-                            text = "超1天未同步，长按「今日」刷新",
+                            text = "超1天没刷新啦，长按「今日」拉新数据",
                             fontSize = 11.sp,
                             color = if (isDark) AhmuColors.WarnAmberTextDark else AhmuColors.WarnAmberText,
                             fontWeight = FontWeight.Medium
@@ -187,7 +257,7 @@ fun TodayScreen(
                         )
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
-                            text = if (preferences.sessionExpired) "登录已过期，点击重新登录" else "点击登录统一身份认证以同步个人课表",
+                            text = if (preferences.sessionExpired) "登录过期啦，点这里重新登录一下" else "点击登录统一身份认证以同步个人课表",
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Medium,
                             color = MaterialTheme.colorScheme.onSurface,
@@ -203,7 +273,7 @@ fun TodayScreen(
             }
         }
 
-        // Hero next/current class card matching refined prototype
+        // Hero next/current class or fun free-day card
         item {
             val heroModifier = if (useGlassOnPage) {
                 Modifier.fillMaxWidth()
@@ -231,26 +301,127 @@ fun TodayScreen(
             val heroContent: @Composable () -> Unit = {
                 Column(modifier = Modifier.fillMaxWidth().padding(18.dp)) {
                     if (nextOrCurrent == null) {
-                        Box(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
-                                .padding(horizontal = 10.dp, vertical = 4.dp)
-                        ) {
+                        if (sortedToday.isEmpty()) {
+                            val fp = FreeDayPrompts[freePromptIndex % FreeDayPrompts.size]
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
+                                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                                ) {
+                                    Text(
+                                        text = fp.badge,
+                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                                Spacer(modifier = Modifier.weight(1f))
+                                Box(
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(
+                                            if (isDark) Color.White.copy(alpha = 0.08f)
+                                            else Color(0xFF0F172A).copy(alpha = 0.055f)
+                                        )
+                                        .clickable { freePromptIndex = (freePromptIndex + 1) % FreeDayPrompts.size }
+                                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                                ) {
+                                    Text(
+                                        text = "换个主意 ↻",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(10.dp))
                             Text(
-                                text = "今日课程状态",
-                                fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.SemiBold
+                                text = fp.title,
+                                fontSize = 19.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Spacer(modifier = Modifier.height(5.dp))
+                            Text(
+                                text = fp.subtitle,
+                                fontSize = 13.sp,
+                                lineHeight = 19.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(modifier = Modifier.height(11.dp))
+                            HorizontalDivider(
+                                thickness = 0.5.dp,
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                            )
+                            Spacer(modifier = Modifier.height(9.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = fp.tip,
+                                    fontSize = 11.5.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.weight(1f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "想去自习？找空教室 ›",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier
+                                        .onGloballyPositioned { emptyRoomsHintBounds = it.boundsInRoot() }
+                                        .clickable {
+                                            onNavigateSubWithBounds(SubRoute.EMPTY_ROOMS, emptyRoomsHintBounds, null)
+                                        }
+                                )
+                            }
+                        } else {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
+                                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                                ) {
+                                    Text(
+                                        text = "🎉 今日课程已通关",
+                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                                Spacer(modifier = Modifier.weight(1f))
+                                Text(
+                                    text = "已完成 ${sortedToday.size} / ${sortedToday.size} 堂",
+                                    fontSize = 11.5.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Text(
+                                text = "今天全部下课啦！晚上吃啥犒劳自己？",
+                                fontSize = 19.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Spacer(modifier = Modifier.height(5.dp))
+                            Text(
+                                text = "辛苦听课一整天，早点吃饭歇会儿，明天也继续元气满满～",
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Text(
-                            text = if (sortedToday.isEmpty()) "今天没有课程安排" else "今日课程已全部结束",
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
                     } else {
                         val c = nextOrCurrent.course
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -262,9 +433,9 @@ fun TodayScreen(
                             ) {
                                 Text(
                                     text = if (nextOrCurrent.isOngoing) {
-                                        "正在上课 · 余 ${nextOrCurrent.minutesUntilBoundary} 分钟"
+                                        "正在上课 · 认真听讲 · 余 ${nextOrCurrent.minutesUntilBoundary} 分钟"
                                     } else {
-                                        "下一节课 · ${nextOrCurrent.minutesUntilBoundary} 分钟后"
+                                        "${nextOrCurrent.minutesUntilBoundary} 分钟后上课 · 别迟到啦"
                                     },
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
@@ -360,6 +531,10 @@ fun TodayScreen(
         if (sortedToday.isNotEmpty()) {
             item {
                 val nowTime = LocalTime.now()
+                val remainingCount = sortedToday.count { course ->
+                    val end = runCatching { LocalTime.parse(course.endTime.trim()) }.getOrNull()
+                    end == null || nowTime.isBefore(end)
+                }
                 GlassCard(
                     backdrop = backdrop,
                     glassLevel = effectiveGlass,
@@ -372,7 +547,7 @@ fun TodayScreen(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Text(
-                            text = "今日日程",
+                            text = if (remainingCount > 0) "今日日程 · 还剩 $remainingCount 场" else "今日课程回顾",
                             fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface
@@ -432,7 +607,7 @@ fun TodayScreen(
             }
         }
 
-        // 2x2 shortcut tiles matching prototype vertical cards + sourceBounds tracking
+        // 2x2 shortcut tiles (Slot 2 is an inert "敬请期待" card; Slot 4 is pure "考试安排")
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
@@ -441,7 +616,7 @@ fun TodayScreen(
                 ) {
                     HomeShortcutTile(
                         title = "空教室查询",
-                        subtitle = "校区楼栋 · 按楼层/节次",
+                        subtitle = "去哪自习不扑空",
                         kind = HomeTileKind.EMPTY_ROOMS,
                         backdrop = backdrop,
                         effectiveGlass = effectiveGlass,
@@ -453,15 +628,15 @@ fun TodayScreen(
                         onClickWithBounds = { rect, content -> onNavigateSubWithBounds(SubRoute.EMPTY_ROOMS, rect, content) }
                     )
                     HomeShortcutTile(
-                        title = "成绩与绩点",
-                        subtitle = "智育基本分 · 各科成绩",
-                        kind = HomeTileKind.GRADES,
+                        title = "更多功能",
+                        subtitle = "敬请期待 · 待开发",
+                        kind = HomeTileKind.COMING_SOON,
                         backdrop = backdrop,
                         effectiveGlass = effectiveGlass,
                         preferences = preferences,
                         useGlassOnPage = useGlassOnPage,
                         modifier = Modifier.weight(1f),
-                        onClickWithBounds = { _, _ -> onNavigateTab(MainTab.GRADES) }
+                        onClickWithBounds = null
                     )
                 }
                 Row(
@@ -470,7 +645,7 @@ fun TodayScreen(
                 ) {
                     HomeShortcutTile(
                         title = "培养计划",
-                        subtitle = "大一至大五 · 考核分类",
+                        subtitle = "离毕业还差几步",
                         kind = HomeTileKind.PLAN,
                         backdrop = backdrop,
                         effectiveGlass = effectiveGlass,
@@ -482,8 +657,8 @@ fun TodayScreen(
                         onClickWithBounds = { rect, content -> onNavigateSubWithBounds(SubRoute.STUDY_PLAN, rect, content) }
                     )
                     HomeShortcutTile(
-                        title = "考试与校历",
-                        subtitle = "校内外考试 · 教学周历",
+                        title = "考试安排",
+                        subtitle = "校内期末 & 四六级",
                         kind = HomeTileKind.EXAMS,
                         backdrop = backdrop,
                         effectiveGlass = effectiveGlass,
@@ -498,8 +673,34 @@ fun TodayScreen(
             }
         }
 
-        // Countdown summary card with sourceBounds tracking
+        // Merged Flagship Card: This Week's School Calendar + Upcoming Countdowns
         item {
+            val bounds = remember(currentSemester, schoolCalendar, today) {
+                SchoolCalendarHelper.resolveBounds(currentSemester, schoolCalendar, today)
+            }
+            val schoolHolidaySet = remember(schoolCalendar) {
+                schoolCalendar?.holidayDates
+                    ?.mapNotNull { runCatching { LocalDate.parse(it) }.getOrNull() }
+                    ?.toSet()
+                    .orEmpty()
+            }
+            val coursesByDate = remember(semesterCourses, todayCourses) {
+                (semesterCourses + todayCourses)
+                    .distinctBy { "${it.lessonId}_${it.date}_${it.startUnit}" }
+                    .mapNotNull { c ->
+                        val d = runCatching { LocalDate.parse(c.date.take(10)) }.getOrNull() ?: return@mapNotNull null
+                        d to c
+                    }
+                    .groupBy({ it.first }, { it.second })
+            }
+            val examsByDate = remember(examTasks) {
+                examTasks
+                    .mapNotNull { e ->
+                        val d = runCatching { LocalDate.parse(e.date.take(10)) }.getOrNull() ?: return@mapNotNull null
+                        d to e
+                    }
+                    .groupBy({ it.first }, { it.second })
+            }
             val activeCountdowns = remember(preferences.countdowns, today) {
                 preferences.countdowns.mapNotNull { cd ->
                     val d = runCatching { LocalDate.parse(cd.targetDate.take(10)) }.getOrNull() ?: return@mapNotNull null
@@ -507,32 +708,288 @@ fun TodayScreen(
                 }.sortedBy { it.second }
             }
 
-            val countdownBody: @Composable () -> Unit = {
-                Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+            val weekMonday = remember(today) { today.with(DayOfWeek.MONDAY) }
+            val currentWeekDates = remember(weekMonday) { (0L..6L).map { weekMonday.plusDays(it) } }
+            val activeStripDate = if (selectedCalDate in currentWeekDates) selectedCalDate else today
+
+            val nextHolidayInfo = remember(bounds, today) {
+                if (bounds == null) null
+                else SchoolCalendarHelper.buildMilestones(bounds)
+                    .firstOrNull { it.isHoliday && !it.date.isBefore(today) }
+                    ?.let { ms ->
+                        val days = ChronoUnit.DAYS.between(today, ms.date)
+                        val name = ms.label.substringBefore(" ")
+                        name to days
+                    }
+            }
+
+            val accentBlue = AhmuColors.AccentBlue
+            val holidayAccent = if (isDark) Color(0xFFFB7185) else Color(0xFFE11D48)
+            val holidayBg = if (isDark) Color(0xFFFB7185).copy(alpha = 0.13f) else Color(0xFFFFF1F2)
+            val weekendText = if (isDark) Color(0xFFFCA5A5) else Color(0xFFDC2626)
+            val selectedBg = if (isDark) Color(0xFFF1F5F9) else Color(0xFF0F172A)
+            val selectedFg = if (isDark) Color(0xFF0F172A) else Color.White
+
+            val mergedCardBody: @Composable () -> Unit = {
+                Column(modifier = Modifier.fillMaxWidth().padding(15.dp)) {
+                    // Header: Title + Week Progress Pill + "完整月历 ›"
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Text(
-                            text = "倒计时",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold,
+                            text = "校历与倒计时",
+                            fontSize = 15.5.sp,
+                            fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
+                        if (bounds != null) {
+                            Spacer(modifier = Modifier.width(8.dp))
+                            val pct = ((weekNum.toFloat() / bounds.totalWeeks.coerceAtLeast(1)) * 100f)
+                                .toInt()
+                                .coerceIn(1, 100)
+                            Box(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(accentBlue.copy(alpha = if (isDark) 0.22f else 0.10f))
+                                    .padding(horizontal = 8.dp, vertical = 2.5.dp)
+                            ) {
+                                Text(
+                                    text = "第 $weekNum 周 · $pct%",
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (isDark) Color(0xFF93C5FD) else accentBlue
+                                )
+                            }
+                        }
                         Spacer(modifier = Modifier.weight(1f))
                         Text(
-                            text = "管理 (${preferences.countdowns.size}) ›",
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.primary
+                            text = "完整月历 ›",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable {
+                                    onNavigateSubWithBounds(SubRoute.CALENDAR, calCountdownBounds, null)
+                                }
+                                .padding(horizontal = 4.dp, vertical = 2.dp)
                         )
                     }
+
+                    if (bounds != null) {
+                        Spacer(modifier = Modifier.height(11.dp))
+
+                        // 7-day interactive weekly calendar strip
+                        val ym = YearMonth.from(today)
+                        val isMonthSynced = (ym in syncedCalendarMonths) ||
+                            coursesByDate.keys.any { YearMonth.from(it) == ym }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            val wdLabels = listOf("一", "二", "三", "四", "五", "六", "日")
+                            currentWeekDates.forEachIndexed { idx, d ->
+                                val summary = SchoolCalendarHelper.summarizeDay(
+                                    date = d,
+                                    bounds = bounds,
+                                    schoolHolidaySet = schoolHolidaySet,
+                                    coursesByDate = coursesByDate,
+                                    examsByDate = examsByDate,
+                                    isMonthSynced = isMonthSynced
+                                )
+                                val isSel = d == activeStripDate
+                                val isTodayCell = d == today
+                                val cellShape = RoundedCornerShape(13.dp)
+                                val cellBg = when {
+                                    isSel -> selectedBg
+                                    isTodayCell -> accentBlue.copy(alpha = if (isDark) 0.20f else 0.11f)
+                                    summary.inSemester && summary.kind == CalendarDayKind.HOLIDAY -> holidayBg
+                                    else -> Color.Transparent
+                                }
+                                val cellBorder = if (!isSel && isTodayCell) {
+                                    Modifier.border(1.dp, accentBlue.copy(alpha = 0.55f), cellShape)
+                                } else Modifier
+
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(cellShape)
+                                        .background(cellBg)
+                                        .then(cellBorder)
+                                        .clickable { selectedCalDate = d }
+                                        .padding(vertical = 6.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    val corner = when {
+                                        summary.exams.isNotEmpty() -> "考"
+                                        summary.inSemester && summary.isSchoolHoliday && summary.courses.isEmpty() -> "休"
+                                        else -> null
+                                    }
+                                    if (corner != null) {
+                                        Text(
+                                            text = corner,
+                                            fontSize = 7.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = when {
+                                                isSel -> if (isDark) holidayAccent else Color(0xFFFDA4AF)
+                                                corner == "考" -> AhmuColors.DangerRed
+                                                else -> holidayAccent
+                                            },
+                                            lineHeight = 8.sp,
+                                            modifier = Modifier
+                                                .align(Alignment.TopEnd)
+                                                .padding(top = 1.dp, end = 3.dp)
+                                        )
+                                    }
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        Text(
+                                            text = wdLabels[idx],
+                                            fontSize = 9.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = when {
+                                                isSel -> selectedFg.copy(alpha = 0.72f)
+                                                idx >= 5 -> weekendText.copy(alpha = 0.78f)
+                                                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                            },
+                                            lineHeight = 11.sp
+                                        )
+                                        Text(
+                                            text = d.dayOfMonth.toString(),
+                                            fontSize = 13.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = when {
+                                                isSel -> selectedFg
+                                                !summary.inSemester -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.30f)
+                                                isTodayCell -> if (isDark) Color(0xFF93C5FD) else accentBlue
+                                                idx >= 5 -> weekendText
+                                                else -> MaterialTheme.colorScheme.onSurface
+                                            },
+                                            lineHeight = 16.sp
+                                        )
+                                        Box(
+                                            modifier = Modifier.height(10.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            val fest = summary.festivalShortName
+                                            when {
+                                                fest != null -> Text(
+                                                    text = fest,
+                                                    fontSize = 8.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = if (isSel) selectedFg.copy(alpha = 0.88f) else holidayAccent,
+                                                    lineHeight = 9.sp,
+                                                    maxLines = 1
+                                                )
+                                                summary.courses.isNotEmpty() || summary.exams.isNotEmpty() -> {
+                                                    Row(horizontalArrangement = Arrangement.spacedBy(2.5.dp)) {
+                                                        if (summary.courses.isNotEmpty()) {
+                                                            Box(
+                                                                modifier = Modifier
+                                                                    .size(4.dp)
+                                                                    .clip(CircleShape)
+                                                                    .background(
+                                                                        if (isSel) {
+                                                                            if (isDark) accentBlue else Color(0xFF93C5FD)
+                                                                        } else accentBlue
+                                                                    )
+                                                            )
+                                                        }
+                                                        if (summary.exams.isNotEmpty()) {
+                                                            Box(
+                                                                modifier = Modifier
+                                                                    .size(4.dp)
+                                                                    .clip(CircleShape)
+                                                                    .background(AhmuColors.DangerRed)
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Compact tapped-day brief bar
+                        val activeSummary = SchoolCalendarHelper.summarizeDay(
+                            date = activeStripDate,
+                            bounds = bounds,
+                            schoolHolidaySet = schoolHolidaySet,
+                            coursesByDate = coursesByDate,
+                            examsByDate = examsByDate,
+                            isMonthSynced = isMonthSynced
+                        )
+                        Spacer(modifier = Modifier.height(9.dp))
+                        TodayCalendarDayBrief(
+                            summary = activeSummary,
+                            today = today,
+                            isDark = isDark,
+                            accentBlue = accentBlue,
+                            holidayAccent = holidayAccent
+                        )
+                    }
+
+                    // Divider + Merged Countdowns Section
+                    Spacer(modifier = Modifier.height(11.dp))
+                    HorizontalDivider(
+                        thickness = 0.5.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.48f)
+                    )
                     Spacer(modifier = Modifier.height(10.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "近期倒计时",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        if (nextHolidayInfo != null) {
+                            Spacer(modifier = Modifier.width(7.dp))
+                            val (hName, hDays) = nextHolidayInfo
+                            Text(
+                                text = if (hDays == 0L) "今天$hName 🎉" else "距$hName 剩 $hDays 天",
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                        } else {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                        Text(
+                            text = "管理 (${preferences.countdowns.size}) ›",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable {
+                                    onNavigateSubWithBounds(SubRoute.COUNTDOWNS, calCountdownBounds, null)
+                                }
+                                .padding(horizontal = 4.dp, vertical = 2.dp)
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
                     if (activeCountdowns.isEmpty()) {
                         Text(
-                            text = "点击添加考试或放假倒计时",
-                            fontSize = 13.sp,
+                            text = "点右上角「管理」加个放假或考试倒计时，日子更有盼头～",
+                            fontSize = 12.5.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     } else {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                             activeCountdowns.take(3).forEach { (cd, days) ->
                                 val isUrgent = days in 0..7
                                 val pillBg = if (isUrgent) {
@@ -551,22 +1008,28 @@ fun TodayScreen(
                                     else -> "已过 ${-days} 天"
                                 }
                                 Row(
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .clickable {
+                                            onNavigateSubWithBounds(SubRoute.COUNTDOWNS, calCountdownBounds, null)
+                                        }
+                                        .padding(vertical = 2.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
                                             text = cd.title,
-                                            fontSize = 14.5.sp,
+                                            fontSize = 14.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             color = MaterialTheme.colorScheme.onSurface,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
-                                        Spacer(modifier = Modifier.height(2.dp))
+                                        Spacer(modifier = Modifier.height(1.dp))
                                         Text(
                                             text = "${cd.tag} · ${cd.targetDate.take(10)}",
-                                            fontSize = 12.sp,
+                                            fontSize = 11.5.sp,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
@@ -577,11 +1040,11 @@ fun TodayScreen(
                                         modifier = Modifier
                                             .clip(CircleShape)
                                             .background(pillBg)
-                                            .padding(horizontal = 11.dp, vertical = 5.dp)
+                                            .padding(horizontal = 10.dp, vertical = 4.dp)
                                     ) {
                                         Text(
                                             text = daysText,
-                                            fontSize = 12.sp,
+                                            fontSize = 11.5.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             color = pillFg
                                         )
@@ -595,16 +1058,17 @@ fun TodayScreen(
 
             GlassCard(
                 modifier = Modifier
-                    .onGloballyPositioned { countdownBounds = it.boundsInRoot() }
-                    .alpha(if (hiddenSourceRoute == SubRoute.COUNTDOWNS) 0f else 1f),
+                    .onGloballyPositioned { calCountdownBounds = it.boundsInRoot() }
+                    .alpha(
+                        if (hiddenSourceRoute == SubRoute.CALENDAR || hiddenSourceRoute == SubRoute.COUNTDOWNS) 0f else 1f
+                    ),
                 backdrop = backdrop,
                 glassLevel = effectiveGlass,
                 themeMode = preferences.themeMode,
                 useGlassOnCard = useGlassOnPage,
-                cornerRadius = 22.dp,
-                onClick = { onNavigateSubWithBounds(SubRoute.COUNTDOWNS, countdownBounds, countdownBody) }
+                cornerRadius = 22.dp
             ) {
-                countdownBody()
+                mergedCardBody()
             }
         }
     }
@@ -619,6 +1083,124 @@ fun TodayScreen(
 }
 
 @Composable
+private fun TodayCalendarDayBrief(
+    summary: CalendarDaySummary,
+    today: LocalDate,
+    isDark: Boolean,
+    accentBlue: Color,
+    holidayAccent: Color
+) {
+    val wdLabel = when (summary.date.dayOfWeek) {
+        DayOfWeek.MONDAY -> "周一"
+        DayOfWeek.TUESDAY -> "周二"
+        DayOfWeek.WEDNESDAY -> "周三"
+        DayOfWeek.THURSDAY -> "周四"
+        DayOfWeek.FRIDAY -> "周五"
+        DayOfWeek.SATURDAY -> "周六"
+        DayOfWeek.SUNDAY -> "周日"
+    }
+    val dateLabel = "${summary.date.monthValue}月${summary.date.dayOfMonth}日 $wdLabel${if (summary.date == today) " · 今天" else ""}"
+    val (detail, chipText, chipBg, chipFg) = when (summary.kind) {
+        CalendarDayKind.EXAM -> {
+            val first = summary.exams.firstOrNull()
+            Quadruple(
+                first?.let { "${it.courseName} · ${it.timeStart}，黑笔证件别忘啦" } ?: "当天有考试，稳住必过",
+                "有考试 · 稳住",
+                AhmuColors.DangerRed.copy(alpha = if (isDark) 0.22f else 0.12f),
+                if (isDark) Color(0xFFFCA5A5) else AhmuColors.DangerRed
+            )
+        }
+        CalendarDayKind.HAS_CLASS -> {
+            val first = summary.courses.firstOrNull()
+            val extra = if (summary.courses.size > 1) " 等 ${summary.courses.size} 门" else ""
+            Quadruple(
+                first?.let { "${it.courseName}$extra · 冲完就自由" } ?: "当天有课，按时去教室哦",
+                "有课 · ${summary.courses.size} 堂",
+                accentBlue.copy(alpha = if (isDark) 0.22f else 0.11f),
+                if (isDark) Color(0xFF93C5FD) else accentBlue
+            )
+        }
+        CalendarDayKind.HOLIDAY -> Quadruple(
+            summary.festivalFullName?.let { "${it}学校放假！快约上搭子出去玩～" } ?: "校历标注节假日，全天不上课，安心躺平～",
+            "${summary.festivalShortName ?: "节假日"} · 放假",
+            holidayAccent.copy(alpha = if (isDark) 0.22f else 0.12f),
+            holidayAccent
+        )
+        CalendarDayKind.WEEKEND_FREE -> Quadruple(
+            "没有课也没有考试，今天怎么开心怎么来",
+            "周末躺平日",
+            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+            MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        CalendarDayKind.WEEKDAY_FREE -> Quadruple(
+            "难得工作日没课，去觅食还是补个回笼觉？",
+            "全天无课 ✨",
+            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+            MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        CalendarDayKind.TEACHING_UNSYNCED -> Quadruple(
+            "正在同步本周课表，稍后即可查看排课",
+            "教学日",
+            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+            MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        CalendarDayKind.OUTSIDE_TERM -> Quadruple(
+            "不在教学周里，放飞自我模式开启！",
+            "假期中",
+            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f),
+            MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(
+                if (isDark) Color.White.copy(alpha = 0.055f)
+                else Color(0xFF0F172A).copy(alpha = 0.035f)
+            )
+            .padding(horizontal = 11.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = dateLabel,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = detail,
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Box(
+            modifier = Modifier
+                .clip(CircleShape)
+                .background(chipBg)
+                .padding(horizontal = 9.dp, vertical = 4.dp)
+        ) {
+            Text(
+                text = chipText,
+                fontSize = 10.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = chipFg,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+private data class Quadruple<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
+
+@Composable
 private fun HomeShortcutTile(
     title: String,
     subtitle: String,
@@ -628,7 +1210,7 @@ private fun HomeShortcutTile(
     preferences: AppPreferences,
     useGlassOnPage: Boolean,
     modifier: Modifier = Modifier,
-    onClickWithBounds: (Rect?, @Composable () -> Unit) -> Unit
+    onClickWithBounds: ((Rect?, @Composable () -> Unit) -> Unit)?
 ) {
     var bounds by remember { mutableStateOf<Rect?>(null) }
 
@@ -645,7 +1227,9 @@ private fun HomeShortcutTile(
                     text = title,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = MaterialTheme.colorScheme.onSurface.copy(
+                        alpha = if (onClickWithBounds == null) 0.70f else 1f
+                    ),
                     maxLines = 1
                 )
                 Text(
@@ -666,7 +1250,7 @@ private fun HomeShortcutTile(
         themeMode = preferences.themeMode,
         useGlassOnCard = useGlassOnPage,
         cornerRadius = 22.dp,
-        onClick = { onClickWithBounds(bounds, tileBody) }
+        onClick = onClickWithBounds?.let { cb -> { cb(bounds, tileBody) } }
     ) {
         tileBody()
     }

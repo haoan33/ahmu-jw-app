@@ -3,9 +3,8 @@ package com.haoan.ahmujw.ui.components
 import android.os.Build
 import android.view.WindowManager
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -55,10 +54,12 @@ import com.haoan.ahmujw.ui.theme.AhmuColors
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-private val SheetOvershootSkirtDp = 56.dp
+private val SheetOvershootSkirtDp = 72.dp
+// Matches prototype `--spring: cubic-bezier(0.22, 1.24, 0.36, 1)` with a slightly richer ~7.5% elastic overshoot
+private val SheetOpenBounceEasing = CubicBezierEasing(0.22f, 1.28f, 0.36f, 1.0f)
 
 /**
- * Type 3 UI component: Frosted high-blur bottom sheet with spring bounce physics (惯性回弹动效).
+ * Type 3 UI component: Frosted high-blur bottom sheet with silky elastic bounce physics (丝滑惯性回弹动效).
  * Matches Type 2 secondary-page frosted glass aesthetic while ensuring high readability.
  */
 @Composable
@@ -69,20 +70,18 @@ fun AhmuFrostedBottomSheet(
 ) {
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
-    // Sub-pixel threshold (0.0005f * ~300dp < 0.5px) prevents the spring from snapping visibly on settle
-    val progress = remember { Animatable(initialValue = 0f, visibilityThreshold = 0.0005f) }
+    val progress = remember { Animatable(initialValue = 0f) }
     var sheetHeightPx by remember { mutableFloatStateOf(0f) }
     var isDismissing by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        // Wait 1 frame so sheetHeightPx is measured before the spring starts
+        // Wait 1 frame so sheetHeightPx is measured before the bounce starts
         withFrameNanos { }
         progress.animateTo(
             targetValue = 1f,
-            animationSpec = spring(
-                dampingRatio = 0.78f,
-                stiffness = Spring.StiffnessMediumLow,
-                visibilityThreshold = 0.0005f
+            animationSpec = tween(
+                durationMillis = 420,
+                easing = SheetOpenBounceEasing
             )
         )
     }

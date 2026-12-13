@@ -64,7 +64,7 @@ enum class MainTab {
 }
 
 enum class SubRoute {
-    EMPTY_ROOMS, STUDY_PLAN, EXAMS_CALENDAR, COUNTDOWNS, ELECTIVE, SETTINGS, SETTINGS_BELLS, SETTINGS_BG
+    EMPTY_ROOMS, STUDY_PLAN, EXAMS_CALENDAR, CALENDAR, COUNTDOWNS, ELECTIVE, SETTINGS, SETTINGS_BELLS, SETTINGS_BG
 }
 
 data class WallpaperDecoded(
@@ -249,7 +249,7 @@ class AhmuAppViewModel(application: Application) : AndroidViewModel(application)
             _isSyncing.value = true
             when (val res = repository.syncJwwxAll()) {
                 is SyncOutcome.Success -> {
-                    if (!silent) _toastMessage.value = "课表与成绩已同步"
+                    if (!silent) _toastMessage.value = "课表和成绩都帮你悄悄拉到最新啦 ✨"
                     WidgetUpdater.updateAllWidgets(getApplication())
                     getApplication<Application>().sendBroadcast(
                         Intent(AcademicSyncWorker.ACTION_ACADEMIC_DATA_UPDATED).setPackage(getApplication<Application>().packageName)
@@ -326,9 +326,18 @@ class AhmuAppViewModel(application: Application) : AndroidViewModel(application)
             val sem = currentSemester.value
             sem?.id?.let { semId ->
                 repository.refreshExamTasksSilent(semId)
-                repository.refreshSchoolCalendarSilent(semId)
             }
             repository.refreshOtherExamsSilent()
+        }
+    }
+
+    fun onEnterSchoolCalendar() {
+        viewModelScope.launch {
+            val sem = currentSemester.value
+            sem?.id?.let { semId ->
+                repository.refreshSchoolCalendarSilent(semId)
+                repository.refreshExamTasksSilent(semId)
+            }
             if (sem != null) {
                 syncCalendarMonth(java.time.YearMonth.now())
             }

@@ -705,13 +705,13 @@ fun ElectiveStatusScreen(
                     }
                 } else {
                     Text(
-                        text = if (status.isOpen) "选课系统当前开放" else "当前非选课开放时段",
+                        text = if (status.isOpen) "选课系统开放啦，准备冲！" else "还没到选课时间，安心摸鱼～",
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         color = if (status.isOpen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = status.message,
+                        text = if (status.isOpen) status.message else "${status.message}\n放心去玩不用蹲点刷新，开放时会第一时间告诉你。",
                         fontSize = 14.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

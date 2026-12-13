@@ -65,36 +65,30 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 
-private enum class ExamCalTab(val label: String) {
+private enum class ExamOnlyTab(val label: String) {
     EXAMS("校内考试"),
-    OTHER_EXAMS("校外考试"),
-    CALENDAR("查看校历")
+    OTHER_EXAMS("校外考试")
 }
 
 @Composable
 fun ExamsAndCalendarScreen(
     preferences: AppPreferences,
-    currentSemester: SemesterInfo?,
     examTasks: List<ExamTaskItem>,
     otherExams: OtherExamsBundle?,
-    schoolCalendar: SchoolCalendarInfo?,
-    semesterCourses: List<CourseScheduleItem>,
-    syncedCalendarMonths: Set<YearMonth>,
     backdrop: LayerBackdrop?,
     effectiveGlass: GlassLevel,
     onEnterScreen: () -> Unit,
-    onSelectCalendarMonth: (YearMonth) -> Unit,
     onOpenLogin: (LoginChannel) -> Unit,
     onBack: () -> Unit
 ) {
     LaunchedEffect(Unit) { onEnterScreen() }
 
-    var activeTab by remember { mutableStateOf(ExamCalTab.EXAMS) }
+    var activeTab by remember { mutableStateOf(ExamOnlyTab.EXAMS) }
     val today = remember { LocalDate.now() }
     val isDark = isDarkPalette(preferences.themeMode)
 
     SubpageScaffold(
-        title = "考试与校历",
+        title = "考试安排",
         preferences = preferences,
         effectiveGlass = effectiveGlass,
         onBack = onBack
@@ -106,7 +100,7 @@ fun ExamsAndCalendarScreen(
         ) {
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ExamCalTab.entries.forEach { tab ->
+                    ExamOnlyTab.entries.forEach { tab ->
                         FilterPillChip(
                             label = tab.label,
                             selected = activeTab == tab,
@@ -116,10 +110,10 @@ fun ExamsAndCalendarScreen(
                 }
             }
             when (activeTab) {
-                ExamCalTab.EXAMS -> {
+                ExamOnlyTab.EXAMS -> {
                     if (examTasks.isEmpty()) {
                         item {
-                            EmptyStateCard("本学期暂未公布考试安排", isDark)
+                            EmptyStateCard("本学期还没出考试安排，先安心过好当下～", isDark)
                         }
                     } else {
                         items(examTasks, key = { it.examTaskId.ifBlank { it.courseCode + it.date } }) { task ->
@@ -145,11 +139,12 @@ fun ExamsAndCalendarScreen(
                                         modifier = Modifier.weight(1f)
                                     )
                                     val badge = when {
-                                        task.finished -> "已结束"
+                                        task.finished -> "已考完 ✨"
                                         daysLeft == null -> task.examTypeName
-                                        daysLeft == 0L -> "今天开考"
+                                        daysLeft == 0L -> "今天开考 · 必过"
+                                        daysLeft == 1L -> "明天开考 · 稳住"
                                         daysLeft > 0 -> "还剩 $daysLeft 天"
-                                        else -> "已结束"
+                                        else -> "已考完 ✨"
                                     }
                                     Text(
                                         text = badge,
@@ -177,7 +172,7 @@ fun ExamsAndCalendarScreen(
                     }
                 }
 
-                ExamCalTab.OTHER_EXAMS -> {
+                ExamOnlyTab.OTHER_EXAMS -> {
                     if (otherExams == null || (otherExams.signedUp.isEmpty() && otherExams.grades.isEmpty())) {
                         item {
                             GlassCard(
@@ -192,7 +187,7 @@ fun ExamsAndCalendarScreen(
                                     verticalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
                                     Text(
-                                        text = "暂无校外考试数据，可授权电脑版教务后获取最新报名与四六级成绩。",
+                                        text = "还没拉到四六级和考证记录，授权电脑版教务后马上同步给你看。",
                                         fontSize = 14.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -261,28 +256,59 @@ fun ExamsAndCalendarScreen(
                         }
                     }
                 }
+            }
+        }
+    }
+}
 
-                ExamCalTab.CALENDAR -> {
-                    val bounds = SchoolCalendarHelper.resolveBounds(currentSemester, schoolCalendar, today)
-                    if (bounds == null) {
-                        item {
-                            EmptyStateCard("尚未获取到当前学期信息，请先登录后同步课表", isDark)
-                        }
-                    } else {
-                        item(key = "monthly_calendar_section") {
-                            ClassicMonthlySchoolCalendar(
-                                bounds = bounds,
-                                schoolCalendar = schoolCalendar,
-                                semesterCourses = semesterCourses,
-                                examTasks = examTasks,
-                                syncedCalendarMonths = syncedCalendarMonths,
-                                today = today,
-                                isDark = isDark,
-                                onSelectCalendarMonth = onSelectCalendarMonth,
-                                onOpenLogin = onOpenLogin
-                            )
-                        }
-                    }
+@Composable
+fun SchoolCalendarScreen(
+    preferences: AppPreferences,
+    currentSemester: SemesterInfo?,
+    examTasks: List<ExamTaskItem>,
+    schoolCalendar: SchoolCalendarInfo?,
+    semesterCourses: List<CourseScheduleItem>,
+    syncedCalendarMonths: Set<YearMonth>,
+    effectiveGlass: GlassLevel,
+    onEnterScreen: () -> Unit,
+    onSelectCalendarMonth: (YearMonth) -> Unit,
+    onOpenLogin: (LoginChannel) -> Unit,
+    onBack: () -> Unit
+) {
+    LaunchedEffect(Unit) { onEnterScreen() }
+
+    val today = remember { LocalDate.now() }
+    val isDark = isDarkPalette(preferences.themeMode)
+
+    SubpageScaffold(
+        title = "学期校历",
+        preferences = preferences,
+        effectiveGlass = effectiveGlass,
+        onBack = onBack
+    ) { topInset ->
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topInset + 6.dp, bottom = 36.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            val bounds = SchoolCalendarHelper.resolveBounds(currentSemester, schoolCalendar, today)
+            if (bounds == null) {
+                item {
+                    EmptyStateCard("还没拉到当前学期信息，先登录同步一下课表就能看啦～", isDark)
+                }
+            } else {
+                item(key = "monthly_calendar_section") {
+                    ClassicMonthlySchoolCalendar(
+                        bounds = bounds,
+                        schoolCalendar = schoolCalendar,
+                        semesterCourses = semesterCourses,
+                        examTasks = examTasks,
+                        syncedCalendarMonths = syncedCalendarMonths,
+                        today = today,
+                        isDark = isDark,
+                        onSelectCalendarMonth = onSelectCalendarMonth,
+                        onOpenLogin = onOpenLogin
+                    )
                 }
             }
         }
@@ -1100,11 +1126,11 @@ private fun SelectedDayAgendaCard(
 
         if (summary.courses.isEmpty() && summary.exams.isEmpty()) {
             val emptyDesc = when (summary.kind) {
-                CalendarDayKind.HOLIDAY -> "当天为${summary.festivalFullName ?: "学校节假日"}，全天不上课，好好休息。"
-                CalendarDayKind.WEEKEND_FREE -> "周末无课程与考试安排，好好休息。"
-                CalendarDayKind.WEEKDAY_FREE -> "当天没有课程与考试安排，可自由规划时间。"
-                CalendarDayKind.TEACHING_UNSYNCED -> "正在同步本月课表，同步完成后将自动显示当天课程。"
-                CalendarDayKind.OUTSIDE_TERM -> "该日期不在本学期教学周范围内。"
+                CalendarDayKind.HOLIDAY -> "当天为${summary.festivalFullName ?: "学校节假日"}，全天不上课！快约上搭子出去玩～"
+                CalendarDayKind.WEEKEND_FREE -> "周末无课也无考试，今天怎么开心怎么来～"
+                CalendarDayKind.WEEKDAY_FREE -> "难得工作日全天无课，去觅食还是补个回笼觉？"
+                CalendarDayKind.TEACHING_UNSYNCED -> "正在同步本月课表，稍等一下就能看到当天排课啦。"
+                CalendarDayKind.OUTSIDE_TERM -> "不在本学期教学周里，放飞自我模式开启！"
                 else -> "当天无安排。"
             }
             Text(

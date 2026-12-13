@@ -115,7 +115,7 @@ fun CountdownsScreen(
                             .padding(20.dp)
                     ) {
                         Text(
-                            text = "暂无倒计时",
+                            text = "还没有倒计时呢，点右上角加个放假或考试目标，日子更有盼头～",
                             fontSize = 14.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
