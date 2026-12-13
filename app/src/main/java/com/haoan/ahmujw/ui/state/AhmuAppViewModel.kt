@@ -104,7 +104,7 @@ class AhmuAppViewModel(application: Application) : AndroidViewModel(application)
     private val _selectedWeek = MutableStateFlow<Int?>(null)
     val selectedWeek: StateFlow<Int> = combine(currentSemester, _selectedWeek) { sem, manual ->
         manual ?: ScheduleCalculator.computeTeachingWeek(sem, LocalDate.now()) ?: 1
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 1)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, 1)
 
     val weekCourses: StateFlow<List<CourseScheduleItem>> = combine(currentSemester, selectedWeek) { sem, week ->
         sem?.let { ScheduleCalculator.weekDateRange(it.startDate, week) }

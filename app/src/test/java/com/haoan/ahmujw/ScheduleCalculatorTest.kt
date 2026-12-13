@@ -84,4 +84,24 @@ class ScheduleCalculatorTest {
         assertFalse(ScheduleCalculator.hasWeekendCourses(listOf(weekdayOnly)))
         assertTrue(ScheduleCalculator.hasWeekendCourses(listOf(weekdayOnly, saturday)))
     }
+
+    @Test
+    fun `alignedWeeklyChunks always snaps non-Monday month spans to full Monday-Sunday weeks`() {
+        // Dec 2026 starts on Tuesday (12/1) and ends on Thursday (12/31)
+        val chunks = ScheduleCalculator.alignedWeeklyChunks(
+            startDate = LocalDate.of(2026, 12, 1),
+            endDate = LocalDate.of(2026, 12, 31)
+        )
+        assertEquals(
+            listOf(
+                LocalDate.of(2026, 11, 30) to LocalDate.of(2026, 12, 6),
+                LocalDate.of(2026, 12, 7) to LocalDate.of(2026, 12, 13),
+                LocalDate.of(2026, 12, 14) to LocalDate.of(2026, 12, 20),
+                LocalDate.of(2026, 12, 21) to LocalDate.of(2026, 12, 27),
+                LocalDate.of(2026, 12, 28) to LocalDate.of(2027, 1, 3)
+            ),
+            chunks
+        )
+        assertTrue(ScheduleCalculator.alignedWeeklyChunks(LocalDate.of(2026, 12, 10), LocalDate.of(2026, 12, 9)).isEmpty())
+    }
 }

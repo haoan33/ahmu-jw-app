@@ -426,8 +426,9 @@ class AcademicRepository(
     }
 
     /**
-     * Queries `jwwx` `/get-course-tables` strictly in 7-day chunks (<= 7 days per call)
-     * so long date spans (e.g. a full month) never return truncated/empty results and wipe cached weeks.
+     * Queries `jwwx` `/get-course-tables` strictly in full Monday..Sunday 7-day weeks.
+     * Aligning every chunk to Monday..Sunday prevents both long-range truncation and the
+     * school backend's weekday-shift bug when `start_date` is not a Monday.
      */
     private suspend fun syncCoursesInWeeklyChunks(
         session: com.haoan.ahmujw.core.storage.JwwxSession,
@@ -436,21 +437,18 @@ class AcademicRepository(
         endDate: LocalDate,
         customBellPeriods: List<com.haoan.ahmujw.domain.model.BellPeriod>
     ) {
-        if (endDate.isBefore(startDate)) return
-        var cursor = startDate
-        while (!cursor.isAfter(endDate)) {
-            val nextEnd = cursor.plusDays(6)
-            val chunkEnd = if (nextEnd.isBefore(endDate)) nextEnd else endDate
+        val chunks = ScheduleCalculator.alignedWeeklyChunks(startDate, endDate)
+        for ((chunkStart, chunkEnd) in chunks) {
             val courses = jwwxApi.getCourseTables(
                 session = session,
                 semesterId = semester.id,
-                startDate = cursor.toString(),
+                startDate = chunkStart.toString(),
                 endDate = chunkEnd.toString(),
                 customBellPeriods = customBellPeriods
             )
             dao.replaceCoursesInRange(
                 semesterId = semester.id,
-                startDate = cursor.toString(),
+                startDate = chunkStart.toString(),
                 endDate = chunkEnd.toString(),
                 items = courses.map { c ->
                     CourseScheduleEntity(
@@ -474,7 +472,6 @@ class AcademicRepository(
                     )
                 }
             )
-            cursor = chunkEnd.plusDays(1)
         }
     }
 

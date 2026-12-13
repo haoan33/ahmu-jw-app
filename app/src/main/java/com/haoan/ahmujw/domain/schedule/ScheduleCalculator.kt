@@ -50,6 +50,27 @@ object ScheduleCalculator {
     }
 
     /**
+     * Splits [startDate]..[endDate] into full Monday..Sunday 7-day weeks.
+     * The mobile `jwwx` timetable endpoint shifts returned course dates by the weekday offset
+     * whenever `start_date` is not a Monday (e.g., querying from Dec 1 Tuesday shifts every
+     * course forward by +1 day). Always aligning chunks to Monday..Sunday avoids both range
+     * truncation and weekday shifting.
+     */
+    fun alignedWeeklyChunks(startDate: LocalDate, endDate: LocalDate): List<Pair<LocalDate, LocalDate>> {
+        if (endDate.isBefore(startDate)) return emptyList()
+        val alignedStart = startDate.with(DayOfWeek.MONDAY)
+        val alignedEnd = endDate.with(DayOfWeek.SUNDAY)
+        val chunks = mutableListOf<Pair<LocalDate, LocalDate>>()
+        var cursor = alignedStart
+        while (!cursor.isAfter(alignedEnd)) {
+            val sunday = cursor.plusDays(6)
+            chunks.add(cursor to sunday)
+            cursor = sunday.plusDays(1)
+        }
+        return chunks
+    }
+
+    /**
      * Finds the currently ongoing class or the earliest upcoming class on [now]'s date.
      */
     fun findCurrentOrNextCourse(
