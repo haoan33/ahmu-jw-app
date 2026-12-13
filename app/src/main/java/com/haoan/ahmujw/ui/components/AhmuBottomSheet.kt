@@ -3,6 +3,7 @@ package com.haoan.ahmujw.ui.components
 import android.os.Build
 import android.view.WindowManager
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -28,13 +29,20 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
@@ -45,6 +53,9 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import com.haoan.ahmujw.ui.theme.AhmuColors
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
+
+private val SheetOvershootSkirtDp = 56.dp
 
 /**
  * Type 3 UI component: Frosted high-blur bottom sheet with spring bounce physics (惯性回弹动效).
@@ -58,21 +69,32 @@ fun AhmuFrostedBottomSheet(
 ) {
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
-    val progress = remember { Animatable(0f) }
+    // Sub-pixel threshold (0.0005f * ~300dp < 0.5px) prevents the spring from snapping visibly on settle
+    val progress = remember { Animatable(initialValue = 0f, visibilityThreshold = 0.0005f) }
+    var sheetHeightPx by remember { mutableFloatStateOf(0f) }
+    var isDismissing by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
+        // Wait 1 frame so sheetHeightPx is measured before the spring starts
+        withFrameNanos { }
         progress.animateTo(
             targetValue = 1f,
             animationSpec = spring(
-                dampingRatio = 0.74f,
-                stiffness = Spring.StiffnessMediumLow
+                dampingRatio = 0.78f,
+                stiffness = Spring.StiffnessMediumLow,
+                visibilityThreshold = 0.0005f
             )
         )
     }
 
     fun dismissWithAnimation() {
+        if (isDismissing) return
+        isDismissing = true
         scope.launch {
-            progress.animateTo(0f, tween(durationMillis = 200))
+            progress.animateTo(
+                targetValue = 0f,
+                animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)
+            )
             onDismiss()
         }
     }
@@ -84,21 +106,34 @@ fun AhmuFrostedBottomSheet(
             decorFitsSystemWindows = false
         )
     ) {
+        val p = progress.value
+        val scrimAlpha = p.coerceIn(0f, 1f)
+        val targetBlurRadius = (64f * scrimAlpha).roundToInt().coerceIn(0, 64)
+        var lastBlurRadius by remember { mutableIntStateOf(-1) }
+        var windowInitialized by remember { mutableStateOf(false) }
+
         val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
         SideEffect {
             dialogWindow?.let { w ->
-                w.setDimAmount(0f)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    w.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                if (!windowInitialized) {
+                    windowInitialized = true
+                    w.setDimAmount(0f)
+                    w.setWindowAnimations(0)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        w.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                    }
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && lastBlurRadius != targetBlurRadius) {
+                    lastBlurRadius = targetBlurRadius
                     w.attributes = w.attributes.apply {
-                        blurBehindRadius = 64
+                        blurBehindRadius = targetBlurRadius
                     }
                 }
             }
         }
 
-        val p = progress.value
-        val scrimAlpha = p.coerceIn(0f, 1f)
+        val skirtPx = with(density) { SheetOvershootSkirtDp.toPx() }
+        val fallbackTravelPx = with(density) { 420.dp.toPx() }
         val sheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
         val sheetBg = if (isDark) Color(0xDF131722) else Color(0xDFF4F6FA)
         val borderColor = if (isDark) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.75f)
@@ -118,9 +153,16 @@ fun AhmuFrostedBottomSheet(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .onSizeChanged { sheetHeightPx = it.height.toFloat() }
                     .graphicsLayer {
-                        val travelPx = with(density) { 420.dp.toPx() }
-                        translationY = (1f - p) * travelPx
+                        val visibleHeightPx = if (sheetHeightPx > skirtPx + 1f) {
+                            sheetHeightPx - skirtPx
+                        } else {
+                            fallbackTravelPx
+                        }
+                        // Resting position shifts down by skirtPx so the hidden bottom skirt extends
+                        // below the screen edge and stays solid during upward spring overshoot (p > 1f).
+                        translationY = (1f - p) * visibleHeightPx + skirtPx
                     }
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
@@ -138,7 +180,7 @@ fun AhmuFrostedBottomSheet(
                     .border(1.dp, borderColor, sheetShape)
                     .navigationBarsPadding()
                     .imePadding()
-                    .padding(horizontal = 22.dp, vertical = 12.dp)
+                    .padding(start = 22.dp, end = 22.dp, top = 12.dp, bottom = 12.dp + SheetOvershootSkirtDp)
             ) {
                 Box(
                     modifier = Modifier
