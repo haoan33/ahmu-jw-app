@@ -122,7 +122,7 @@ fun MineScreen(
                     )
                     Spacer(modifier = Modifier.height(7.dp))
                     Text(
-                        text = if (preferences.userDisplayName.isNotBlank()) "已连接安徽医科大学教务系统" else "登录统一身份认证以开启同步",
+                        text = if (preferences.userDisplayName.isNotBlank()) "已连上安医教务，课表成绩随时查 ✨" else "登录一下，课表和成绩马上同步过来～",
                         style = TextStyle(
                             fontSize = 13.sp,
                             color = subInk,

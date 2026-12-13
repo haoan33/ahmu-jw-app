@@ -261,7 +261,7 @@ fun EmptyRoomsScreen(
                             cornerRadius = 22.dp
                         ) {
                             Text(
-                                text = if (rooms.isEmpty()) "请先登录教务或选择楼栋" else "暂无符合条件的教室",
+                                text = if (rooms.isEmpty()) "先登录教务或挑一栋楼，帮你找个有插座的好位置 ✨" else "这会儿没找到空教室，换个楼层或节次瞧瞧～",
                                 fontSize = 14.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(18.dp)

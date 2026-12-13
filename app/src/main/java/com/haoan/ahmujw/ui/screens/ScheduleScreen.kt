@@ -205,7 +205,7 @@ fun ScheduleScreen(
             Spacer(modifier = Modifier.height(7.dp))
             val semDesc = currentSemester?.let { "${it.year} 第${it.termNumber}学期" } ?: "当前学期"
             Text(
-                text = "$semDesc · $unitCount 节制",
+                text = "$semDesc · $unitCount 节制 · 本周也要元气满满 ✨",
                 style = TextStyle(
                     fontSize = 13.sp,
                     color = axisTextColor,

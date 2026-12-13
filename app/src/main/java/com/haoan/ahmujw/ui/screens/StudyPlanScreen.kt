@@ -127,7 +127,7 @@ fun StudyPlanScreen(
                                 verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
                                 Text(
-                                    text = "培养计划需授权电脑版教务后获取",
+                                    text = "培养计划需先授权电脑版教务，拉取后离毕业还差多少学分一目了然 ✨",
                                     fontSize = 14.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )

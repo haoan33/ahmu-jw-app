@@ -206,6 +206,7 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
     }
 
     LaunchedEffect(subStack.isNotEmpty(), isSubClosing) {
+        val isNativeSlide = subStack.firstOrNull()?.sourceBounds == null
         if (subStack.isNotEmpty() && !isSubClosing) {
             // Wait 2 frames so subpage composition, layout AND first GPU draw (at alpha 0.001f)
             // complete BEFORE the animation clock starts — prevents mid-crossfade frame drops.
@@ -213,12 +214,18 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
             withFrameNanos { }
             morphTime.animateTo(
                 targetValue = 1f,
-                animationSpec = tween(durationMillis = ContainerOpenDurationMs, easing = LinearEasing)
+                animationSpec = tween(
+                    durationMillis = if (isNativeSlide) 300 else ContainerOpenDurationMs,
+                    easing = LinearEasing
+                )
             )
         } else if (isSubClosing) {
             morphTime.animateTo(
                 targetValue = 0f,
-                animationSpec = tween(durationMillis = ContainerCloseDurationMs, easing = LinearEasing)
+                animationSpec = tween(
+                    durationMillis = if (isNativeSlide) 260 else ContainerCloseDurationMs,
+                    easing = LinearEasing
+                )
             )
             subStack.clear()
             isSubClosing = false
@@ -382,14 +389,19 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                     }
                 }
 
-                // 1b. Main Tabs Foreground UI (recedes back gently over the full-bleed wallpaper)
+                // 1b. Main Tabs Foreground UI (recedes back on card-morph, or gently parallax-slides on native Android push)
+                val isNativeSlide = firstSub != null && firstSub.sourceBounds == null
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .graphicsLayer {
-                            val fgScale = lerp(1f, 0.92f, p)
-                            scaleX = fgScale
-                            scaleY = fgScale
+                            if (isNativeSlide) {
+                                translationX = -rootSize.width * 0.08f * p
+                            } else {
+                                val fgScale = lerp(1f, 0.92f, p)
+                                scaleX = fgScale
+                                scaleY = fgScale
+                            }
                         }
                 ) {
                     AnimatedContent(
@@ -890,15 +902,14 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                         }
                     }
                 } else {
+                    // Android native Activity / Material Shared-Axis-X push-in slide + fade transition
+                    val slideProgress = FastOutSlowInEasing.transform(t)
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
                             .graphicsLayer {
-                                val s = lerp(0.94f, 1f, p)
-                                scaleX = s
-                                scaleY = s
-                                translationY = (1f - p) * rootH * 0.04f
-                                alpha = p
+                                translationX = (1f - slideProgress) * rootW * 0.28f
+                                alpha = (slideProgress / 0.55f).coerceIn(0f, 1f)
                             }
                             .background(subBgColor)
                     ) {

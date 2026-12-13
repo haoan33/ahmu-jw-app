@@ -183,26 +183,63 @@ fun GradesScreen(
             }
         }
 
-        // Hero GPA + 智育基本分 metrics card
+        // Hero GPA + 智育基本分 metrics card (always carries signature prototype soft-blue gradient + encouragement copy)
         item {
             val heroShape = RoundedCornerShape(24.dp)
             val heroDark = isDarkPalette(preferences.themeMode)
-            val heroBorder = if (heroDark) Color(0x3360A5FA) else Color(0x242563EB)
+            val heroBorder = if (heroDark) Color(0x3D60A5FA) else Color(0x282563EB)
             val faintInk = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
-            val heroInner: @Composable () -> Unit = {
-                val heroBg = if (useGlassOnPage) Modifier else Modifier.background(
-                    Brush.linearGradient(
-                        colors = if (heroDark) listOf(Color(0xFF171B24), Color(0xFF111827))
-                        else listOf(Color.White, Color(0xFFEFF4FF))
-                    )
+            val gpaNumeric = (activeSemesterGroup?.semesterGpa ?: gradeMetrics.totalGpa).toDoubleOrNull()
+            val cheerTag = when {
+                gpaNumeric == null || gpaNumeric <= 0.0 -> "蓄力中"
+                gpaNumeric >= 3.8 -> "学霸在线 ✨"
+                gpaNumeric >= 3.3 -> "稳稳拿捏"
+                else -> "稳步前进"
+            }
+            val heroGradient = if (useGlassOnPage) {
+                Brush.linearGradient(
+                    colors = if (heroDark) listOf(Color(0x241E3A8A), Color(0x42172554))
+                    else listOf(Color(0x16FFFFFF), Color(0x52DBEAFE), Color(0x66C7D2FE))
                 )
+            } else {
+                Brush.linearGradient(
+                    colors = if (heroDark) listOf(Color(0xFF171B24), Color(0xFF111C33))
+                    else listOf(Color(0xFFFFFFFF), Color(0xFFEDF4FF), Color(0xFFE0EBFF))
+                )
+            }
+            val heroInner: @Composable () -> Unit = {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .then(heroBg)
+                        .background(heroGradient)
                         .border(1.dp, heroBorder, heroShape)
                         .padding(horizontal = 17.dp, vertical = 15.dp)
                 ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "每一分都算数，这学期辛苦啦 ✨",
+                            fontSize = 11.5.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = if (heroDark) 0.22f else 0.11f))
+                                .padding(horizontal = 9.dp, vertical = 3.dp)
+                        ) {
+                            Text(
+                                text = cheerTag,
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
                     Row(modifier = Modifier.fillMaxWidth()) {
                         MetricTile(
                             label = "大学总智育基本分",
@@ -307,7 +344,7 @@ fun GradesScreen(
             ) {
                 if (displayedLessons.isEmpty()) {
                     Text(
-                        text = if (grades == null) "暂无已同步成绩，登录后将自动同步" else "当前筛选下暂无成绩记录",
+                        text = if (grades == null) "还没拉到成绩单，登录同步后第一时间给你算绩点 ✨" else "这个分类下暂时还没有成绩记录哦～",
                         fontSize = 14.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.fillMaxWidth().padding(20.dp)

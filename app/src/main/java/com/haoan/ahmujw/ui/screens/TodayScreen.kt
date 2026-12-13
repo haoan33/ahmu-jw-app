@@ -163,7 +163,6 @@ fun TodayScreen(
     } else null
 
     var calCountdownBounds by remember { mutableStateOf<Rect?>(null) }
-    var emptyRoomsHintBounds by remember { mutableStateOf<Rect?>(null) }
 
     LazyColumn(
         modifier = Modifier
@@ -273,33 +272,46 @@ fun TodayScreen(
             }
         }
 
-        // Hero next/current class or fun free-day card
+        // Hero next/current class or fun free-day card (always carries signature prototype soft-blue gradient)
         item {
-            val heroModifier = if (useGlassOnPage) {
-                Modifier.fillMaxWidth()
+            val heroShape = RoundedCornerShape(24.dp)
+            val heroBorder = if (isDark) Color(0x3D60A5FA) else Color(0x282563EB)
+            val heroGlassWash = if (isDark) {
+                Brush.linearGradient(listOf(Color(0x241E3A8A), Color(0x42172554)))
             } else {
-                val gradient = if (isDark) {
-                    Brush.linearGradient(listOf(Color(0xFF171B24), Color(0xFF111827)))
-                } else {
-                    Brush.linearGradient(listOf(Color(0xFFFFFFFF), Color(0xFFEFF4FF)))
-                }
-                val border = if (isDark) Color(0x3360A5FA) else Color(0x242563EB)
-                Modifier
-                    .fillMaxWidth()
-                    .softBoxShadow(
-                        shape = RoundedCornerShape(24.dp),
-                        blurRadius = if (isDark) 20.dp else 26.dp,
-                        offsetY = if (isDark) 6.dp else 10.dp,
-                        color = if (isDark) Color.Black.copy(alpha = 0.32f) else Color(0xFF2563EB).copy(alpha = 0.085f)
-                    )
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(gradient)
-                    .border(1.dp, border, RoundedCornerShape(24.dp))
-                    .let { m -> if (nextOrCurrent?.course != null) m.clickable { inspectedCourse = nextOrCurrent.course } else m }
+                Brush.linearGradient(listOf(Color(0x16FFFFFF), Color(0x52DBEAFE), Color(0x66C7D2FE)))
             }
+            val heroSolidGradient = if (isDark) {
+                Brush.linearGradient(listOf(Color(0xFF171B24), Color(0xFF111C33)))
+            } else {
+                Brush.linearGradient(listOf(Color(0xFFFFFFFF), Color(0xFFEDF4FF), Color(0xFFE0EBFF)))
+            }
+            val heroModifier = Modifier
+                .fillMaxWidth()
+                .softBoxShadow(
+                    shape = heroShape,
+                    blurRadius = if (isDark) 20.dp else 26.dp,
+                    offsetY = if (isDark) 6.dp else 10.dp,
+                    color = if (isDark) Color.Black.copy(alpha = 0.32f) else Color(0xFF2563EB).copy(alpha = 0.085f)
+                )
+                .clip(heroShape)
+                .background(heroSolidGradient)
+                .border(1.dp, heroBorder, heroShape)
+                .let { m -> if (nextOrCurrent?.course != null) m.clickable { inspectedCourse = nextOrCurrent.course } else m }
 
             val heroContent: @Composable () -> Unit = {
-                Column(modifier = Modifier.fillMaxWidth().padding(18.dp)) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(
+                            if (useGlassOnPage) {
+                                Modifier
+                                    .background(heroGlassWash)
+                                    .border(1.dp, heroBorder, heroShape)
+                            } else Modifier
+                        )
+                        .padding(18.dp)
+                ) {
                     if (nextOrCurrent == null) {
                         if (sortedToday.isEmpty()) {
                             val fp = FreeDayPrompts[freePromptIndex % FreeDayPrompts.size]
@@ -376,11 +388,10 @@ fun TodayScreen(
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier
-                                        .onGloballyPositioned { emptyRoomsHintBounds = it.boundsInRoot() }
-                                        .clickable {
-                                            onNavigateSubWithBounds(SubRoute.EMPTY_ROOMS, emptyRoomsHintBounds, null)
-                                        }
+                                    modifier = Modifier.clickable {
+                                        // Pass null bounds so it uses native Android slide-in page transition instead of app-icon morph
+                                        onNavigateSubWithBounds(SubRoute.EMPTY_ROOMS, null, null)
+                                    }
                                 )
                             }
                         } else {
