@@ -538,7 +538,7 @@ private fun ClassicMonthlySchoolCalendar(
                 ) {
                     weekRows.forEach { rowDates ->
                         val rowWeekNum = rowDates.firstNotNullOfOrNull { d ->
-                            SchoolCalendarHelper.computeTeachingWeek(bounds, d)
+                            d?.let { SchoolCalendarHelper.computeTeachingWeek(bounds, it) }
                         }
                         val isCurrentWeekRow = rowWeekNum != null && rowWeekNum == currentWeekNum
 
