@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -702,23 +703,40 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                     val useMorphGlass = effectiveGlass != GlassLevel.OFF
 
                     val shellAlpha = if (hasSourceProxy) 1f else (p / 0.08f).coerceIn(0f, 1f)
-                    // Opacity crossfade runs on linear elapsed time (0 -> 1 in BOTH open and close)
-                    // so the dissolve always spans ~120-145ms cleanly while spatial geometry stays fast-out slow-in.
+                    // Opacity crossfade runs on linear elapsed time (0 -> 1 in BOTH open and close).
+                    // Mainstream container-transform pattern (iOS / ColorOS / Material 3):
+                    // 1) Old card text fades out swiftly before new content appears (zero double-exposure ghosting).
+                    // 2) Container frosted surface transitions with exact alpha compensation so total coverage
+                    //    never dips darker mid-flight and never flashes when the glass proxy unmounts.
+                    // 3) Subpage content is top-pinned via unbounded TopCenter alignment so the header & controls
+                    //    stay locked at the top of the expanding card instead of dropping in from above.
                     val elapsed = if (isSubClosing) (1f - t) else t
                     val sourceAlpha = if (isSubClosing) {
-                        FastOutSlowInEasing.transform(((elapsed - 0.12f) / 0.24f).coerceIn(0f, 1f))
+                        FastOutSlowInEasing.transform(((elapsed - 0.18f) / 0.18f).coerceIn(0f, 1f))
                     } else {
-                        1f - FastOutSlowInEasing.transform(((elapsed - 0.04f) / 0.20f).coerceIn(0f, 1f))
+                        1f - FastOutSlowInEasing.transform((elapsed / 0.14f).coerceIn(0f, 1f))
                     }
                     val subpageAlpha = if (!hasSourceProxy) {
                         if (isSubClosing) (1f - elapsed / 0.24f).coerceIn(0f, 1f)
                         else ((elapsed - 0.04f) / 0.22f).coerceIn(0f, 1f)
                     } else if (isSubClosing) {
-                        1f - FastOutSlowInEasing.transform(((elapsed - 0.04f) / 0.24f).coerceIn(0f, 1f))
+                        1f - FastOutSlowInEasing.transform((elapsed / 0.20f).coerceIn(0f, 1f))
                     } else {
-                        FastOutSlowInEasing.transform(((elapsed - 0.08f) / 0.26f).coerceIn(0f, 1f))
+                        FastOutSlowInEasing.transform(((elapsed - 0.10f) / 0.24f).coerceIn(0f, 1f))
                     }
-                    val morphShellAlpha = (1f - subpageAlpha).coerceIn(0f, 1f)
+                    val bgProgress = if (!hasSourceProxy) {
+                        1f
+                    } else if (isSubClosing) {
+                        FastOutSlowInEasing.transform((1f - (elapsed - 0.04f) / 0.28f).coerceIn(0f, 1f))
+                    } else {
+                        FastOutSlowInEasing.transform(((elapsed - 0.04f) / 0.28f).coerceIn(0f, 1f))
+                    }
+                    val subBgBaseAlpha = subBgColor.alpha
+                    // Exact SrcOver compensation: guarantees (1 - bgProgress) * Glass + bgProgress * (subBg over Backdrop)
+                    // with strictly monotonic luminance (zero mid-flight dark dip and zero unmount pop).
+                    val morphShellAlpha = if (hasSourceProxy) {
+                        ((1f - bgProgress) / (1f - subBgBaseAlpha * bgProgress)).coerceIn(0f, 1f)
+                    } else 0f
                     val sourceScale = minOf(curW / startW, curH / startH).coerceIn(1f, 2.2f)
                     val contentScale = (curW / rootW).coerceIn(0.2f, 1f)
 
@@ -798,7 +816,16 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                                 Box(modifier = morphGlassMod)
                             }
 
-                            // Middle layer: source card content fading independently of the glass shell
+                            // Layer 2: Subpage frosted surface backing (independent of content fade, compensated with morphShellAlpha)
+                            if (bgProgress > 0.001f) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(subBgColor.copy(alpha = subBgBaseAlpha * bgProgress))
+                                )
+                            }
+
+                            // Layer 3: Source card content fading swiftly before subpage content enters
                             if (hasSourceProxy && sourceAlpha > 0.005f) {
                                 Box(
                                     modifier = Modifier.fillMaxSize(),
@@ -818,18 +845,19 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                                 }
                             }
 
-                            // Top layer: subpage pre-warms GPU RenderNode on frame 0 via alpha floor 0.001f
-                            // so it never stalls/drops frames when subpageAlpha rises above 0.
+                            // Layer 4: Subpage foreground content, TOP-PINNED via unbounded TopCenter alignment
+                            // so header & controls stay locked at y = 0 of the morphing card (never chopped or dropping in).
+                            // Pre-warms GPU RenderNode on frame 0 via 0.001f alpha floor.
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .graphicsLayer { alpha = subpageAlpha.coerceAtLeast(0.001f) }
-                                    .background(subBgColor),
-                                contentAlignment = Alignment.TopCenter
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .requiredSize(rootWDp, rootHDp)
+                                        .fillMaxSize()
+                                        .wrapContentSize(align = Alignment.TopCenter, unbounded = true)
+                                        .size(rootWDp, rootHDp)
                                         .graphicsLayer {
                                             scaleX = contentScale
                                             scaleY = contentScale
