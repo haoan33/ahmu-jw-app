@@ -229,38 +229,13 @@ class AcademicRepository(
             if (currentSem != null) {
                 val weekRangeStart = today.minusDays((today.dayOfWeek.value - 1).toLong())
                 val weekRangeEnd = weekRangeStart.plusDays(13)
-                val courses = jwwxApi.getCourseTables(
+                // Always query jwwx in safe 7-day chunks (the mobile endpoint can truncate/drop longer spans)
+                syncCoursesInWeeklyChunks(
                     session = session,
-                    semesterId = currentSem.id,
-                    startDate = weekRangeStart.toString(),
-                    endDate = weekRangeEnd.toString(),
+                    semester = currentSem,
+                    startDate = weekRangeStart,
+                    endDate = weekRangeEnd,
                     customBellPeriods = prefs.customBellPeriods
-                )
-                dao.replaceCoursesInRange(
-                    semesterId = currentSem.id,
-                    startDate = weekRangeStart.toString(),
-                    endDate = weekRangeEnd.toString(),
-                    items = courses.map { c ->
-                        CourseScheduleEntity(
-                            cacheKey = "${currentSem.id}_${c.lessonId}_${c.date}_${c.startUnit}",
-                            semesterId = currentSem.id,
-                            lessonId = c.lessonId,
-                            lessonNo = c.lessonNo,
-                            courseCode = c.courseCode,
-                            courseName = c.courseName,
-                            date = c.date,
-                            startUnit = c.startUnit,
-                            endUnit = c.endUnit,
-                            startTime = c.startTime,
-                            endTime = c.endTime,
-                            roomName = c.roomName,
-                            buildingName = c.buildingName,
-                            fullAddress = c.fullAddress,
-                            teacherNamesJoined = c.teacherNames.joinToString("|"),
-                            weeksText = c.weeksText,
-                            weekState = c.weekState
-                        )
-                    }
                 )
                 refreshExamTasksSilent(currentSem.id)
             }
@@ -439,17 +414,44 @@ class AcademicRepository(
         val session = sessionStore.loadJwwxSession() ?: return false
         val prefs = sessionStore.preferencesFlow.first()
         return runCatching {
+            syncCoursesInWeeklyChunks(
+                session = session,
+                semester = semester,
+                startDate = startDate,
+                endDate = endDate,
+                customBellPeriods = prefs.customBellPeriods
+            )
+            true
+        }.getOrDefault(false)
+    }
+
+    /**
+     * Queries `jwwx` `/get-course-tables` strictly in 7-day chunks (<= 7 days per call)
+     * so long date spans (e.g. a full month) never return truncated/empty results and wipe cached weeks.
+     */
+    private suspend fun syncCoursesInWeeklyChunks(
+        session: com.haoan.ahmujw.core.storage.JwwxSession,
+        semester: SemesterInfo,
+        startDate: LocalDate,
+        endDate: LocalDate,
+        customBellPeriods: List<com.haoan.ahmujw.domain.model.BellPeriod>
+    ) {
+        if (endDate.isBefore(startDate)) return
+        var cursor = startDate
+        while (!cursor.isAfter(endDate)) {
+            val nextEnd = cursor.plusDays(6)
+            val chunkEnd = if (nextEnd.isBefore(endDate)) nextEnd else endDate
             val courses = jwwxApi.getCourseTables(
                 session = session,
                 semesterId = semester.id,
-                startDate = startDate.toString(),
-                endDate = endDate.toString(),
-                customBellPeriods = prefs.customBellPeriods
+                startDate = cursor.toString(),
+                endDate = chunkEnd.toString(),
+                customBellPeriods = customBellPeriods
             )
             dao.replaceCoursesInRange(
                 semesterId = semester.id,
-                startDate = startDate.toString(),
-                endDate = endDate.toString(),
+                startDate = cursor.toString(),
+                endDate = chunkEnd.toString(),
                 items = courses.map { c ->
                     CourseScheduleEntity(
                         cacheKey = "${semester.id}_${c.lessonId}_${c.date}_${c.startUnit}",
@@ -472,8 +474,8 @@ class AcademicRepository(
                     )
                 }
             )
-            true
-        }.getOrDefault(false)
+            cursor = chunkEnd.plusDays(1)
+        }
     }
 
     suspend fun syncWeekCourses(semester: SemesterInfo, weekNumber: Int): List<CourseScheduleItem> {

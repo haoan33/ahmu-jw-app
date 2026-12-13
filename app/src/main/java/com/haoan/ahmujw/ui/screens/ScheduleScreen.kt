@@ -30,6 +30,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -133,13 +134,21 @@ fun ScheduleScreen(
         initialPage = (selectedWeek - 1).coerceIn(0, 24),
         pageCount = { 25 }
     )
+    val latestSelectedWeek by rememberUpdatedState(selectedWeek)
 
-    // Sync user swipes -> ViewModel selectedWeek
+    // Ensure the currently displayed week is always synced when opening Schedule tab
+    LaunchedEffect(currentSemester?.id) {
+        if (currentSemester != null) {
+            onSelectWeek(latestSelectedWeek)
+        }
+    }
+
+    // Sync user swipes -> ViewModel selectedWeek (uses latestSelectedWeek so swiping back to initial week still triggers)
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.currentPage + 1 }
             .distinctUntilChanged()
             .collect { week ->
-                if (week != selectedWeek) {
+                if (week != latestSelectedWeek) {
                     onSelectWeek(week)
                 }
             }
