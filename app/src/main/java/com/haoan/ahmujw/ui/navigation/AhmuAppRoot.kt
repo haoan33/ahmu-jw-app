@@ -708,7 +708,7 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                     val sourceAlpha = if (isSubClosing) {
                         FastOutSlowInEasing.transform(((elapsed - 0.12f) / 0.24f).coerceIn(0f, 1f))
                     } else {
-                        1f - FastOutSlowInEasing.transform(((elapsed - 0.06f) / 0.22f).coerceIn(0f, 1f))
+                        1f - FastOutSlowInEasing.transform(((elapsed - 0.04f) / 0.20f).coerceIn(0f, 1f))
                     }
                     val subpageAlpha = if (!hasSourceProxy) {
                         if (isSubClosing) (1f - elapsed / 0.24f).coerceIn(0f, 1f)
@@ -716,9 +716,9 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                     } else if (isSubClosing) {
                         1f - FastOutSlowInEasing.transform(((elapsed - 0.04f) / 0.24f).coerceIn(0f, 1f))
                     } else {
-                        FastOutSlowInEasing.transform(((elapsed - 0.12f) / 0.26f).coerceIn(0f, 1f))
+                        FastOutSlowInEasing.transform(((elapsed - 0.08f) / 0.26f).coerceIn(0f, 1f))
                     }
-                    val morphTintFactor = (1f - subpageAlpha).coerceIn(0f, 1f)
+                    val morphShellAlpha = (1f - subpageAlpha).coerceIn(0f, 1f)
                     val sourceScale = minOf(curW / startW, curH / startH).coerceIn(1f, 2.2f)
                     val contentScale = (curW / rootW).coerceIn(0.2f, 1f)
 
@@ -737,13 +737,14 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .graphicsLayer { alpha = shellAlpha }
+                                .then(if (hasSourceProxy) Modifier else Modifier.graphicsLayer { alpha = shellAlpha })
                                 .then(activeClipMod)
                         ) {
-                            // Bottom layer: live liquid-glass source proxy (no graphicsLayer alpha wrapper on drawBackdrop
-                            // to avoid offscreen saveLayer glitches; tint fades cleanly via morphTintFactor).
-                            if (hasSourceProxy && subpageAlpha < 0.995f) {
-                                val morphCardMod = if (useMorphGlass) {
+                            // Bottom layer: live liquid-glass shell only, faded smoothly via drawBackdrop's
+                            // own layerBlock alpha so its bright/unscrimmed backdrop dissolves continuously
+                            // into the blurred primary layer instead of snapping off at subpageAlpha == 0.995.
+                            if (hasSourceProxy && morphShellAlpha > 0.005f) {
+                                val morphGlassMod = if (useMorphGlass) {
                                     val isCircleSource = rootEntry.route == SubRoute.SETTINGS
                                     val blurLevel = if (isCircleSource) 0f else com.haoan.ahmujw.ui.components.GlassStyle.cardBlur
                                     val blurDp = blurLevel * (if (effectiveGlass == GlassLevel.FULL) 36f else 18f)
@@ -754,11 +755,11 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                                         GlassLevel.MEDIUM -> if (isDark) 0.70f else 0.76f
                                         GlassLevel.OFF -> 1f
                                     }
-                                    val surfaceAlpha = (if (isCircleSource) {
+                                    val surfaceAlpha = if (isCircleSource) {
                                         if (isDark) 0.14f else 0.08f
                                     } else {
                                         lerp(if (isDark) 0.14f else 0.16f, baseAlpha, blurLevel)
-                                    }) * morphTintFactor
+                                    }
                                     val surfaceTint = if (isDark) {
                                         Color(0xFF14171D).copy(alpha = surfaceAlpha)
                                     } else {
@@ -785,16 +786,22 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                                             highlight = null,
                                             shadow = null,
                                             innerShadow = null,
+                                            layerBlock = { alpha = morphShellAlpha },
                                             onDrawSurface = { drawRect(surfaceTint) }
                                         )
                                 } else {
                                     Modifier
                                         .fillMaxSize()
-                                        .background(MaterialTheme.colorScheme.surface.copy(alpha = morphTintFactor))
+                                        .background(MaterialTheme.colorScheme.surface.copy(alpha = morphShellAlpha))
                                 }
 
+                                Box(modifier = morphGlassMod)
+                            }
+
+                            // Middle layer: source card content fading independently of the glass shell
+                            if (hasSourceProxy && sourceAlpha > 0.005f) {
                                 Box(
-                                    modifier = morphCardMod,
+                                    modifier = Modifier.fillMaxSize(),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Box(
