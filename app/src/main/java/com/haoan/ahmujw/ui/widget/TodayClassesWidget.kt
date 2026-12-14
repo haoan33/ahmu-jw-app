@@ -6,7 +6,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
-import androidx.glance.action.actionStartActivity
+import androidx.glance.action.Action
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
@@ -26,7 +26,6 @@ import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
-import com.haoan.ahmujw.MainActivity
 import com.haoan.ahmujw.domain.model.ExamTaskItem
 import com.haoan.ahmujw.domain.model.WidgetStyleConfig
 import com.haoan.ahmujw.domain.schedule.WidgetAgendaItem
@@ -40,12 +39,14 @@ import com.haoan.ahmujw.domain.schedule.WidgetDayScheduleState
 class TodayClassesWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val snapshot = WidgetDataLoader.loadSnapshot(context)
+        val openAction = WidgetDataLoader.openScheduleAction(context)
         provideContent {
             TodayClassesWidgetContent(
                 dayState = snapshot.dayState,
                 upcomingExam = snapshot.upcomingExam,
                 upcomingExamDaysLeft = snapshot.upcomingExamDaysLeft,
-                style = snapshot.style
+                style = snapshot.style,
+                onClickAction = openAction
             )
         }
     }
@@ -56,7 +57,8 @@ private fun TodayClassesWidgetContent(
     dayState: WidgetDayScheduleState,
     upcomingExam: ExamTaskItem?,
     upcomingExamDaysLeft: Long?,
-    style: WidgetStyleConfig
+    style: WidgetStyleConfig,
+    onClickAction: Action
 ) {
     val palette = WidgetDataLoader.buildGlancePalette(style)
     val scale = style.fontScale.coerceIn(0.85f, 1.2f)
@@ -74,7 +76,7 @@ private fun TodayClassesWidgetContent(
             .fillMaxSize()
             .background(palette.surfaceBg)
             .cornerRadius(style.cornerRadiusDp.dp)
-            .clickable(actionStartActivity<MainActivity>())
+            .clickable(onClickAction)
             .padding(14.dp)
     ) {
         Row(

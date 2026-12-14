@@ -150,7 +150,11 @@ private const val ContainerCloseDurationMs = 505
 private const val ScreenCornerRadiusDp = 36f
 
 @Composable
-fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
+fun AhmuAppRoot(
+    viewModel: AhmuAppViewModel,
+    externalTabRequest: MainTab? = null,
+    externalTabSeq: Int = 0
+) {
     val preferences by viewModel.preferences.collectAsState()
     val currentSemester by viewModel.currentSemester.collectAsState()
     val selectedWeek by viewModel.selectedWeek.collectAsState()
@@ -172,13 +176,25 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
     val toastMessage by viewModel.toastMessage.collectAsState()
     val showUnifiedLogin by viewModel.showUnifiedLogin.collectAsState()
 
-    var activeTab by remember { mutableStateOf(MainTab.TODAY) }
+    var activeTab by remember { mutableStateOf(externalTabRequest ?: MainTab.TODAY) }
     val subStack = remember { mutableStateListOf<SubNavEntry>() }
     var isSubClosing by remember { mutableStateOf(false) }
     // Linear time progress (0..1) so spatial easing and opacity crossfade timing are decoupled
     val morphTime = remember { Animatable(0f) }
     var rootSize by remember { mutableStateOf(IntSize.Zero) }
     var activePopup by remember { mutableStateOf<AnchoredPopupState?>(null) }
+
+    LaunchedEffect(externalTabSeq) {
+        if (externalTabSeq > 0 && externalTabRequest != null) {
+            activeTab = externalTabRequest
+            activePopup = null
+            if (subStack.isNotEmpty()) {
+                subStack.clear()
+                isSubClosing = false
+                morphTime.snapTo(0f)
+            }
+        }
+    }
 
     fun openSub(
         route: SubRoute,

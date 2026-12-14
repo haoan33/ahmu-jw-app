@@ -6,7 +6,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
-import androidx.glance.action.actionStartActivity
+import androidx.glance.action.Action
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
@@ -14,17 +14,20 @@ import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
 import androidx.glance.layout.Alignment
+import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
+import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
+import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
-import com.haoan.ahmujw.MainActivity
+import com.haoan.ahmujw.domain.model.BellPeriod
 import com.haoan.ahmujw.domain.model.CourseScheduleItem
 import com.haoan.ahmujw.domain.model.CustomScheduleItem
 import com.haoan.ahmujw.domain.model.ExamTaskItem
@@ -32,21 +35,31 @@ import com.haoan.ahmujw.domain.model.WidgetStyleConfig
 import java.time.DayOfWeek
 import java.time.LocalDate
 
+private sealed interface GridCellItem {
+    data class Exam(val exam: ExamTaskItem) : GridCellItem
+    data class Schedule(val schedule: CustomScheduleItem) : GridCellItem
+    data class Course(val course: CourseScheduleItem) : GridCellItem
+}
+
 /**
- * 4x4 Home widget presenting the full weekly overview with distinct color blocks for
- * courses, exams (red tint), and custom schedules (emerald tint).
+ * 4x4 Home widget presenting a true time-axis weekly timetable grid with left period/time
+ * labels (`1-2 / 08:30`, `3-4 / 10:10`, `5-7 / 14:00`, `8 / 16:30`, `晚 / 19:00`) and distinct
+ * color blocks for courses, exams, and custom schedules.
  */
 class WeekScheduleWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val snapshot = WidgetDataLoader.loadSnapshot(context)
+        val openAction = WidgetDataLoader.openScheduleAction(context)
         provideContent {
             WeekScheduleWidgetContent(
                 currentWeek = snapshot.currentWeek,
                 weekCourses = snapshot.weekCourses,
                 weekExams = snapshot.weekExams,
                 weekSchedules = snapshot.weekSchedules,
+                customBellPeriods = snapshot.customBellPeriods,
                 showWeekend = snapshot.showWeekend,
-                style = snapshot.style
+                style = snapshot.style,
+                onClickAction = openAction
             )
         }
     }
@@ -58,24 +71,45 @@ private fun WeekScheduleWidgetContent(
     weekCourses: List<CourseScheduleItem>,
     weekExams: List<ExamTaskItem>,
     weekSchedules: List<CustomScheduleItem>,
+    customBellPeriods: List<BellPeriod>,
     showWeekend: Boolean,
-    style: WidgetStyleConfig
+    style: WidgetStyleConfig,
+    onClickAction: Action
 ) {
     val palette = WidgetDataLoader.buildGlancePalette(style)
-    val scale = style.fontScale.coerceIn(0.85f, 1.2f)
+    val scale = style.fontScale.coerceIn(0.85f, 1.15f)
     val today = LocalDate.now()
     val monday = today.with(DayOfWeek.MONDAY)
     val dayLabels = listOf("一", "二", "三", "四", "五", "六", "日")
     val dayCount = if (showWeekend) 7 else 5
+    val bands = WidgetDataLoader.resolveWeekGridBands(customBellPeriods)
 
-    val coursesGrouped = weekCourses.groupBy { item ->
+    val coursesByDay = weekCourses.groupBy { item ->
         runCatching { LocalDate.parse(item.date.take(10)).dayOfWeek.value }.getOrDefault(1)
     }
-    val examsGrouped = weekExams.groupBy { item ->
+    val examsByDay = weekExams.groupBy { item ->
         runCatching { LocalDate.parse(item.date.take(10)).dayOfWeek.value }.getOrDefault(1)
     }
-    val schedulesGrouped = weekSchedules.groupBy { item ->
+    val schedulesByDay = weekSchedules.groupBy { item ->
         runCatching { LocalDate.parse(item.date.take(10)).dayOfWeek.value }.getOrDefault(1)
+    }
+
+    fun pickCellItem(dayNum: Int, bandIdx: Int): GridCellItem? {
+        examsByDay[dayNum].orEmpty().firstOrNull { ex ->
+            WidgetDataLoader.bandIndexForTime(ex.timeStart, false) == bandIdx
+        }?.let { return GridCellItem.Exam(it) }
+
+        coursesByDay[dayNum].orEmpty().firstOrNull { c ->
+            val startBand = WidgetDataLoader.bandIndexForUnit(c.startUnit)
+            val endBand = WidgetDataLoader.bandIndexForUnit(c.endUnit)
+            bandIdx in startBand..endBand
+        }?.let { return GridCellItem.Course(it) }
+
+        schedulesByDay[dayNum].orEmpty().firstOrNull { sc ->
+            WidgetDataLoader.bandIndexForTime(sc.time, sc.allDay) == bandIdx
+        }?.let { return GridCellItem.Schedule(it) }
+
+        return null
     }
 
     Column(
@@ -83,7 +117,7 @@ private fun WeekScheduleWidgetContent(
             .fillMaxSize()
             .background(palette.surfaceBg)
             .cornerRadius(style.cornerRadiusDp.dp)
-            .clickable(actionStartActivity<MainActivity>())
+            .clickable(onClickAction)
             .padding(12.dp)
     ) {
         Row(
@@ -112,23 +146,28 @@ private fun WeekScheduleWidgetContent(
             )
         }
 
-        Spacer(modifier = GlanceModifier.height(8.dp))
+        Spacer(modifier = GlanceModifier.height(6.dp))
 
+        // Day header row with left time-axis column header
         Row(
-            modifier = GlanceModifier.fillMaxSize()
+            modifier = GlanceModifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
         ) {
+            Box(
+                modifier = GlanceModifier.width(30.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "节/时",
+                    style = TextStyle(color = palette.secondaryText, fontSize = (8.5f * scale).sp)
+                )
+            }
             (1..dayCount).forEach { dayNum ->
                 val date = monday.plusDays((dayNum - 1).toLong())
                 val isToday = date == today
-                val dayExams = examsGrouped[dayNum].orEmpty()
-                val dayCourses = coursesGrouped[dayNum].orEmpty().sortedBy { it.startUnit }
-                val daySchedules = schedulesGrouped[dayNum].orEmpty()
-
-                Column(
-                    modifier = GlanceModifier
-                        .defaultWeight()
-                        .padding(horizontal = 2.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                Box(
+                    modifier = GlanceModifier.defaultWeight(),
+                    contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = dayLabels[dayNum - 1],
@@ -138,100 +177,131 @@ private fun WeekScheduleWidgetContent(
                             fontWeight = if (isToday) FontWeight.Bold else FontWeight.Medium
                         )
                     )
-                    Spacer(modifier = GlanceModifier.height(4.dp))
+                }
+            }
+        }
 
-                    var shown = 0
-                    dayExams.forEach { ex ->
-                        if (shown < 4) {
-                            Column(
-                                modifier = GlanceModifier
-                                    .fillMaxWidth()
-                                    .background(palette.examTintBg)
-                                    .cornerRadius(6.dp)
-                                    .padding(horizontal = 3.dp, vertical = 4.dp)
-                            ) {
-                                Text(
-                                    text = "考·${ex.courseName}",
-                                    maxLines = 2,
-                                    style = TextStyle(
-                                        color = palette.examAccent,
-                                        fontSize = (9f * scale).sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                )
-                                if (ex.placeName.isNotBlank()) {
-                                    Text(
-                                        text = ex.placeName,
-                                        maxLines = 1,
-                                        style = TextStyle(color = palette.secondaryText, fontSize = (8f * scale).sp)
-                                    )
-                                }
-                            }
-                            Spacer(modifier = GlanceModifier.height(3.dp))
-                            shown++
-                        }
+        Spacer(modifier = GlanceModifier.height(4.dp))
+
+        // 5 evenly proportioned time-slot rows so courses sit cleanly at their real times
+        Column(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
+            bands.forEachIndexed { bandIdx, (unitLabel, timeStr) ->
+                Row(
+                    modifier = GlanceModifier.fillMaxWidth().defaultWeight(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(
+                        modifier = GlanceModifier.width(30.dp).fillMaxHeight(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = unitLabel,
+                            style = TextStyle(
+                                color = palette.primaryText,
+                                fontSize = (8.5f * scale).sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        )
+                        Text(
+                            text = timeStr,
+                            style = TextStyle(
+                                color = palette.secondaryText,
+                                fontSize = (7.2f * scale).sp
+                            )
+                        )
                     }
 
-                    dayCourses.forEach { course ->
-                        if (shown < 4) {
-                            Column(
-                                modifier = GlanceModifier
-                                    .fillMaxWidth()
-                                    .background(WidgetDataLoader.courseBlockProvider(course.courseName, style))
-                                    .cornerRadius(6.dp)
-                                    .padding(horizontal = 3.dp, vertical = 4.dp)
-                            ) {
-                                Text(
-                                    text = course.courseName,
-                                    maxLines = 2,
-                                    style = TextStyle(
-                                        color = palette.primaryText,
-                                        fontSize = (9f * scale).sp,
-                                        fontWeight = FontWeight.Medium
-                                    )
-                                )
-                                if (course.roomName.isNotBlank()) {
-                                    Text(
-                                        text = course.roomName,
-                                        maxLines = 1,
-                                        style = TextStyle(
-                                            color = palette.secondaryText,
-                                            fontSize = (8f * scale).sp
+                    (1..dayCount).forEach { dayNum ->
+                        val cell = pickCellItem(dayNum, bandIdx)
+                        Box(
+                            modifier = GlanceModifier
+                                .defaultWeight()
+                                .fillMaxHeight()
+                                .padding(1.5.dp)
+                        ) {
+                            when (cell) {
+                                null -> Spacer(modifier = GlanceModifier.fillMaxSize())
+                                is GridCellItem.Exam -> {
+                                    Column(
+                                        modifier = GlanceModifier
+                                            .fillMaxSize()
+                                            .background(palette.examTintBg)
+                                            .cornerRadius(6.dp)
+                                            .padding(horizontal = 3.dp, vertical = 3.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "考·${cell.exam.courseName}",
+                                            maxLines = 2,
+                                            style = TextStyle(
+                                                color = palette.examAccent,
+                                                fontSize = (8.5f * scale).sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
                                         )
-                                    )
+                                        if (cell.exam.placeName.isNotBlank()) {
+                                            Text(
+                                                text = cell.exam.placeName,
+                                                maxLines = 1,
+                                                style = TextStyle(color = palette.secondaryText, fontSize = (7.5f * scale).sp)
+                                            )
+                                        }
+                                    }
+                                }
+                                is GridCellItem.Schedule -> {
+                                    Column(
+                                        modifier = GlanceModifier
+                                            .fillMaxSize()
+                                            .background(palette.scheduleTintBg)
+                                            .cornerRadius(6.dp)
+                                            .padding(horizontal = 3.dp, vertical = 3.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "日程·${cell.schedule.title}",
+                                            maxLines = 2,
+                                            style = TextStyle(
+                                                color = palette.scheduleAccent,
+                                                fontSize = (8.5f * scale).sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        )
+                                        Text(
+                                            text = if (cell.schedule.allDay) "全天" else cell.schedule.time,
+                                            maxLines = 1,
+                                            style = TextStyle(color = palette.secondaryText, fontSize = (7.5f * scale).sp)
+                                        )
+                                    }
+                                }
+                                is GridCellItem.Course -> {
+                                    Column(
+                                        modifier = GlanceModifier
+                                            .fillMaxSize()
+                                            .background(WidgetDataLoader.courseBlockProvider(cell.course.courseName, style))
+                                            .cornerRadius(6.dp)
+                                            .padding(horizontal = 3.dp, vertical = 3.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = cell.course.courseName,
+                                            maxLines = 2,
+                                            style = TextStyle(
+                                                color = palette.primaryText,
+                                                fontSize = (8.5f * scale).sp,
+                                                fontWeight = FontWeight.Medium
+                                            )
+                                        )
+                                        if (cell.course.roomName.isNotBlank()) {
+                                            Text(
+                                                text = cell.course.roomName,
+                                                maxLines = 1,
+                                                style = TextStyle(color = palette.secondaryText, fontSize = (7.5f * scale).sp)
+                                            )
+                                        }
+                                    }
                                 }
                             }
-                            Spacer(modifier = GlanceModifier.height(3.dp))
-                            shown++
-                        }
-                    }
-
-                    daySchedules.forEach { sch ->
-                        if (shown < 4) {
-                            Column(
-                                modifier = GlanceModifier
-                                    .fillMaxWidth()
-                                    .background(palette.scheduleTintBg)
-                                    .cornerRadius(6.dp)
-                                    .padding(horizontal = 3.dp, vertical = 4.dp)
-                            ) {
-                                Text(
-                                    text = "日程·${sch.title}",
-                                    maxLines = 2,
-                                    style = TextStyle(
-                                        color = palette.scheduleAccent,
-                                        fontSize = (9f * scale).sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                )
-                                Text(
-                                    text = if (sch.allDay) "全天" else sch.time,
-                                    maxLines = 1,
-                                    style = TextStyle(color = palette.secondaryText, fontSize = (8f * scale).sp)
-                                )
-                            }
-                            Spacer(modifier = GlanceModifier.height(3.dp))
-                            shown++
                         }
                     }
                 }

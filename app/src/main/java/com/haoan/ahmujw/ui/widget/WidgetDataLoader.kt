@@ -1,12 +1,17 @@
 package com.haoan.ahmujw.ui.widget
 
 import android.content.Context
+import android.content.Intent
 import androidx.compose.ui.graphics.Color
+import androidx.glance.action.Action
+import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.color.ColorProvider
 import androidx.glance.unit.ColorProvider as GlanceColorProvider
+import com.haoan.ahmujw.MainActivity
 import com.haoan.ahmujw.core.storage.EncryptedSessionStore
 import com.haoan.ahmujw.data.local.db.AhmuDatabase
 import com.haoan.ahmujw.data.local.db.CourseScheduleEntity
+import com.haoan.ahmujw.domain.model.BellPeriod
 import com.haoan.ahmujw.domain.model.CourseScheduleItem
 import com.haoan.ahmujw.domain.model.CustomScheduleItem
 import com.haoan.ahmujw.domain.model.ExamTaskItem
@@ -15,6 +20,7 @@ import com.haoan.ahmujw.domain.model.ThemeMode
 import com.haoan.ahmujw.domain.model.WidgetBgStyle
 import com.haoan.ahmujw.domain.model.WidgetColorScheme
 import com.haoan.ahmujw.domain.model.WidgetStyleConfig
+import com.haoan.ahmujw.domain.schedule.BellScheduleDefaults
 import com.haoan.ahmujw.domain.schedule.ScheduleCalculator
 import com.haoan.ahmujw.domain.schedule.WidgetDayScheduleState
 import com.haoan.ahmujw.domain.schedule.WidgetScheduleResolver
@@ -29,6 +35,7 @@ internal data class WidgetSnapshot(
     val weekCourses: List<CourseScheduleItem>,
     val weekExams: List<ExamTaskItem>,
     val weekSchedules: List<CustomScheduleItem>,
+    val customBellPeriods: List<BellPeriod>,
     val currentWeek: Int,
     val showWeekend: Boolean,
     val upcomingExam: ExamTaskItem?,
@@ -295,12 +302,59 @@ internal object WidgetDataLoader {
             weekCourses = weekCourses,
             weekExams = weekExams,
             weekSchedules = weekSchedules,
+            customBellPeriods = prefs.customBellPeriods,
             currentWeek = currentWeek,
             showWeekend = prefs.showWeekend,
             upcomingExam = upcoming?.first,
             upcomingExamDaysLeft = upcoming?.second,
             style = prefs.widgetStyle
         )
+    }
+
+    fun openScheduleAction(context: Context): Action {
+        val intent = Intent(context, MainActivity::class.java).apply {
+            putExtra(MainActivity.EXTRA_START_TAB, MainActivity.TAB_SCHEDULE)
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                Intent.FLAG_ACTIVITY_SINGLE_TOP
+        }
+        return actionStartActivity(intent)
+    }
+
+    fun resolveWeekGridBands(customBellPeriods: List<BellPeriod>): List<Pair<String, String>> {
+        val resolved = BellScheduleDefaults.resolvePeriods(customBellPeriods)
+        val t1 = resolved.firstOrNull { it.unit == 1 }?.startTime ?: "08:30"
+        val t3 = resolved.firstOrNull { it.unit == 3 }?.startTime ?: "10:10"
+        val t5 = resolved.firstOrNull { it.unit == 5 }?.startTime ?: "14:00"
+        val t8 = resolved.firstOrNull { it.unit == 8 }?.startTime ?: "16:30"
+        val t9 = resolved.firstOrNull { it.unit == 9 }?.startTime ?: "19:00"
+        return listOf(
+            "1-2" to t1,
+            "3-4" to t3,
+            "5-7" to t5,
+            "8" to t8,
+            "晚" to t9
+        )
+    }
+
+    fun bandIndexForUnit(startUnit: Int): Int = when {
+        startUnit <= 2 -> 0
+        startUnit <= 4 -> 1
+        startUnit <= 7 -> 2
+        startUnit == 8 -> 3
+        else -> 4
+    }
+
+    fun bandIndexForTime(timeStr: String, isAllDay: Boolean = false): Int {
+        if (isAllDay) return 4
+        val clean = timeStr.trim()
+        return when {
+            clean < "10:05" -> 0
+            clean < "13:30" -> 1
+            clean < "16:25" -> 2
+            clean < "18:30" -> 3
+            else -> 4
+        }
     }
 
     private fun CourseScheduleEntity.toDomain() = CourseScheduleItem(

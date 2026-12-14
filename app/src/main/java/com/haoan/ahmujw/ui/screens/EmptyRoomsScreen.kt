@@ -443,10 +443,11 @@ private fun RoomOccupancyCard(
 internal fun FilterPillChip(
     label: String,
     selected: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     Box(
-        modifier = Modifier
+        modifier = modifier
             .softBoxShadow(
                 shape = CircleShape,
                 blurRadius = if (selected) 10.dp else 6.dp,
@@ -459,12 +460,16 @@ internal fun FilterPillChip(
             )
             .let { m -> if (!selected) m.border(1.dp, MaterialTheme.colorScheme.outline, CircleShape) else m }
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 7.dp)
+            .padding(horizontal = 13.dp, vertical = 7.dp),
+        contentAlignment = Alignment.Center
     ) {
         Text(
             text = label,
             fontSize = 12.5.sp,
             fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
             color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface
         )
     }

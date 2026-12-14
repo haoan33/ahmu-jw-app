@@ -12,6 +12,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -74,6 +76,7 @@ import com.haoan.ahmujw.domain.schedule.OemWidgetBrand
 import com.haoan.ahmujw.domain.schedule.WidgetAgendaItem
 import com.haoan.ahmujw.domain.schedule.WidgetAgendaKind
 import com.haoan.ahmujw.domain.schedule.WidgetScheduleResolver
+import com.haoan.ahmujw.ui.widget.WidgetDataLoader
 import kotlin.math.roundToInt
 import com.haoan.ahmujw.ui.components.AhmuFrostedBottomSheet
 import com.haoan.ahmujw.ui.components.AhmuIcons
@@ -316,6 +319,7 @@ private enum class PermissionGuideType {
     EXAM_REMINDER
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsNotifWidgetScreen(
     preferences: AppPreferences,
@@ -537,7 +541,10 @@ fun SettingsNotifWidgetScreen(
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
                                 listOf(30, 45, 60, 90).forEach { mins ->
                                     FilterPillChip(
                                         label = "${mins}分钟",
@@ -789,7 +796,10 @@ fun SettingsNotifWidgetScreen(
                             fontSize = 11.5.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
                             listOf(
                                 0 to "上完即切",
                                 19 to "19:00",
@@ -1436,6 +1446,7 @@ private fun WidgetLivePreviewCard(
             val monday = today.with(DayOfWeek.MONDAY)
             val labels = listOf("一", "二", "三", "四", "五", "六", "日")
             val dayCount = if (showWeekend) 7 else 5
+            val bands = WidgetDataLoader.resolveWeekGridBands(emptyList())
             Column(
                 modifier = Modifier
                     .widthIn(max = 360.dp)
@@ -1444,60 +1455,95 @@ private fun WidgetLivePreviewCard(
                     .background(cardBg)
                     .border(1.dp, borderCol, shape)
                     .padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("本周课表与日程", fontSize = (13f * scale).sp, fontWeight = FontWeight.Bold, color = primaryText)
                     Text("日程 ${customSchedules.size} 项", fontSize = (10.5f * scale).sp, color = secondaryText)
                 }
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "节/时",
+                        fontSize = (8.5f * scale).sp,
+                        color = secondaryText,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.width(30.dp)
+                    )
                     (1..dayCount).forEach { dayNum ->
                         val dateStr = monday.plusDays((dayNum - 1).toLong()).toString()
-                        val dayCourses = semesterCourses.filter { it.date.take(10) == dateStr }.take(2)
-                        val daySch = customSchedules.filter { it.date.take(10) == dateStr }.take(1)
+                        Text(
+                            text = labels[dayNum - 1],
+                            fontSize = (10f * scale).sp,
+                            fontWeight = if (dateStr == today.toString()) FontWeight.Bold else FontWeight.Medium,
+                            color = if (dateStr == today.toString()) blueAccent else secondaryText,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+                bands.forEachIndexed { bandIdx, (unitLbl, timeLbl) ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().height(38.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Column(
-                            modifier = Modifier.weight(1f),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                            modifier = Modifier.width(30.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Text(
-                                text = labels[dayNum - 1],
-                                fontSize = (10f * scale).sp,
-                                fontWeight = if (dateStr == today.toString()) FontWeight.Bold else FontWeight.Medium,
-                                color = if (dateStr == today.toString()) blueAccent else secondaryText
-                            )
-                            dayCourses.forEach { c ->
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .background(blueAccent.copy(alpha = 0.16f))
-                                        .padding(horizontal = 3.dp, vertical = 4.dp)
-                                ) {
-                                    Text(
-                                        text = c.courseName,
-                                        fontSize = (8.5f * scale).sp,
-                                        color = primaryText,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
+                            Text(unitLbl, fontSize = (8.5f * scale).sp, fontWeight = FontWeight.Bold, color = primaryText)
+                            Text(timeLbl, fontSize = (7.2f * scale).sp, color = secondaryText)
+                        }
+                        (1..dayCount).forEach { dayNum ->
+                            val dateStr = monday.plusDays((dayNum - 1).toLong()).toString()
+                            val course = semesterCourses.firstOrNull { c ->
+                                c.date.take(10) == dateStr &&
+                                    bandIdx in WidgetDataLoader.bandIndexForUnit(c.startUnit)..WidgetDataLoader.bandIndexForUnit(c.endUnit)
                             }
-                            daySch.forEach { sc ->
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .background(scheduleAccent.copy(alpha = 0.2f))
-                                        .padding(horizontal = 3.dp, vertical = 4.dp)
-                                ) {
-                                    Text(
-                                        text = "日程·${sc.title}",
-                                        fontSize = (8.5f * scale).sp,
-                                        color = scheduleAccent,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                            val sch = customSchedules.firstOrNull { sc ->
+                                sc.date.take(10) == dateStr &&
+                                    WidgetDataLoader.bandIndexForTime(sc.time, sc.allDay) == bandIdx
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(36.dp)
+                                    .padding(1.5.dp)
+                            ) {
+                                when {
+                                    course != null -> Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(blueAccent.copy(alpha = 0.16f))
+                                            .padding(horizontal = 3.dp, vertical = 2.dp),
+                                        contentAlignment = Alignment.CenterStart
+                                    ) {
+                                        Text(
+                                            text = "${course.courseName}\n${course.roomName}",
+                                            fontSize = (7.8f * scale).sp,
+                                            lineHeight = (9.5f * scale).sp,
+                                            color = primaryText,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    sch != null -> Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(scheduleAccent.copy(alpha = 0.2f))
+                                            .padding(horizontal = 3.dp, vertical = 2.dp),
+                                        contentAlignment = Alignment.CenterStart
+                                    ) {
+                                        Text(
+                                            text = "日程·${sch.title}",
+                                            fontSize = (7.8f * scale).sp,
+                                            lineHeight = (9.5f * scale).sp,
+                                            color = scheduleAccent,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
                                 }
                             }
                         }
