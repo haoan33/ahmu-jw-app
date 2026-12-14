@@ -22,8 +22,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.displayCutoutPadding
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -40,6 +44,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
@@ -54,15 +59,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TileMode
@@ -72,6 +80,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
@@ -90,10 +99,18 @@ import com.haoan.ahmujw.domain.model.GlassLevel
 import com.haoan.ahmujw.domain.schedule.ScheduleCalculator
 import com.haoan.ahmujw.ui.auth.LoginMode
 import com.haoan.ahmujw.ui.auth.UnifiedLoginWebView
+import com.haoan.ahmujw.ui.components.AhmuWindowMetrics
+import com.haoan.ahmujw.ui.components.LandscapeBgFit
+import com.haoan.ahmujw.ui.components.LocalAhmuWindowMetrics
+import com.haoan.ahmujw.ui.components.LocalOrientationTransitionRegistry
+import com.haoan.ahmujw.ui.components.OrientationTransitionRegistry
 import com.haoan.ahmujw.ui.components.ahmuLiquidGlass
+import com.haoan.ahmujw.ui.components.ahmuOrientationGlide
 import com.haoan.ahmujw.ui.components.isDarkPalette
 import com.haoan.ahmujw.ui.components.kyant.LiquidBottomTab
 import com.haoan.ahmujw.ui.components.kyant.LiquidBottomTabs
+import com.haoan.ahmujw.ui.components.kyant.LiquidSideTab
+import com.haoan.ahmujw.ui.components.kyant.LiquidSideTabs
 import com.haoan.ahmujw.ui.components.rememberEffectiveGlassLevel
 import com.haoan.ahmujw.ui.components.softBoxShadow
 import com.haoan.ahmujw.ui.screens.CountdownsScreen
@@ -332,6 +349,29 @@ fun AhmuAppRoot(
     }
 
     val wallpaperDecoded by viewModel.wallpaperDecoded.collectAsState()
+    val landscapeWallpaperDecoded by viewModel.landscapeWallpaperDecoded.collectAsState()
+    val configuration = LocalConfiguration.current
+    val windowMetrics = remember(rootSize, configuration.screenWidthDp, configuration.screenHeightDp, density) {
+        if (rootSize.width > 0 && rootSize.height > 0) {
+            AhmuWindowMetrics(
+                widthDp = with(density) { rootSize.width.toDp() },
+                heightDp = with(density) { rootSize.height.toDp() },
+                widthPx = rootSize.width.toFloat(),
+                heightPx = rootSize.height.toFloat()
+            )
+        } else {
+            val wDp = configuration.screenWidthDp.dp
+            val hDp = configuration.screenHeightDp.dp
+            AhmuWindowMetrics(
+                widthDp = wDp,
+                heightDp = hDp,
+                widthPx = with(density) { wDp.toPx() },
+                heightPx = with(density) { hDp.toPx() }
+            )
+        }
+    }
+    val orientationRegistry = remember { OrientationTransitionRegistry() }
+    orientationRegistry.onOrientationObserved(windowMetrics.isLandscape)
 
     val activePageKey = when (activeTab) {
         MainTab.TODAY -> "today"
@@ -339,14 +379,26 @@ fun AhmuAppRoot(
         MainTab.GRADES -> "grades"
         MainTab.MINE -> "mine"
     }
+    val bgFitMode = remember(preferences.landscapeBgFit) {
+        LandscapeBgFit.fromKey(preferences.landscapeBgFit)
+    }
+    val activeLandscapeWallpaper = if (
+        windowMetrics.isLandscape &&
+        bgFitMode == LandscapeBgFit.SEPARATE_IMAGE &&
+        landscapeWallpaperDecoded != null
+    ) {
+        landscapeWallpaperDecoded
+    } else {
+        wallpaperDecoded
+    }
     val hasWallpaperOnPage = preferences.useCustomBg &&
-        wallpaperDecoded != null &&
+        activeLandscapeWallpaper != null &&
         activePageKey in preferences.bgEnabledPages
     // Default background is a rich sky-blue gradient, so Type 5 main cards use Liquid Glass on both default and custom backgrounds
     val useGlassOnPage = effectiveGlass != GlassLevel.OFF
 
     val baseLum = if (isDark) 0.05f else 0.96f
-    val wallLum = (wallpaperDecoded?.averageLuminance ?: 1f) * preferences.bgBrightness
+    val wallLum = (activeLandscapeWallpaper?.averageLuminance ?: 1f) * preferences.bgBrightness
     val perceivedBgLum = lerp(baseLum, wallLum, preferences.bgOpacity)
     val preferLightHeaderInk = isDark || (hasWallpaperOnPage && perceivedBgLum < 0.64f)
 
@@ -444,6 +496,10 @@ fun AhmuAppRoot(
         GlassLevel.OFF -> 0f
     }
 
+    CompositionLocalProvider(
+        LocalAhmuWindowMetrics provides windowMetrics,
+        LocalOrientationTransitionRegistry provides orientationRegistry
+    ) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -487,7 +543,7 @@ fun AhmuAppRoot(
                             .fillMaxSize()
                             .background(defaultBgBrush)
                     )
-                    if (hasWallpaperOnPage && wallpaperDecoded != null) {
+                    if (hasWallpaperOnPage && activeLandscapeWallpaper != null) {
                         val b = preferences.bgBrightness
                         val brightnessFilter = remember(b) {
                             ColorFilter.colorMatrix(
@@ -501,14 +557,75 @@ fun AhmuAppRoot(
                                 )
                             )
                         }
-                        Image(
-                            bitmap = wallpaperDecoded!!.imageBitmap,
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            alpha = preferences.bgOpacity,
-                            colorFilter = brightnessFilter,
-                            modifier = Modifier.fillMaxSize()
-                        )
+                        val useAmbientBlurForPortrait = windowMetrics.isLandscape &&
+                            activeLandscapeWallpaper.isPortrait &&
+                            (bgFitMode == LandscapeBgFit.AMBIENT_BLUR ||
+                                (bgFitMode == LandscapeBgFit.SEPARATE_IMAGE && landscapeWallpaperDecoded == null))
+
+                        if (useAmbientBlurForPortrait) {
+                            // 1. Blurred ambient backdrop filling left/right wings in matching color temperature
+                            val ambientBlurPx = with(density) { 28.dp.toPx() }
+                            Image(
+                                bitmap = activeLandscapeWallpaper.imageBitmap,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                alpha = preferences.bgOpacity,
+                                colorFilter = brightnessFilter,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .graphicsLayer {
+                                        scaleX = 1.14f
+                                        scaleY = 1.14f
+                                        renderEffect = BlurEffect(
+                                            renderEffect = null,
+                                            radiusX = ambientBlurPx,
+                                            radiusY = ambientBlurPx,
+                                            edgeTreatment = TileMode.Clamp
+                                        )
+                                    }
+                            )
+                            // 2. Centered complete portrait image with softly feathered left & right edges
+                            val imgRatio = (activeLandscapeWallpaper.imageBitmap.width.toFloat() /
+                                activeLandscapeWallpaper.imageBitmap.height.coerceAtLeast(1).toFloat())
+                                .coerceIn(0.35f, 1.0f)
+                            val featherBrush = remember {
+                                Brush.horizontalGradient(
+                                    0.00f to Color.Transparent,
+                                    0.11f to Color.Black.copy(alpha = 0.45f),
+                                    0.24f to Color.Black,
+                                    0.76f to Color.Black,
+                                    0.89f to Color.Black.copy(alpha = 0.45f),
+                                    1.00f to Color.Transparent
+                                )
+                            }
+                            Image(
+                                bitmap = activeLandscapeWallpaper.imageBitmap,
+                                contentDescription = null,
+                                contentScale = ContentScale.Fit,
+                                alpha = preferences.bgOpacity,
+                                colorFilter = brightnessFilter,
+                                modifier = Modifier
+                                    .align(Alignment.Center)
+                                    .fillMaxHeight()
+                                    .aspectRatio(imgRatio)
+                                    .graphicsLayer {
+                                        compositingStrategy = CompositingStrategy.Offscreen
+                                    }
+                                    .drawWithContent {
+                                        drawContent()
+                                        drawRect(brush = featherBrush, blendMode = BlendMode.DstIn)
+                                    }
+                            )
+                        } else {
+                            Image(
+                                bitmap = activeLandscapeWallpaper.imageBitmap,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                alpha = preferences.bgOpacity,
+                                colorFilter = brightnessFilter,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
                     }
                 }
 
@@ -620,7 +737,9 @@ fun AhmuAppRoot(
                 }
             }
 
-            // 2. 1:1 Kyant0 LiquidBottomTabs — naturally slides downward, shrinks slightly, and fades back on subpage open
+            // 2. Adaptive Liquid Glass Navigation:
+            //    Portrait  -> Bottom horizontal pill (LiquidBottomTabs)
+            //    Landscape -> Right-edge pure-text vertical rail (LiquidSideTabs)
             if (showNavTabs) {
                 val tabItems = remember {
                     listOf(
@@ -631,67 +750,127 @@ fun AhmuAppRoot(
                     )
                 }
                 val selectedIndex = tabItems.indexOfFirst { it.first == activeTab }.coerceAtLeast(0)
-                val navMod = Modifier
-                    .align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .padding(vertical = 14.dp)
-                    .width(264.dp)
-                    .graphicsLayer {
-                        val pNow = currentP()
-                        val navScale = lerp(1f, 0.86f, pNow)
-                        scaleX = navScale
-                        scaleY = navScale
-                        transformOrigin = TransformOrigin(0.5f, 0.75f)
-                        translationY = (72f * pNow).dp.toPx()
-                        alpha = (1f - pNow * 1.45f).coerceIn(0f, 1f)
-                    }
 
-                if (effectiveGlass != GlassLevel.OFF) {
-                    LiquidBottomTabs(
-                        selectedTabIndex = selectedIndex,
-                        onTabSelected = { idx -> activeTab = tabItems[idx].first },
-                        backdrop = navBackdrop,
-                        tabsCount = tabItems.size,
-                        isLightTheme = !isDark,
-                        modifier = navMod
-                    ) {
-                        tabItems.forEachIndexed { idx, (tab, label) ->
-                            val selected = idx == selectedIndex
-                            LiquidBottomTab(
-                                onClick = { activeTab = tab },
-                                onLongClick = if (tab == MainTab.TODAY) {
-                                    {
-                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        viewModel.syncAllNow(silent = false)
-                                    }
-                                } else null
+                if (windowMetrics.isLandscape) {
+                    val railHeight = if (windowMetrics.isPhoneLandscape) 176.dp else 208.dp
+                    val railFontSize = if (windowMetrics.isPhoneLandscape) 11.5.sp else 12.5.sp
+                    val railMod = Modifier
+                        .align(Alignment.CenterEnd)
+                        .displayCutoutPadding()
+                        .navigationBarsPadding()
+                        .padding(end = windowMetrics.navRailMarginEndDp)
+                        .width(windowMetrics.navRailWidthDp)
+                        .height(railHeight)
+                        .ahmuOrientationGlide("nav_bar")
+                        .graphicsLayer {
+                            val pNow = currentP()
+                            val navScale = lerp(1f, 0.86f, pNow)
+                            scaleX = navScale
+                            scaleY = navScale
+                            transformOrigin = TransformOrigin(0.75f, 0.5f)
+                            translationX = (72f * pNow).dp.toPx()
+                            alpha = (1f - pNow * 1.45f).coerceIn(0f, 1f)
+                        }
+
+                    if (effectiveGlass != GlassLevel.OFF) {
+                        LiquidSideTabs(
+                            selectedTabIndex = selectedIndex,
+                            onTabSelected = { idx -> activeTab = tabItems[idx].first },
+                            backdrop = navBackdrop,
+                            tabsCount = tabItems.size,
+                            isLightTheme = !isDark,
+                            modifier = railMod
+                        ) {
+                            tabItems.forEachIndexed { idx, (tab, label) ->
+                                val selected = idx == selectedIndex
+                                LiquidSideTab(
+                                    onClick = { activeTab = tab },
+                                    onLongClick = if (tab == MainTab.TODAY) {
+                                        {
+                                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            viewModel.syncAllNow(silent = false)
+                                        }
+                                    } else null
+                                ) {
+                                    Text(
+                                        text = label,
+                                        fontSize = railFontSize,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (selected) {
+                                            if (isDark) Color.White else Color(0xFF2563EB)
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurface
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        Box(
+                            modifier = railMod.ahmuLiquidGlass(
+                                backdrop = null,
+                                glassLevel = GlassLevel.OFF,
+                                shape = CircleShape,
+                                fallbackSurfaceColor = MaterialTheme.colorScheme.surface,
+                                isDark = isDark
+                            )
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 4.dp, vertical = 4.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                Text(
-                                    text = label,
-                                    fontSize = 12.5.sp,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (selected) {
-                                        if (isDark) Color.White else Color(0xFF2563EB)
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurface
+                                tabItems.forEach { (tab, label) ->
+                                    val selected = tab == activeTab
+                                    LiquidSideTab(
+                                        onClick = { activeTab = tab },
+                                        onLongClick = if (tab == MainTab.TODAY) {
+                                            {
+                                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                viewModel.syncAllNow(silent = false)
+                                            }
+                                        } else null
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            fontSize = railFontSize,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                        )
                                     }
-                                )
+                                }
                             }
                         }
                     }
                 } else {
-                    Box(
-                        modifier = navMod.ahmuLiquidGlass(
-                            backdrop = null,
-                            glassLevel = GlassLevel.OFF,
-                            shape = CircleShape,
-                            fallbackSurfaceColor = MaterialTheme.colorScheme.surface,
-                            isDark = isDark
-                        )
-                    ) {
-                        Row(modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)) {
-                            tabItems.forEach { (tab, label) ->
-                                val selected = tab == activeTab
+                    val navMod = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(vertical = 14.dp)
+                        .width(264.dp)
+                        .ahmuOrientationGlide("nav_bar")
+                        .graphicsLayer {
+                            val pNow = currentP()
+                            val navScale = lerp(1f, 0.86f, pNow)
+                            scaleX = navScale
+                            scaleY = navScale
+                            transformOrigin = TransformOrigin(0.5f, 0.75f)
+                            translationY = (72f * pNow).dp.toPx()
+                            alpha = (1f - pNow * 1.45f).coerceIn(0f, 1f)
+                        }
+
+                    if (effectiveGlass != GlassLevel.OFF) {
+                        LiquidBottomTabs(
+                            selectedTabIndex = selectedIndex,
+                            onTabSelected = { idx -> activeTab = tabItems[idx].first },
+                            backdrop = navBackdrop,
+                            tabsCount = tabItems.size,
+                            isLightTheme = !isDark,
+                            modifier = navMod
+                        ) {
+                            tabItems.forEachIndexed { idx, (tab, label) ->
+                                val selected = idx == selectedIndex
                                 LiquidBottomTab(
                                     onClick = { activeTab = tab },
                                     onLongClick = if (tab == MainTab.TODAY) {
@@ -705,9 +884,45 @@ fun AhmuAppRoot(
                                         text = label,
                                         fontSize = 12.5.sp,
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.padding(vertical = 6.dp)
+                                        color = if (selected) {
+                                            if (isDark) Color.White else Color(0xFF2563EB)
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurface
+                                        }
                                     )
+                                }
+                            }
+                        }
+                    } else {
+                        Box(
+                            modifier = navMod.ahmuLiquidGlass(
+                                backdrop = null,
+                                glassLevel = GlassLevel.OFF,
+                                shape = CircleShape,
+                                fallbackSurfaceColor = MaterialTheme.colorScheme.surface,
+                                isDark = isDark
+                            )
+                        ) {
+                            Row(modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)) {
+                                tabItems.forEach { (tab, label) ->
+                                    val selected = tab == activeTab
+                                    LiquidBottomTab(
+                                        onClick = { activeTab = tab },
+                                        onLongClick = if (tab == MainTab.TODAY) {
+                                            {
+                                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                viewModel.syncAllNow(silent = false)
+                                            }
+                                        } else null
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            fontSize = 12.5.sp,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.padding(vertical = 6.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -862,6 +1077,7 @@ fun AhmuAppRoot(
                                 effectiveGlass = effectiveGlass,
                                 onSetUseCustomBg = viewModel::setUseCustomBg,
                                 onSaveBackground = viewModel::setBackgroundSettings,
+                                onSaveLandscapeBackground = viewModel::setLandscapeBackgroundSettings,
                                 onBack = closeTopSub
                             )
                             SubRoute.SETTINGS_NOTIF_WIDGET -> SettingsNotifWidgetScreen(
@@ -1182,6 +1398,7 @@ fun AhmuAppRoot(
                 Text(text = msg, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
             }
         }
+    }
     }
 }
 

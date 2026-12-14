@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,8 +19,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -61,6 +64,8 @@ import com.haoan.ahmujw.ui.components.AhmuIcons
 import com.haoan.ahmujw.ui.components.GlassCard
 import com.haoan.ahmujw.ui.components.HomeTileKind
 import com.haoan.ahmujw.ui.components.HomeTileVectorIcon
+import com.haoan.ahmujw.ui.components.LocalAhmuWindowMetrics
+import com.haoan.ahmujw.ui.components.ahmuOrientationGlide
 import com.haoan.ahmujw.ui.components.isDarkPalette
 import com.haoan.ahmujw.ui.components.softBoxShadow
 import com.haoan.ahmujw.ui.state.MainTab
@@ -163,29 +168,78 @@ fun TodayScreen(
     } else null
 
     var calCountdownBounds by remember { mutableStateOf<Rect?>(null) }
+    val metrics = LocalAhmuWindowMetrics.current
 
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .statusBarsPadding(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 108.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        item {
+    val headerBlock: @Composable () -> Unit = {
+        val weekdayName = when (today.dayOfWeek.value) {
+            1 -> "周一"
+            2 -> "周二"
+            3 -> "周三"
+            4 -> "周四"
+            5 -> "周五"
+            6 -> "周六"
+            else -> "周日"
+        }
+        val semTitle = currentSemester?.let { "${it.year} ${it.season}" } ?: "离线课程表"
+        val moodSuffix = when {
+            sortedToday.isEmpty() -> "今日无课，开心万岁"
+            nextOrCurrent == null -> "今日课程已全部通关"
+            else -> "今日 ${sortedToday.size} 节课，加油冲"
+        }
+
+        if (metrics.isLandscape) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .ahmuOrientationGlide("today_head"),
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = "$weekdayName · 第 $weekNum 周",
+                    style = TextStyle(
+                        fontSize = if (metrics.isPhoneLandscape) 21.sp else 26.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.5).sp,
+                        color = headerInk,
+                        shadow = headerShadow
+                    )
+                )
+                Spacer(modifier = Modifier.weight(1f))
+                if (isStaleOver24h) {
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(AhmuColors.WarnAmberBg)
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = "超1天没刷新 · 长按「今日」同步",
+                            fontSize = 11.sp,
+                            color = if (isDark) AhmuColors.WarnAmberTextDark else AhmuColors.WarnAmberText,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                }
+                Text(
+                    text = "$semTitle · $moodSuffix",
+                    style = TextStyle(
+                        fontSize = 12.5.sp,
+                        color = headerSubInk,
+                        shadow = headerShadow
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .ahmuOrientationGlide("today_head"),
                 verticalAlignment = Alignment.Bottom
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    val weekdayName = when (today.dayOfWeek.value) {
-                        1 -> "周一"
-                        2 -> "周二"
-                        3 -> "周三"
-                        4 -> "周四"
-                        5 -> "周五"
-                        6 -> "周六"
-                        else -> "周日"
-                    }
                     Text(
                         text = "$weekdayName · 第 $weekNum 周",
                         style = TextStyle(
@@ -197,12 +251,6 @@ fun TodayScreen(
                         )
                     )
                     Spacer(modifier = Modifier.height(7.dp))
-                    val semTitle = currentSemester?.let { "${it.year} ${it.season}" } ?: "离线课程表"
-                    val moodSuffix = when {
-                        sortedToday.isEmpty() -> "今日无课，开心万岁"
-                        nextOrCurrent == null -> "今日课程已全部通关"
-                        else -> "今日 ${sortedToday.size} 节课，加油冲"
-                    }
                     Text(
                         text = "$semTitle · $moodSuffix",
                         style = TextStyle(
@@ -230,88 +278,89 @@ fun TodayScreen(
                 }
             }
         }
+    }
 
-        if (preferences.sessionExpired || preferences.userDisplayName.isBlank()) {
-            item {
-                GlassCard(
-                    backdrop = backdrop,
-                    glassLevel = effectiveGlass,
-                    themeMode = preferences.themeMode,
-                    useGlassOnCard = useGlassOnPage,
-                    cornerRadius = 18.dp,
-                    onClick = onReloginClick
+    val reloginBannerBlock: (@Composable () -> Unit)? = if (preferences.sessionExpired || preferences.userDisplayName.isBlank()) {
+        {
+            GlassCard(
+                backdrop = backdrop,
+                glassLevel = effectiveGlass,
+                themeMode = preferences.themeMode,
+                useGlassOnCard = useGlassOnPage,
+                cornerRadius = 18.dp,
+                onClick = onReloginClick
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
+                    Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .width(8.dp)
-                                .height(8.dp)
-                                .clip(CircleShape)
-                                .background(AhmuColors.AccentBlue)
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = if (preferences.sessionExpired) "登录过期啦，点这里重新登录一下" else "点击登录统一身份认证以同步个人课表",
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Icon(
-                            imageVector = AhmuIcons.ChevronRight,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                            .width(8.dp)
+                            .height(8.dp)
+                            .clip(CircleShape)
+                            .background(AhmuColors.AccentBlue)
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(
+                        text = if (preferences.sessionExpired) "登录过期啦，点这里重新登录一下" else "点击登录统一身份认证以同步个人课表",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Icon(
+                        imageVector = AhmuIcons.ChevronRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }
+    } else null
 
-        // Hero next/current class or fun free-day card (always carries signature prototype soft-blue gradient)
-        item {
-            val heroShape = RoundedCornerShape(24.dp)
-            val heroBorder = if (isDark) Color(0x3D60A5FA) else Color(0x282563EB)
-            val heroGlassWash = if (isDark) {
-                Brush.linearGradient(listOf(Color(0x241E3A8A), Color(0x42172554)))
-            } else {
-                Brush.linearGradient(listOf(Color(0x16FFFFFF), Color(0x52DBEAFE), Color(0x66C7D2FE)))
-            }
-            val heroSolidGradient = if (isDark) {
-                Brush.linearGradient(listOf(Color(0xFF171B24), Color(0xFF111C33)))
-            } else {
-                Brush.linearGradient(listOf(Color(0xFFFFFFFF), Color(0xFFEDF4FF), Color(0xFFE0EBFF)))
-            }
-            val heroModifier = Modifier
-                .fillMaxWidth()
-                .softBoxShadow(
-                    shape = heroShape,
-                    blurRadius = if (isDark) 20.dp else 26.dp,
-                    offsetY = if (isDark) 6.dp else 10.dp,
-                    color = if (isDark) Color.Black.copy(alpha = 0.32f) else Color(0xFF2563EB).copy(alpha = 0.085f)
-                )
-                .clip(heroShape)
-                .background(heroSolidGradient)
-                .border(1.dp, heroBorder, heroShape)
-                .let { m -> if (nextOrCurrent?.course != null) m.clickable { inspectedCourse = nextOrCurrent.course } else m }
+    val heroCardBlock: @Composable () -> Unit = {
+        val heroShape = RoundedCornerShape(24.dp)
+        val heroBorder = if (isDark) Color(0x3D60A5FA) else Color(0x282563EB)
+        val heroGlassWash = if (isDark) {
+            Brush.linearGradient(listOf(Color(0x241E3A8A), Color(0x42172554)))
+        } else {
+            Brush.linearGradient(listOf(Color(0x16FFFFFF), Color(0x52DBEAFE), Color(0x66C7D2FE)))
+        }
+        val heroSolidGradient = if (isDark) {
+            Brush.linearGradient(listOf(Color(0xFF171B24), Color(0xFF111C33)))
+        } else {
+            Brush.linearGradient(listOf(Color(0xFFFFFFFF), Color(0xFFEDF4FF), Color(0xFFE0EBFF)))
+        }
+        val heroModifier = Modifier
+            .fillMaxWidth()
+            .ahmuOrientationGlide("today_hero")
+            .softBoxShadow(
+                shape = heroShape,
+                blurRadius = if (isDark) 20.dp else 26.dp,
+                offsetY = if (isDark) 6.dp else 10.dp,
+                color = if (isDark) Color.Black.copy(alpha = 0.32f) else Color(0xFF2563EB).copy(alpha = 0.085f)
+            )
+            .clip(heroShape)
+            .background(heroSolidGradient)
+            .border(1.dp, heroBorder, heroShape)
+            .let { m -> if (nextOrCurrent?.course != null) m.clickable { inspectedCourse = nextOrCurrent.course } else m }
 
-            val heroContent: @Composable () -> Unit = {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .then(
-                            if (useGlassOnPage) {
-                                Modifier
-                                    .background(heroGlassWash)
-                                    .border(1.dp, heroBorder, heroShape)
-                            } else Modifier
-                        )
-                        .padding(18.dp)
-                ) {
+        val heroContent: @Composable () -> Unit = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(
+                        if (useGlassOnPage) {
+                            Modifier
+                                .background(heroGlassWash)
+                                .border(1.dp, heroBorder, heroShape)
+                        } else Modifier
+                    )
+                    .padding(if (metrics.isTabletLandscape) 20.dp else if (metrics.isPhoneLandscape) 14.dp else 18.dp)
+            ) {
                     if (nextOrCurrent == null) {
                         if (sortedToday.isEmpty()) {
                             val fp = FreeDayPrompts[freePromptIndex % FreeDayPrompts.size]
@@ -532,6 +581,7 @@ fun TodayScreen(
 
             if (useGlassOnPage) {
                 GlassCard(
+                    modifier = Modifier.ahmuOrientationGlide("today_hero"),
                     backdrop = backdrop,
                     glassLevel = effectiveGlass,
                     themeMode = preferences.themeMode,
@@ -546,27 +596,27 @@ fun TodayScreen(
                     heroContent()
                 }
             }
-        }
+    }
 
-        // Remaining today courses card
-        if (sortedToday.isNotEmpty()) {
-            item {
-                val nowTime = LocalTime.now()
-                val remainingCount = sortedToday.count { course ->
-                    val end = runCatching { LocalTime.parse(course.endTime.trim()) }.getOrNull()
-                    end == null || nowTime.isBefore(end)
-                }
-                GlassCard(
-                    backdrop = backdrop,
-                    glassLevel = effectiveGlass,
-                    themeMode = preferences.themeMode,
-                    useGlassOnCard = useGlassOnPage,
-                    cornerRadius = 22.dp
+    val remainingScheduleBlock: (@Composable () -> Unit)? = if (sortedToday.isNotEmpty()) {
+        {
+            val nowTime = LocalTime.now()
+            val remainingCount = sortedToday.count { course ->
+                val end = runCatching { LocalTime.parse(course.endTime.trim()) }.getOrNull()
+                end == null || nowTime.isBefore(end)
+            }
+            GlassCard(
+                modifier = Modifier.ahmuOrientationGlide("today_rest"),
+                backdrop = backdrop,
+                glassLevel = effectiveGlass,
+                themeMode = preferences.themeMode,
+                useGlassOnCard = useGlassOnPage,
+                cornerRadius = 22.dp
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(if (metrics.isTabletLandscape) 18.dp else 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
                         Text(
                             text = if (remainingCount > 0) "今日日程 · 还剩 $remainingCount 场" else "今日课程回顾",
                             fontSize = 14.sp,
@@ -626,76 +676,88 @@ fun TodayScreen(
                     }
                 }
             }
-        }
+    } else null
 
-        // 2x2 shortcut tiles (Slot 2 is an inert "敬请期待" card; Slot 4 is pure "考试安排")
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    HomeShortcutTile(
-                        title = "空教室查询",
-                        subtitle = "去哪自习不扑空",
-                        kind = HomeTileKind.EMPTY_ROOMS,
-                        backdrop = backdrop,
-                        effectiveGlass = effectiveGlass,
-                        preferences = preferences,
-                        useGlassOnPage = useGlassOnPage,
-                        modifier = Modifier
-                            .weight(1f)
-                            .alpha(if (hiddenSourceRoute == SubRoute.EMPTY_ROOMS) 0f else 1f),
-                        onClickWithBounds = { rect, content -> onNavigateSubWithBounds(SubRoute.EMPTY_ROOMS, rect, content) }
-                    )
-                    HomeShortcutTile(
-                        title = "更多功能",
-                        subtitle = "敬请期待 · 待开发",
-                        kind = HomeTileKind.COMING_SOON,
-                        backdrop = backdrop,
-                        effectiveGlass = effectiveGlass,
-                        preferences = preferences,
-                        useGlassOnPage = useGlassOnPage,
-                        modifier = Modifier.weight(1f),
-                        onClickWithBounds = null
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    HomeShortcutTile(
-                        title = "培养计划",
-                        subtitle = "离毕业还差几步",
-                        kind = HomeTileKind.PLAN,
-                        backdrop = backdrop,
-                        effectiveGlass = effectiveGlass,
-                        preferences = preferences,
-                        useGlassOnPage = useGlassOnPage,
-                        modifier = Modifier
-                            .weight(1f)
-                            .alpha(if (hiddenSourceRoute == SubRoute.STUDY_PLAN) 0f else 1f),
-                        onClickWithBounds = { rect, content -> onNavigateSubWithBounds(SubRoute.STUDY_PLAN, rect, content) }
-                    )
-                    HomeShortcutTile(
-                        title = "考试安排",
-                        subtitle = "校内期末 & 四六级",
-                        kind = HomeTileKind.EXAMS,
-                        backdrop = backdrop,
-                        effectiveGlass = effectiveGlass,
-                        preferences = preferences,
-                        useGlassOnPage = useGlassOnPage,
-                        modifier = Modifier
-                            .weight(1f)
-                            .alpha(if (hiddenSourceRoute == SubRoute.EXAMS_CALENDAR) 0f else 1f),
-                        onClickWithBounds = { rect, content -> onNavigateSubWithBounds(SubRoute.EXAMS_CALENDAR, rect, content) }
-                    )
-                }
+    val quickTilesBlock: @Composable () -> Unit = {
+        val tileGap = if (metrics.isTabletLandscape) 12.dp else if (metrics.isPhoneLandscape) 8.dp else 10.dp
+        val compactTile = metrics.isPhoneLandscape
+        val spaciousTile = metrics.isTabletLandscape
+        Column(
+            modifier = Modifier.ahmuOrientationGlide("today_quick"),
+            verticalArrangement = Arrangement.spacedBy(tileGap)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(tileGap)
+            ) {
+                HomeShortcutTile(
+                    title = "空教室查询",
+                    subtitle = "去哪自习不扑空",
+                    kind = HomeTileKind.EMPTY_ROOMS,
+                    backdrop = backdrop,
+                    effectiveGlass = effectiveGlass,
+                    preferences = preferences,
+                    useGlassOnPage = useGlassOnPage,
+                    compactHorizontal = compactTile,
+                    spaciousTablet = spaciousTile,
+                    modifier = Modifier
+                        .weight(1f)
+                        .alpha(if (hiddenSourceRoute == SubRoute.EMPTY_ROOMS) 0f else 1f),
+                    onClickWithBounds = { rect, content -> onNavigateSubWithBounds(SubRoute.EMPTY_ROOMS, rect, content) }
+                )
+                HomeShortcutTile(
+                    title = "更多功能",
+                    subtitle = "敬请期待 · 待开发",
+                    kind = HomeTileKind.COMING_SOON,
+                    backdrop = backdrop,
+                    effectiveGlass = effectiveGlass,
+                    preferences = preferences,
+                    useGlassOnPage = useGlassOnPage,
+                    compactHorizontal = compactTile,
+                    spaciousTablet = spaciousTile,
+                    modifier = Modifier.weight(1f),
+                    onClickWithBounds = null
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(tileGap)
+            ) {
+                HomeShortcutTile(
+                    title = "培养计划",
+                    subtitle = "离毕业还差几步",
+                    kind = HomeTileKind.PLAN,
+                    backdrop = backdrop,
+                    effectiveGlass = effectiveGlass,
+                    preferences = preferences,
+                    useGlassOnPage = useGlassOnPage,
+                    compactHorizontal = compactTile,
+                    spaciousTablet = spaciousTile,
+                    modifier = Modifier
+                        .weight(1f)
+                        .alpha(if (hiddenSourceRoute == SubRoute.STUDY_PLAN) 0f else 1f),
+                    onClickWithBounds = { rect, content -> onNavigateSubWithBounds(SubRoute.STUDY_PLAN, rect, content) }
+                )
+                HomeShortcutTile(
+                    title = "考试安排",
+                    subtitle = "校内期末 & 四六级",
+                    kind = HomeTileKind.EXAMS,
+                    backdrop = backdrop,
+                    effectiveGlass = effectiveGlass,
+                    preferences = preferences,
+                    useGlassOnPage = useGlassOnPage,
+                    compactHorizontal = compactTile,
+                    spaciousTablet = spaciousTile,
+                    modifier = Modifier
+                        .weight(1f)
+                        .alpha(if (hiddenSourceRoute == SubRoute.EXAMS_CALENDAR) 0f else 1f),
+                    onClickWithBounds = { rect, content -> onNavigateSubWithBounds(SubRoute.EXAMS_CALENDAR, rect, content) }
+                )
             }
         }
+    }
 
-        // Merged Flagship Card: This Week's School Calendar + Upcoming Countdowns
-        item {
+    val calendarCountdownsBlock: @Composable () -> Unit = {
             val bounds = remember(currentSemester, schoolCalendar, today) {
                 SchoolCalendarHelper.resolveBounds(currentSemester, schoolCalendar, today)
             }
@@ -768,7 +830,7 @@ fun TodayScreen(
             val selectedFg = if (isDark) Color(0xFF0F172A) else Color.White
 
             val mergedCardBody: @Composable () -> Unit = {
-                Column(modifier = Modifier.fillMaxWidth().padding(15.dp)) {
+                Column(modifier = Modifier.fillMaxWidth().padding(if (metrics.isTabletLandscape) 18.dp else 15.dp)) {
                     // Header: Title + Week Progress Pill + "完整月历 ›"
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -1105,7 +1167,7 @@ fun TodayScreen(
                                     }
                                 }
                             }
-                            activeCountdowns.take(2).forEach { (cd, days) ->
+                            activeCountdowns.take(if (metrics.isTabletLandscape) 3 else 2).forEach { (cd, days) ->
                                 val isUrgent = days in 0..7
                                 val pillBg = if (isUrgent) {
                                     AhmuColors.DangerRed.copy(alpha = if (isDark) 0.22f else 0.12f)
@@ -1173,6 +1235,7 @@ fun TodayScreen(
 
             GlassCard(
                 modifier = Modifier
+                    .ahmuOrientationGlide("today_cal")
                     .onGloballyPositioned { calCountdownBounds = it.boundsInRoot() }
                     .alpha(
                         if (hiddenSourceRoute == SubRoute.CALENDAR || hiddenSourceRoute == SubRoute.COUNTDOWNS) 0f else 1f
@@ -1185,6 +1248,66 @@ fun TodayScreen(
             ) {
                 mergedCardBody()
             }
+    }
+
+    if (metrics.isLandscape) {
+        val colGap = if (metrics.isPhoneLandscape) 10.dp else 15.dp
+        val stackGap = if (metrics.isPhoneLandscape) 10.dp else 14.dp
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .displayCutoutPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(
+                    start = 16.dp,
+                    end = metrics.navRailReservedEndDp + 16.dp,
+                    top = if (metrics.isPhoneLandscape) 8.dp else 14.dp,
+                    bottom = 20.dp
+                ),
+            verticalArrangement = Arrangement.spacedBy(stackGap)
+        ) {
+            headerBlock()
+            reloginBannerBlock?.invoke()
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(colGap),
+                verticalAlignment = Alignment.Top
+            ) {
+                Column(
+                    modifier = Modifier.weight(1.12f),
+                    verticalArrangement = Arrangement.spacedBy(stackGap)
+                ) {
+                    heroCardBlock()
+                    remainingScheduleBlock?.invoke()
+                    quickTilesBlock()
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(stackGap)
+                ) {
+                    calendarCountdownsBlock()
+                }
+            }
+        }
+    } else {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 108.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            item { headerBlock() }
+            if (reloginBannerBlock != null) {
+                item { reloginBannerBlock() }
+            }
+            item { heroCardBlock() }
+            if (remainingScheduleBlock != null) {
+                item { remainingScheduleBlock() }
+            }
+            item { quickTilesBlock() }
+            item { calendarCountdownsBlock() }
         }
     }
 
@@ -1342,36 +1465,72 @@ private fun HomeShortcutTile(
     effectiveGlass: GlassLevel,
     preferences: AppPreferences,
     useGlassOnPage: Boolean,
+    compactHorizontal: Boolean = false,
+    spaciousTablet: Boolean = false,
     modifier: Modifier = Modifier,
     onClickWithBounds: ((Rect?, @Composable () -> Unit) -> Unit)?
 ) {
     var bounds by remember { mutableStateOf<Rect?>(null) }
 
     val tileBody: @Composable () -> Unit = {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            HomeTileVectorIcon(kind = kind)
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = title,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface.copy(
-                        alpha = if (onClickWithBounds == null) 0.70f else 1f
+        if (compactHorizontal) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 11.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(9.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                HomeTileVectorIcon(kind = kind)
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Text(
+                        text = title,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface.copy(
+                            alpha = if (onClickWithBounds == null) 0.70f else 1f
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = subtitle,
+                        fontSize = 10.5.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(
+                        horizontal = if (spaciousTablet) 17.dp else 14.dp,
+                        vertical = if (spaciousTablet) 17.dp else 14.dp
                     ),
-                    maxLines = 1
-                )
-                Text(
-                    text = subtitle,
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                verticalArrangement = Arrangement.spacedBy(if (spaciousTablet) 10.dp else 8.dp)
+            ) {
+                HomeTileVectorIcon(kind = kind)
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = title,
+                        fontSize = if (spaciousTablet) 14.5.sp else 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface.copy(
+                            alpha = if (onClickWithBounds == null) 0.70f else 1f
+                        ),
+                        maxLines = 1
+                    )
+                    Text(
+                        text = subtitle,
+                        fontSize = if (spaciousTablet) 11.5.sp else 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
     }

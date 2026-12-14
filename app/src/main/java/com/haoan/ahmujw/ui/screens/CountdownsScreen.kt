@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -52,6 +53,7 @@ import com.haoan.ahmujw.domain.model.GlassLevel
 import com.haoan.ahmujw.ui.components.AhmuFrostedBottomSheet
 import com.haoan.ahmujw.ui.components.AhmuIcons
 import com.haoan.ahmujw.ui.components.GlassCircleButton
+import com.haoan.ahmujw.ui.components.LocalAhmuWindowMetrics
 import com.haoan.ahmujw.ui.components.SheetHighlightPill
 import com.haoan.ahmujw.ui.components.SheetPrimaryActionButton
 import com.haoan.ahmujw.ui.components.isDarkPalette
@@ -87,6 +89,7 @@ fun CountdownsScreen(
 
     val today = remember { LocalDate.now() }
     val isDark = isDarkPalette(preferences.themeMode)
+    val metrics = LocalAhmuWindowMetrics.current
     val scheduleGreen = if (isDark) Color(0xFF34D399) else Color(0xFF059669)
 
     val sortedCountdowns = remember(preferences.countdowns, today) {
@@ -125,8 +128,11 @@ fun CountdownsScreen(
             }
         }
     ) { topInset ->
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (metrics.isLandscape) Modifier.widthIn(max = 760.dp) else Modifier),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topInset + 6.dp, bottom = 36.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -342,6 +348,7 @@ fun CountdownsScreen(
                     }
                 }
             }
+        }
         }
     }
 

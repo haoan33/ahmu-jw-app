@@ -65,6 +65,7 @@ import com.haoan.ahmujw.ui.components.AhmuIcons
 import com.haoan.ahmujw.ui.components.GlassCard
 import com.haoan.ahmujw.ui.components.GlassCircleButton
 import com.haoan.ahmujw.ui.components.LiquidGlassPillButton
+import com.haoan.ahmujw.ui.components.LocalAhmuWindowMetrics
 import com.haoan.ahmujw.ui.components.isDarkPalette
 import com.haoan.ahmujw.ui.components.softBoxShadow
 import com.haoan.ahmujw.ui.components.softCardSurface
@@ -356,14 +357,47 @@ fun EmptyRoomsScreen(
                     }
                 }
             } else {
+                val metrics = LocalAhmuWindowMetrics.current
                 val displayedRooms = if (fullListReady) filteredRooms else filteredRooms.take(6)
-                items(displayedRooms, key = { it.roomId.ifBlank { it.roomName } }) { room ->
-                    Box(modifier = Modifier.padding(horizontal = 16.dp)) {
-                        RoomOccupancyCard(
-                            room = room,
-                            units = preferences.dailyUnits.coerceIn(10, 14),
-                            isDark = isDark
-                        )
+                if (metrics.isLandscape) {
+                    val roomRows = displayedRooms.chunked(2)
+                    items(roomRows, key = { row -> row.joinToString("_") { it.roomId.ifBlank { it.roomName } } }) { pair ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            Box(modifier = Modifier.weight(1f)) {
+                                RoomOccupancyCard(
+                                    room = pair[0],
+                                    units = preferences.dailyUnits.coerceIn(10, 14),
+                                    isDark = isDark
+                                )
+                            }
+                            if (pair.size > 1) {
+                                Box(modifier = Modifier.weight(1f)) {
+                                    RoomOccupancyCard(
+                                        room = pair[1],
+                                        units = preferences.dailyUnits.coerceIn(10, 14),
+                                        isDark = isDark
+                                    )
+                                }
+                            } else {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
+                        }
+                    }
+                } else {
+                    items(displayedRooms, key = { it.roomId.ifBlank { it.roomName } }) { room ->
+                        Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                            RoomOccupancyCard(
+                                room = room,
+                                units = preferences.dailyUnits.coerceIn(10, 14),
+                                isDark = isDark
+                            )
+                        }
                     }
                 }
             }

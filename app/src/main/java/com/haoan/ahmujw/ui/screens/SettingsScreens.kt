@@ -80,6 +80,8 @@ import com.haoan.ahmujw.ui.widget.WidgetDataLoader
 import kotlin.math.roundToInt
 import com.haoan.ahmujw.ui.components.AhmuFrostedBottomSheet
 import com.haoan.ahmujw.ui.components.AhmuIcons
+import com.haoan.ahmujw.ui.components.LandscapeBgFit
+import com.haoan.ahmujw.ui.components.LocalAhmuWindowMetrics
 import com.haoan.ahmujw.ui.components.SheetHighlightPill
 import com.haoan.ahmujw.ui.components.SheetPrimaryActionButton
 import com.haoan.ahmujw.ui.components.isDarkPalette
@@ -111,14 +113,18 @@ fun SettingsHomeScreen(
     onBack: () -> Unit
 ) {
     val isDark = isDarkPalette(preferences.themeMode)
+    val metrics = LocalAhmuWindowMetrics.current
     SubpageScaffold(
         title = "设置",
         preferences = preferences,
         effectiveGlass = effectiveGlass,
         onBack = onBack
     ) { topInset ->
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (metrics.isLandscape) Modifier.widthIn(max = 680.dp) else Modifier),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topInset + 4.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -309,6 +315,7 @@ fun SettingsHomeScreen(
                     onClick = { onNavigateSub(SubRoute.SETTINGS_NOTIF_WIDGET) }
                 )
             }
+        }
         }
     }
 }
@@ -1753,6 +1760,7 @@ fun SettingsBellsScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsBackgroundScreen(
     preferences: AppPreferences,
@@ -1760,10 +1768,15 @@ fun SettingsBackgroundScreen(
     effectiveGlass: GlassLevel,
     onSetUseCustomBg: (Boolean) -> Unit,
     onSaveBackground: (String, Float, Float, Set<String>) -> Unit,
+    onSaveLandscapeBackground: (fit: String, landscapeUri: String) -> Unit = { _, _ -> },
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
     val isDark = isDarkPalette(preferences.themeMode)
+    val metrics = LocalAhmuWindowMetrics.current
+    val activeFit = remember(preferences.landscapeBgFit) {
+        LandscapeBgFit.fromKey(preferences.landscapeBgFit)
+    }
     val mediaPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri: Uri? ->
@@ -1798,6 +1811,30 @@ fun SettingsBackgroundScreen(
         }
     }
 
+    val landscapeMediaPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+            onSetUseCustomBg(true)
+            onSaveLandscapeBackground(LandscapeBgFit.SEPARATE_IMAGE.storageKey, uri.toString())
+        }
+    }
+
+    val landscapeLegacyPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            onSetUseCustomBg(true)
+            onSaveLandscapeBackground(LandscapeBgFit.SEPARATE_IMAGE.storageKey, uri.toString())
+        }
+    }
+
     val pagesList = listOf(
         "today" to "今日",
         "schedule" to "课表",
@@ -1811,8 +1848,11 @@ fun SettingsBackgroundScreen(
         effectiveGlass = effectiveGlass,
         onBack = onBack
     ) { topInset ->
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (metrics.isLandscape) Modifier.widthIn(max = 680.dp) else Modifier),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topInset + 4.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -1872,6 +1912,66 @@ fun SettingsBackgroundScreen(
                                 onSaveBackground("", 1.0f, 0.85f, preferences.bgEnabledPages)
                             }) {
                                 Text("清除")
+                            }
+                        }
+                    }
+                }
+
+                // Landscape adaptation for vertical custom wallpaper
+                item {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .softCardSurface(cornerRadius = 18.dp, isDark = isDark)
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = "横屏适配方式",
+                            fontSize = 14.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            LandscapeBgFit.entries.forEach { fit ->
+                                FilterPillChip(
+                                    label = fit.label,
+                                    selected = activeFit == fit,
+                                    onClick = {
+                                        onSaveLandscapeBackground(fit.storageKey, preferences.customLandscapeBgUri)
+                                    }
+                                )
+                            }
+                        }
+                        if (activeFit == LandscapeBgFit.SEPARATE_IMAGE) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Button(
+                                    onClick = {
+                                        runCatching {
+                                            landscapeMediaPicker.launch(
+                                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                            )
+                                        }.onFailure {
+                                            runCatching { landscapeLegacyPicker.launch("image/*") }
+                                        }
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text(if (preferences.customLandscapeBgUri.isBlank()) "选择横屏图片" else "更换横屏图片")
+                                }
+                                if (preferences.customLandscapeBgUri.isNotBlank()) {
+                                    OutlinedButton(onClick = {
+                                        onSaveLandscapeBackground(LandscapeBgFit.SEPARATE_IMAGE.storageKey, "")
+                                    }) {
+                                        Text("清除")
+                                    }
+                                }
                             }
                         }
                     }
@@ -1986,6 +2086,7 @@ fun SettingsBackgroundScreen(
                 }
             }
         }
+        }
     }
 }
 
@@ -2000,6 +2101,7 @@ fun ElectiveStatusScreen(
     onBack: () -> Unit
 ) {
     LaunchedEffect(Unit) { onEnterScreen() }
+    val metrics = LocalAhmuWindowMetrics.current
 
     SubpageScaffold(
         title = "选课开放状态",
@@ -2007,10 +2109,16 @@ fun ElectiveStatusScreen(
         effectiveGlass = effectiveGlass,
         onBack = onBack
     ) { topInset ->
-        Box(modifier = Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, bottom = 16.dp, top = topInset + 6.dp)) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(start = 16.dp, end = 16.dp, bottom = 16.dp, top = topInset + 6.dp),
+            contentAlignment = Alignment.TopCenter
+        ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .then(if (metrics.isLandscape) Modifier.widthIn(max = 680.dp) else Modifier)
                     .softCardSurface(cornerRadius = 22.dp, isDark = isDarkPalette(preferences.themeMode))
                     .padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)

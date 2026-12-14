@@ -14,15 +14,20 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,6 +48,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
@@ -73,6 +79,7 @@ fun AhmuFrostedBottomSheet(
     val density = LocalDensity.current
     val progress = remember { Animatable(initialValue = 0f) }
     var sheetHeightPx by remember { mutableFloatStateOf(0f) }
+    var sheetWidthPx by remember { mutableFloatStateOf(0f) }
     var isDismissing by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
@@ -120,74 +127,150 @@ fun AhmuFrostedBottomSheet(
             }
         }
 
+        val config = LocalConfiguration.current
+        val isLandscape = config.screenWidthDp > config.screenHeightDp && config.screenWidthDp >= 520
         val skirtPx = with(density) { SheetOvershootSkirtDp.toPx() }
         val fallbackTravelPx = with(density) { 420.dp.toPx() }
-        val sheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
         val sheetBg = if (isDark) Color(0xDF131722) else Color(0xDFF4F6FA)
         val borderColor = if (isDark) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.75f)
         val handleColor = if (isDark) Color.White.copy(alpha = 0.24f) else Color(0xFF94A3B8).copy(alpha = 0.45f)
         val scrimMaxAlpha = if (isDark) 0.42f else 0.22f
 
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .drawBehind {
-                    val a = scrimMaxAlpha * progress.value.coerceIn(0f, 1f)
-                    if (a > 0.001f) {
-                        drawRect(Color.Black.copy(alpha = a))
-                    }
-                }
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = ::dismissWithAnimation
-                ),
-            contentAlignment = Alignment.BottomCenter
-        ) {
-            Column(
+        if (isLandscape) {
+            // Landscape: Floating rounded frosted-glass card springing smoothly out from the LEFT edge
+            val leftCardShape = RoundedCornerShape(26.dp)
+            val maxCardWidth = if (config.screenHeightDp >= 520) 396.dp else 336.dp
+            val edgeInsetPx = with(density) { 28.dp.toPx() }
+
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .onSizeChanged { sheetHeightPx = it.height.toFloat() }
-                    .graphicsLayer {
-                        val p = progress.value
-                        val visibleHeightPx = if (sheetHeightPx > skirtPx + 1f) {
-                            sheetHeightPx - skirtPx
-                        } else {
-                            fallbackTravelPx
+                    .fillMaxSize()
+                    .drawBehind {
+                        val a = scrimMaxAlpha * progress.value.coerceIn(0f, 1f)
+                        if (a > 0.001f) {
+                            drawRect(Color.Black.copy(alpha = a))
                         }
-                        // Resting position shifts down by skirtPx so the hidden bottom skirt extends
-                        // below the screen edge and stays solid during upward spring overshoot (p > 1f).
-                        translationY = (1f - p) * visibleHeightPx + skirtPx
                     }
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
-                        onClick = {}
+                        onClick = ::dismissWithAnimation
                     )
-                    .softBoxShadow(
-                        shape = sheetShape,
-                        blurRadius = 32.dp,
-                        offsetY = (-6).dp,
-                        color = if (isDark) Color.Black.copy(alpha = 0.45f) else Color(0xFF0F172A).copy(alpha = 0.12f)
-                    )
-                    .clip(sheetShape)
-                    .background(sheetBg)
-                    .border(1.dp, borderColor, sheetShape)
+                    .statusBarsPadding()
                     .navigationBarsPadding()
+                    .displayCutoutPadding()
                     .imePadding()
-                    .padding(start = 22.dp, end = 22.dp, top = 12.dp, bottom = 12.dp + SheetOvershootSkirtDp)
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                contentAlignment = Alignment.CenterStart
             ) {
                 Box(
                     modifier = Modifier
-                        .align(Alignment.CenterHorizontally)
-                        .width(38.dp)
-                        .height(4.dp)
-                        .clip(CircleShape)
-                        .background(handleColor)
-                )
-                Spacer(modifier = Modifier.height(14.dp))
-                content(::dismissWithAnimation)
-                Spacer(modifier = Modifier.height(8.dp))
+                        .widthIn(min = 296.dp, max = maxCardWidth)
+                        .fillMaxWidth(0.46f)
+                        .onSizeChanged { sheetWidthPx = it.width.toFloat() }
+                        .graphicsLayer {
+                            val p = progress.value
+                            val travelPx = (if (sheetWidthPx > 1f) sheetWidthPx else fallbackTravelPx) + edgeInsetPx
+                            translationX = -(1f - p) * travelPx
+                            alpha = (p * 1.4f).coerceIn(0f, 1f)
+                        }
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = {}
+                        )
+                        .softBoxShadow(
+                            shape = leftCardShape,
+                            blurRadius = 32.dp,
+                            offsetY = 8.dp,
+                            color = if (isDark) Color.Black.copy(alpha = 0.46f) else Color(0xFF0F172A).copy(alpha = 0.14f)
+                        )
+                        .clip(leftCardShape)
+                        .background(sheetBg)
+                        .border(1.dp, borderColor, leftCardShape)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .padding(start = 20.dp, end = 26.dp, top = 18.dp, bottom = 18.dp)
+                    ) {
+                        content(::dismissWithAnimation)
+                    }
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .padding(end = 8.dp)
+                            .width(4.dp)
+                            .height(38.dp)
+                            .clip(CircleShape)
+                            .background(handleColor)
+                    )
+                }
+            }
+        } else {
+            val sheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .drawBehind {
+                        val a = scrimMaxAlpha * progress.value.coerceIn(0f, 1f)
+                        if (a > 0.001f) {
+                            drawRect(Color.Black.copy(alpha = a))
+                        }
+                    }
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = ::dismissWithAnimation
+                    ),
+                contentAlignment = Alignment.BottomCenter
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onSizeChanged { sheetHeightPx = it.height.toFloat() }
+                        .graphicsLayer {
+                            val p = progress.value
+                            val visibleHeightPx = if (sheetHeightPx > skirtPx + 1f) {
+                                sheetHeightPx - skirtPx
+                            } else {
+                                fallbackTravelPx
+                            }
+                            // Resting position shifts down by skirtPx so the hidden bottom skirt extends
+                            // below the screen edge and stays solid during upward spring overshoot (p > 1f).
+                            translationY = (1f - p) * visibleHeightPx + skirtPx
+                        }
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = {}
+                        )
+                        .softBoxShadow(
+                            shape = sheetShape,
+                            blurRadius = 32.dp,
+                            offsetY = (-6).dp,
+                            color = if (isDark) Color.Black.copy(alpha = 0.45f) else Color(0xFF0F172A).copy(alpha = 0.12f)
+                        )
+                        .clip(sheetShape)
+                        .background(sheetBg)
+                        .border(1.dp, borderColor, sheetShape)
+                        .navigationBarsPadding()
+                        .imePadding()
+                        .padding(start = 22.dp, end = 22.dp, top = 12.dp, bottom = 12.dp + SheetOvershootSkirtDp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.CenterHorizontally)
+                            .width(38.dp)
+                            .height(4.dp)
+                            .clip(CircleShape)
+                            .background(handleColor)
+                    )
+                    Spacer(modifier = Modifier.height(14.dp))
+                    content(::dismissWithAnimation)
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
             }
         }
     }

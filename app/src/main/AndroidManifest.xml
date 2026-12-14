@@ -19,6 +19,7 @@
         android:theme="@style/Theme.AhmuJwApp">
         <activity
             android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"
             android:exported="true"
             android:theme="@style/Theme.AhmuJwApp"
             android:windowSoftInputMode="adjustResize">

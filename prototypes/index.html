@@ -163,14 +163,78 @@
     align-items: start;
     justify-content: center;
   }
+  .studio-split.landscape-stage {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    gap: 24px;
+  }
+  .studio-split.landscape-stage .guide-col {
+    max-width: 980px;
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    align-items: start;
+  }
   @media (max-width: 980px) {
     .studio-split { grid-template-columns: 1fr; justify-items: center; }
+    .studio-split.landscape-stage .guide-col { grid-template-columns: 1fr; }
+  }
+
+  .device-stage-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    max-width: 100%;
+  }
+  .device-quick-bar {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+    padding: 5px 8px;
+    border-radius: 999px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: var(--card-shadow);
+  }
+  .device-quick-bar .dq-tag {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--ink-3);
+    padding: 0 6px 0 8px;
+  }
+  .device-quick-bar button {
+    border: none;
+    background: transparent;
+    color: var(--ink-2);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 6px 12px;
+    border-radius: 999px;
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 0.2s var(--ease-ios);
+  }
+  .device-quick-bar button:hover { color: var(--ink); background: var(--surface-2); }
+  .device-quick-bar button.active {
+    background: var(--ink);
+    color: var(--surface);
+    box-shadow: 0 3px 10px rgba(15, 23, 42, 0.14);
+  }
+  .device-meta-hint {
+    font-size: 11.5px;
+    color: var(--ink-2);
+    text-align: center;
   }
 
   .phone-shell {
     position: relative;
     width: 374px;
     height: 828px;
+    max-width: calc(100vw - 32px);
     background: var(--phone-bg);
     border: 9px solid var(--phone-frame);
     border-radius: 46px;
@@ -180,20 +244,70 @@
     flex-direction: column;
     transition: width 0.36s var(--spring), height 0.36s var(--spring), border-radius 0.36s var(--spring);
   }
-  .phone-shell.tablet { width: 680px; height: 760px; border-radius: 30px; }
+  .phone-shell.device-phone-portrait { width: 374px; height: 828px; border-radius: 46px; }
+  .phone-shell.device-phone-landscape { width: 820px; height: 386px; border-radius: 40px; }
+  .phone-shell.device-tablet-portrait { width: 520px; height: 760px; border-radius: 30px; }
+  .phone-shell.device-tablet-landscape { width: 960px; height: 640px; border-radius: 28px; }
+  .phone-shell.device-tablet-portrait .punch-hole,
+  .phone-shell.device-tablet-landscape .punch-hole { display: none; }
+  .phone-shell.device-phone-landscape .punch-hole {
+    top: 50%;
+    left: 11px;
+    transform: translateY(-50%);
+  }
 
   .phone-wallpaper {
     position: absolute;
     inset: 0;
     z-index: 0;
-    background-size: cover;
-    background-position: center;
+    overflow: hidden;
     opacity: 0;
     transition: opacity 0.35s ease;
     pointer-events: none;
   }
   .phone-wallpaper.active { opacity: 1; }
-  .phone-wallpaper-scrim { position: absolute; inset: 0; background: rgba(248, 250, 252, 0.18); }
+  .wp-ambient {
+    position: absolute;
+    inset: -28px;
+    background-size: cover;
+    background-position: center;
+    filter: blur(28px) saturate(140%) brightness(0.96);
+    transform: scale(1.08);
+    opacity: 0;
+    transition: opacity 0.42s ease, transform 0.52s var(--ease-ios);
+  }
+  [data-theme="dark"] .wp-ambient { filter: blur(28px) saturate(125%) brightness(0.68); }
+  .wp-ambient.show { opacity: 1; }
+  .wp-main {
+    position: absolute;
+    inset: 0;
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    transition: transform 0.5s var(--ease-ios), opacity 0.38s ease;
+  }
+  .wp-portrait-wrap {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.4s ease, transform 0.5s var(--ease-ios);
+  }
+  .wp-portrait-wrap.show { opacity: 1; }
+  /* Feather the portrait image's OWN left/right edges so it melts seamlessly into the blurred ambient backdrop with zero seam */
+  .wp-portrait-img {
+    height: 100%;
+    width: auto;
+    max-width: 100%;
+    display: block;
+    object-fit: contain;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0,0,0,0.45) 10%, #000 24%, #000 76%, rgba(0,0,0,0.45) 90%, transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0%, rgba(0,0,0,0.45) 10%, #000 24%, #000 76%, rgba(0,0,0,0.45) 90%, transparent 100%);
+  }
+  .phone-wallpaper-scrim { position: absolute; inset: 0; background: rgba(248, 250, 252, 0.16); transition: background 0.3s ease; }
   [data-theme="dark"] .phone-wallpaper-scrim { background: rgba(9, 11, 16, 0.42); }
 
   .punch-hole {
@@ -745,8 +859,14 @@
     white-space: nowrap;
     font-family: inherit;
     user-select: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
     transition: transform 0.3s var(--spring), background 0.2s ease, color 0.18s ease;
   }
+  .float-nav button .nav-ico { display: none; width: 18px; height: 18px; flex-shrink: 0; }
+  .float-nav button .nav-lbl { line-height: 1.1; }
   .float-nav button:active { transform: scale(0.90); }
   .float-nav button.active {
     background: var(--surface);
@@ -755,6 +875,438 @@
   }
   [data-theme="dark"] .float-nav button.active { background: rgba(255, 255, 255, 0.14); color: #fff; }
   .float-nav button.long-pressing { transform: scale(1.09); color: var(--accent); }
+
+  /* =========================================================
+     LANDSCAPE ADAPTIVE LAYOUT (Tablet Landscape & Phone Landscape)
+     Portrait keeps exact phone layout; Landscape moves nav to right vertical rail
+     & switches pages to balanced multi-column layouts.
+     ========================================================= */
+  .phone-shell.is-landscape .status-bar {
+    height: 26px;
+    padding: 6px 20px 0;
+    font-size: 11px;
+  }
+  .phone-shell.device-phone-landscape .status-bar {
+    height: 24px;
+    padding: 5px 26px 0;
+  }
+
+  .phone-shell.is-landscape .notice-pill {
+    margin: 4px 90px 0 20px;
+  }
+  .phone-shell.device-phone-landscape .notice-pill {
+    margin: 4px 76px 0 26px;
+    padding: 6px 12px;
+  }
+
+  .phone-shell.is-landscape .screen-layer {
+    padding: 12px 86px 18px 20px;
+  }
+  .phone-shell.device-phone-landscape .screen-layer {
+    padding: 6px 72px 16px 26px;
+  }
+
+  .phone-shell.is-landscape .sub-overlay {
+    padding: 12px 24px 28px;
+  }
+  .phone-shell.device-phone-landscape .sub-overlay {
+    padding: 8px 26px 20px;
+  }
+
+  /* Right-Edge Vertical Floating Liquid Glass Rail (Default: pure text matching bottom bar; optional .rail-with-icons) */
+  .phone-shell.is-landscape .float-nav-wrap {
+    top: 50%;
+    right: 14px;
+    left: auto;
+    bottom: auto;
+    transform: translateY(-50%);
+    flex-direction: column;
+    align-items: center;
+  }
+  .phone-shell.device-phone-landscape .float-nav-wrap {
+    right: 10px;
+  }
+  .phone-shell.is-landscape .float-nav {
+    flex-direction: column;
+    gap: 6px;
+    padding: 7px 6px;
+    border-radius: 999px;
+  }
+  .phone-shell.device-phone-landscape .float-nav {
+    gap: 4px;
+    padding: 5px;
+    border-radius: 999px;
+  }
+  .phone-shell.is-landscape .float-nav button {
+    flex-direction: column;
+    width: 50px;
+    height: 44px;
+    padding: 0 4px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    gap: 2px;
+  }
+  .phone-shell.is-landscape .float-nav button .nav-ico {
+    display: none;
+  }
+  .phone-shell.is-landscape.rail-with-icons .float-nav {
+    border-radius: 28px;
+  }
+  .phone-shell.is-landscape.rail-with-icons .float-nav button {
+    width: 54px;
+    height: 54px;
+    border-radius: 20px;
+    font-size: 10.5px;
+    gap: 3px;
+  }
+  .phone-shell.is-landscape.rail-with-icons .float-nav button .nav-ico {
+    display: block;
+    width: 19px;
+    height: 19px;
+  }
+  .phone-shell.device-phone-landscape .float-nav button {
+    width: 46px;
+    height: 38px;
+    padding: 0 2px;
+    border-radius: 999px;
+    font-size: 11.5px;
+  }
+  .phone-shell.device-phone-landscape.rail-with-icons .float-nav {
+    border-radius: 22px;
+  }
+  .phone-shell.device-phone-landscape.rail-with-icons .float-nav button {
+    width: 48px;
+    height: 46px;
+    border-radius: 15px;
+    font-size: 9.5px;
+    gap: 2px;
+  }
+  .phone-shell.device-phone-landscape.rail-with-icons .float-nav button .nav-ico {
+    width: 16px;
+    height: 16px;
+  }
+
+  /* Mine logout FAB in landscape: neatly placed left of the right rail */
+  .phone-shell.is-landscape .mine-fab-logout {
+    right: 88px;
+    bottom: 18px;
+  }
+  .phone-shell.device-phone-landscape .mine-fab-logout {
+    right: 74px;
+    bottom: 12px;
+    width: 38px;
+    height: 38px;
+  }
+
+  /* Compact single-row page header in landscape */
+  .phone-shell.is-landscape .page-head {
+    margin-bottom: 12px;
+    padding: 0 2px;
+  }
+  .phone-shell.device-phone-landscape .page-head {
+    margin-bottom: 8px;
+  }
+  .phone-shell.is-landscape .page-head-inline {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .phone-shell.is-landscape .page-h1 { font-size: 23px; }
+  .phone-shell.device-phone-landscape .page-h1 { font-size: 17.5px; }
+  .phone-shell.device-phone-landscape .page-sub { font-size: 11px; margin-top: 1px; }
+
+  /* 1) TODAY PAGE — Landscape 2-Column Bento Dashboard */
+  .today-land-grid { display: block; }
+  .today-col-main, .today-col-side { min-width: 0; }
+  .phone-shell.is-landscape .today-land-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+    gap: 15px;
+    align-items: stretch;
+  }
+  .phone-shell.device-tablet-landscape .today-land-grid {
+    min-height: 526px;
+  }
+  .phone-shell.device-tablet-landscape .today-col-main {
+    display: flex;
+    flex-direction: column;
+    gap: 13px;
+  }
+  .phone-shell.device-tablet-landscape .today-col-main .hero-card {
+    margin-bottom: 0;
+    padding: 20px 21px;
+  }
+  .phone-shell.device-tablet-landscape .today-col-main .card {
+    margin-top: 0;
+    padding: 16px 19px;
+  }
+  .phone-shell.device-tablet-landscape .today-col-main .quick-2x2 {
+    margin-top: 0;
+    gap: 12px;
+    flex: 1;
+    align-content: stretch;
+  }
+  .phone-shell.device-tablet-landscape .q-tile {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: space-between;
+    padding: 16px 17px;
+    border-radius: 22px;
+    gap: 10px;
+  }
+  .phone-shell.device-tablet-landscape .q-title { font-size: 14.5px; }
+  .phone-shell.device-tablet-landscape .q-sub { font-size: 11.5px; margin-top: 2px; }
+  .phone-shell.device-tablet-landscape .today-col-side {
+    display: flex;
+    flex-direction: column;
+  }
+  .phone-shell.device-tablet-landscape .today-col-side .cal-card {
+    margin-top: 0;
+    flex: 1;
+    padding: 18px 19px 16px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .phone-shell.device-tablet-landscape .cal-strip-cell {
+    padding: 9px 2px 8px;
+    border-radius: 14px;
+    gap: 3px;
+  }
+  .phone-shell.device-tablet-landscape .cal-num { font-size: 14.5px; }
+  .phone-shell.device-tablet-landscape .cal-day-brief { padding: 11px 13px; margin-top: 12px; }
+  .phone-shell.device-tablet-landscape .cal-cd-section { margin-top: 14px; padding-top: 12px; }
+  .phone-shell.device-tablet-landscape .cal-cd-row { padding: 8px 9px; margin: 0 -9px; }
+
+  .phone-shell.device-phone-landscape .today-land-grid {
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+    gap: 10px;
+    align-items: start;
+  }
+  .phone-shell.device-phone-landscape .today-col-side .cal-card { margin-top: 0; }
+  .phone-shell.device-phone-landscape .today-col-main .hero-card {
+    padding: 12px 13px;
+    border-radius: 20px;
+    margin-bottom: 8px;
+  }
+  .phone-shell.device-phone-landscape .quick-2x2 {
+    margin-top: 8px;
+    gap: 8px;
+  }
+  /* Compact horizontal quick tiles ONLY on short Phone Landscape */
+  .phone-shell.device-phone-landscape .q-tile {
+    flex-direction: row;
+    align-items: center;
+    padding: 9px 10px;
+    gap: 8px;
+    border-radius: 15px;
+  }
+  .phone-shell.device-phone-landscape .q-tile-text { min-width: 0; }
+  .phone-shell.device-phone-landscape .q-svg { width: 28px; height: 28px; flex-shrink: 0; }
+  .phone-shell.device-phone-landscape .q-svg svg { width: 28px; height: 28px; }
+  .phone-shell.device-phone-landscape .q-title { font-size: 12.5px; }
+  .phone-shell.device-phone-landscape .q-sub { font-size: 10px; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .phone-shell.device-phone-landscape .card { padding: 11px 13px; border-radius: 18px; }
+  .phone-shell.device-phone-landscape .cal-card { padding: 11px 12px 10px; border-radius: 18px; }
+  .phone-shell.device-phone-landscape .cal-strip-cell { padding: 4px 1px; border-radius: 10px; }
+  .phone-shell.device-phone-landscape .cal-num { font-size: 12px; }
+  .phone-shell.device-phone-landscape .cal-day-brief { padding: 7px 9px; margin-top: 7px; }
+  .phone-shell.device-phone-landscape .cal-cd-section { margin-top: 8px; padding-top: 7px; }
+  .phone-shell.device-phone-landscape .cal-cd-row { padding: 4.5px 6px; margin: 0 -6px; }
+
+  /* 2) SCHEDULE PAGE — Landscape Wide Airy Timetable */
+  .phone-shell.is-landscape .week-strip {
+    grid-template-columns: 44px repeat(5, minmax(0, 1fr));
+    gap: 5px;
+    font-size: 12px;
+    margin-bottom: 6px;
+  }
+  .phone-shell.is-landscape .week-strip.cols-7 {
+    grid-template-columns: 44px repeat(7, minmax(0, 1fr));
+  }
+  .phone-shell.device-phone-landscape .week-strip {
+    grid-template-columns: 36px repeat(5, minmax(0, 1fr));
+    gap: 4px;
+    font-size: 11px;
+  }
+  .phone-shell.device-phone-landscape .week-strip.cols-7 {
+    grid-template-columns: 36px repeat(7, minmax(0, 1fr));
+  }
+  .phone-shell.is-landscape .day-hd {
+    padding: 5px 4px;
+    border-radius: 10px;
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 4px;
+  }
+  .phone-shell.is-landscape .grid-board {
+    grid-template-columns: 44px repeat(5, minmax(0, 1fr));
+    gap: 5px;
+    padding-bottom: 12px;
+  }
+  .phone-shell.is-landscape .grid-board.cols-7 {
+    grid-template-columns: 44px repeat(7, minmax(0, 1fr));
+  }
+  .phone-shell.device-phone-landscape .grid-board {
+    grid-template-columns: 36px repeat(5, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .phone-shell.device-phone-landscape .grid-board.cols-7 {
+    grid-template-columns: 36px repeat(7, minmax(0, 1fr));
+  }
+  .phone-shell.is-landscape .bell-col { font-size: 9.5px; }
+  .phone-shell.is-landscape .bell-col strong { font-size: 11px; }
+  .phone-shell.is-landscape .c-card {
+    border-radius: 12px;
+    padding: 7px 8px;
+  }
+  .phone-shell.is-landscape .c-card .c-name { font-size: 11.5px; line-height: 1.24; }
+  .phone-shell.is-landscape .c-card .c-meta { font-size: 9.5px; margin-top: 3px; }
+  .phone-shell.device-phone-landscape .c-card { padding: 4px 6px; border-radius: 9px; }
+  .phone-shell.device-phone-landscape .c-card .c-name { font-size: 10px; -webkit-line-clamp: 2; }
+  .phone-shell.device-phone-landscape .c-card .c-meta { font-size: 8.5px; }
+
+  /* 3) GRADES PAGE — Landscape Left Summary + Right Course List */
+  .grades-land-grid { display: block; }
+  .grades-col-summary, .grades-col-list { min-width: 0; }
+  .phone-shell.is-landscape .grades-land-grid {
+    display: grid;
+    grid-template-columns: 316px minmax(0, 1fr);
+    gap: 14px;
+    align-items: start;
+  }
+  .phone-shell.device-phone-landscape .grades-land-grid {
+    grid-template-columns: 268px minmax(0, 1fr);
+    gap: 10px;
+  }
+  .phone-shell.is-landscape .grades-col-summary {
+    position: sticky;
+    top: 0;
+  }
+  .phone-shell.is-landscape .grades-col-list .card {
+    margin-top: 0;
+  }
+  .grades-land-meta { display: none; }
+  .phone-shell.is-landscape .grades-land-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 9px 12px;
+    margin-top: 8px;
+    border-radius: 14px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    font-size: 11.5px;
+    color: var(--ink-2);
+  }
+  .phone-shell.has-bg-active.is-landscape .grades-land-meta {
+    background: var(--card-glass-bg);
+    border-color: var(--glass-border);
+    backdrop-filter: blur(var(--blur)) saturate(var(--saturate));
+    -webkit-backdrop-filter: blur(var(--blur)) saturate(var(--saturate));
+  }
+
+  /* 4) MINE PAGE — Landscape 2-Column Exact Real-Device Cards */
+  .mine-land-grid { display: block; }
+  .phone-shell.is-landscape .mine-land-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    gap: 14px;
+    align-items: start;
+  }
+  .phone-shell.is-landscape .mine-land-grid .card { margin-top: 0; }
+  .phone-shell.device-phone-landscape .mine-land-grid { gap: 10px; }
+
+  /* 5) SUBPAGES IN LANDSCAPE — Multi-Column Grids & Readable Max Width */
+  .sub-grid-2 { display: flex; flex-direction: column; gap: 10px; }
+  .phone-shell.is-landscape .sub-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    align-items: start;
+  }
+  .phone-shell.is-landscape .sub-grid-2 .card { margin-top: 0; }
+
+  .exams-cal-land-grid { display: block; }
+  .phone-shell.is-landscape .exams-cal-land-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+    gap: 14px;
+    align-items: start;
+  }
+  .phone-shell.is-landscape .exams-cal-land-grid > div > .card { margin-top: 0 !important; }
+
+  .cd-land-grid { display: block; }
+  .phone-shell.is-landscape .cd-land-grid.two-col {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    align-items: start;
+  }
+  .phone-shell.is-landscape .sub-narrow-center {
+    max-width: 640px;
+    margin: 0 auto;
+  }
+
+  /* 6) SHEETS & POPOVERS IN LANDSCAPE — Left-Edge Spring-Bouncing Floating Glass Card */
+  .phone-shell.is-landscape .sheet-mask {
+    align-items: center;
+    justify-content: flex-start;
+    padding: 14px;
+  }
+  .phone-shell.device-phone-landscape .sheet-mask {
+    padding: 10px 12px 10px 22px;
+  }
+  .phone-shell.is-landscape .glass-sheet {
+    position: relative;
+    width: 360px;
+    max-width: 48%;
+    max-height: 100%;
+    overflow-y: auto;
+    border-radius: 26px;
+    padding: 20px 26px 22px 20px;
+    border: 1px solid var(--glass-border);
+    box-shadow: 12px 18px 46px rgba(15, 23, 42, 0.20);
+    transform: translateX(-116%) scale(0.96);
+    opacity: 0;
+    transition: transform 0.54s cubic-bezier(0.22, 1.32, 0.36, 1), opacity 0.24s ease;
+  }
+  .phone-shell.device-phone-landscape .glass-sheet {
+    width: 320px;
+    max-width: 52%;
+    padding: 15px 22px 16px 16px;
+    border-radius: 22px;
+  }
+  .phone-shell.is-landscape .sheet-mask.open .glass-sheet {
+    transform: translateX(0) scale(1);
+    opacity: 1;
+  }
+  .phone-shell.is-landscape .sheet-handle {
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 4px;
+    height: 38px;
+    margin: 0;
+  }
+  .phone-shell.is-landscape .popover-mask {
+    padding: 68px 92px 0 20px;
+  }
+  .phone-shell.device-phone-landscape .popover-mask {
+    padding: 52px 78px 0 26px;
+  }
+  .phone-shell.is-landscape .auth-relay-card {
+    max-width: 400px;
+  }
+  .phone-shell.is-landscape .auth-body {
+    max-width: 460px;
+    width: 100%;
+    margin: 0 auto;
+  }
 
   /* Schedule Grid */
   .week-strip {
@@ -1354,12 +1906,18 @@
     <div class="brand">
       <div class="dock-app" style="width:38px;height:38px;border-radius:11px;" id="brand-icon-preview"></div>
       <div>
-        <div class="brand-title">安医教务 · 精修预览</div>
-        <div class="brand-sub">液态玻璃叠卡×「教务」图标 · 成绩单行弹出选学期 · 真实校区楼栋空教室 · 无白边柔光模糊</div>
+        <div class="brand-title">安医教务 · 横竖屏双排版原型</div>
+        <div class="brand-sub">竖屏保留手机单列底栏 · 横屏自动切右侧竖排玻璃栏 + 左右双栏分块（平板 / 手机横屏均适配）</div>
       </div>
     </div>
 
     <div class="controls">
+      <div class="seg" id="top-device-seg">
+        <button data-dev="phone-portrait" onclick="setDeviceMode('phone-portrait')">手机竖屏</button>
+        <button data-dev="phone-landscape" onclick="setDeviceMode('phone-landscape')">手机横屏</button>
+        <button data-dev="tablet-portrait" onclick="setDeviceMode('tablet-portrait')">平板竖屏</button>
+        <button data-dev="tablet-landscape" class="active" onclick="setDeviceMode('tablet-landscape')">平板横屏</button>
+      </div>
       <div class="seg">
         <button class="active" onclick="setTheme('light', this)">纯白层次</button>
         <button onclick="setTheme('dark', this)">深色模式</button>
@@ -1369,8 +1927,7 @@
         <button onclick="setGlass('medium', this)">适中</button>
         <button onclick="setGlass('off', this)">关闭/省电</button>
       </div>
-      <button class="chip-btn" onclick="togglePhoneSize(this)">大屏预览</button>
-      <button class="chip-btn" onclick="toggleQuickBg(this)">测试背景模糊</button>
+      <button class="chip-btn active" id="quick-bg-btn" onclick="toggleQuickBg(this)">晴空浅蓝底</button>
       <button class="chip-btn" onclick="toggleStaleData(this)">模拟超1天未同步</button>
       <button class="chip-btn" onclick="toggleExpired(this)">模拟登录过期</button>
     </div>
@@ -1379,58 +1936,129 @@
 
 <main class="main">
   <div class="section-tabs">
-    <button class="section-tab active" onclick="switchSection('app', this)">1. 手机端交互原型</button>
+    <button class="section-tab active" onclick="switchSection('app', this)">1. 横竖屏交互原型</button>
     <button class="section-tab" onclick="switchSection('icons', this)">2. 液态玻璃叠卡 ×「教务」图标（5款）</button>
     <button class="section-tab" onclick="switchSection('widgets', this)">3. 桌面小组件</button>
   </div>
 
   <!-- SECTION 1 -->
   <section id="sec-app" class="panel active">
-    <div class="studio-split">
-      <div class="phone-shell" id="phone-shell">
-        <div class="phone-wallpaper" id="phone-wallpaper"><div class="phone-wallpaper-scrim"></div></div>
-        <div class="punch-hole"></div>
-        <div class="status-bar"><span>09:41</span><span>5G · 92%</span></div>
-        <div class="refresh-line" id="refresh-line"></div>
-        <div class="notice-pill" id="expired-pill" onclick="openUnifiedLogin()">
-          <span>登录已过期，当前显示离线课表</span>
-          <strong>重新登录 ›</strong>
+    <div class="studio-split landscape-stage" id="studio-split">
+      <div class="device-stage-col">
+        <div class="device-quick-bar" id="stage-device-bar">
+          <span class="dq-tag">设备与方向</span>
+          <button data-dev="phone-portrait" onclick="setDeviceMode('phone-portrait')">📱 手机竖屏</button>
+          <button data-dev="phone-landscape" onclick="setDeviceMode('phone-landscape')">📱 手机横屏</button>
+          <button data-dev="tablet-portrait" onclick="setDeviceMode('tablet-portrait')">📲 平板竖屏</button>
+          <button data-dev="tablet-landscape" class="active" onclick="setDeviceMode('tablet-landscape')">💻 平板横屏</button>
+          <span style="width:1px;height:16px;background:var(--line);margin:0 4px;"></span>
+          <button id="btn-rail-text" class="active" onclick="setRailStyle(false)">右侧栏：纯文字</button>
+          <button id="btn-rail-icon" onclick="setRailStyle(true)">带图标</button>
         </div>
+        <div class="device-meta-hint" id="device-meta-hint">当前：平板横屏（横屏排版 · 右侧竖排玻璃导航栏 + 左右双栏卡片）</div>
 
-        <div class="screen-viewport" id="screen-viewport">
-          <div class="screen-layer" id="app-primary"></div>
-          <div class="sub-overlay" id="sub-overlay"></div>
-
-          <button class="mine-fab-logout" id="mine-fab-logout" title="退出登录" aria-label="退出登录" onclick="confirmLogout()">
-            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
-              <polyline points="16 17 21 12 16 7"/>
-              <line x1="21" y1="12" x2="9" y2="12"/>
-            </svg>
-          </button>
-
-          <div class="float-nav-wrap" id="float-nav-wrap">
-            <nav class="float-nav" id="float-nav">
-              <button class="active" id="nav-today" onpointerdown="startHoldToday()" onpointerup="endHoldToday()" onpointerleave="cancelHoldToday()" onclick="tapNav('today', this)">今日</button>
-              <button id="nav-schedule" onclick="tapNav('schedule', this)">课表</button>
-              <button id="nav-grades" onclick="tapNav('grades', this)">成绩</button>
-              <button id="nav-mine" onclick="tapNav('mine', this)">我的</button>
-            </nav>
+        <div class="phone-shell device-tablet-landscape is-landscape" id="phone-shell">
+          <div class="phone-wallpaper" id="phone-wallpaper">
+            <div class="wp-ambient" id="wp-ambient"></div>
+            <div class="wp-main" id="wp-main"></div>
+            <div class="wp-portrait-wrap" id="wp-portrait-wrap"><img class="wp-portrait-img" id="wp-portrait-img" alt="" /></div>
+            <div class="phone-wallpaper-scrim"></div>
+          </div>
+          <div class="punch-hole"></div>
+          <div class="status-bar"><span id="status-time">09:41</span><span id="status-right">Wi‑Fi · 5G · 92%</span></div>
+          <div class="refresh-line" id="refresh-line"></div>
+          <div class="notice-pill" id="expired-pill" onclick="openUnifiedLogin()">
+            <span>登录已过期，当前显示离线课表</span>
+            <strong>重新登录 ›</strong>
           </div>
 
-          <div class="popover-mask" id="popover-mask" onclick="closePopover()">
-            <div class="popover-menu" id="popover-menu" onclick="event.stopPropagation()"></div>
-          </div>
+          <div class="screen-viewport" id="screen-viewport">
+            <div class="screen-layer" id="app-primary"></div>
+            <div class="sub-overlay" id="sub-overlay"></div>
 
-          <div class="sheet-mask" id="sheet-mask" onclick="closeSheet()">
-            <div class="glass-sheet" id="glass-sheet" onclick="event.stopPropagation()"></div>
-          </div>
+            <button class="mine-fab-logout" id="mine-fab-logout" data-flip-id="mine-logout" title="退出登录" aria-label="退出登录" onclick="confirmLogout()">
+              <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                <polyline points="16 17 21 12 16 7"/>
+                <line x1="21" y1="12" x2="9" y2="12"/>
+              </svg>
+            </button>
 
-          <div class="auth-modal" id="auth-modal"></div>
+            <div class="float-nav-wrap" id="float-nav-wrap">
+              <nav class="float-nav" id="float-nav" data-flip-id="float-nav">
+                <button class="active" id="nav-today" onpointerdown="startHoldToday()" onpointerup="endHoldToday()" onpointerleave="cancelHoldToday()" onclick="tapNav('today', this)">
+                  <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+                  <span class="nav-lbl">今日</span>
+                </button>
+                <button id="nav-schedule" onclick="tapNav('schedule', this)">
+                  <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M8 2v4M16 2v4M3 10h18M9 14h6"/></svg>
+                  <span class="nav-lbl">课表</span>
+                </button>
+                <button id="nav-grades" onclick="tapNav('grades', this)">
+                  <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19h16"/><rect x="6" y="12" width="3" height="7" rx="1"/><rect x="10.5" y="8" width="3" height="11" rx="1"/><rect x="15" y="5" width="3" height="14" rx="1"/></svg>
+                  <span class="nav-lbl">成绩</span>
+                </button>
+                <button id="nav-mine" onclick="tapNav('mine', this)">
+                  <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>
+                  <span class="nav-lbl">我的</span>
+                </button>
+              </nav>
+            </div>
+
+            <div class="popover-mask" id="popover-mask" onclick="closePopover()">
+              <div class="popover-menu" id="popover-menu" onclick="event.stopPropagation()"></div>
+            </div>
+
+            <div class="sheet-mask" id="sheet-mask" onclick="closeSheet()">
+              <div class="glass-sheet" id="glass-sheet" onclick="event.stopPropagation()"></div>
+            </div>
+
+            <div class="auth-modal" id="auth-modal"></div>
+          </div>
         </div>
       </div>
 
       <div class="guide-col">
+        <div class="guide-card">
+          <h3>横竖屏两套排版方案说明</h3>
+          <ul>
+            <li><strong>竖屏（手机竖屏 / 平板竖屏）</strong>：完全恢复成手机版的单列上下排版，悬浮导航栏留在正下方。</li>
+            <li><strong>横屏（平板横屏 / 手机横屏）</strong>：导航栏自动挪到<strong>屏幕最右侧竖着排</strong>（右手大拇指直接够到），不再把单列卡片拉成超宽长条。</li>
+            <li><strong>今日页横屏</strong>：改成左右两栏——左边放「下一节课 + 今日剩余课程 + 4个快捷方块」，右边放「校历与倒计时」，一屏就能看全重点。</li>
+            <li><strong>课表 / 成绩 / 我的 / 二级页横屏</strong>：课表铺宽能一屏看到更多节次；成绩变成「左总分筛选、右各科列表」；空教室、培养计划、完整校历也自动双栏排开；详情弹窗居中悬浮，不再拉满整个屏幕底部。</li>
+          </ul>
+          <div class="jump-grid" style="margin-top:10px;">
+            <button class="jump-btn" onclick="setDeviceMode('tablet-landscape')">看平板横屏</button>
+            <button class="jump-btn" onclick="setDeviceMode('phone-landscape')">看手机横屏</button>
+            <button class="jump-btn" onclick="setDeviceMode('tablet-portrait')">看平板竖屏</button>
+            <button class="jump-btn" onclick="setDeviceMode('phone-portrait')">看手机竖屏</button>
+          </div>
+        </div>
+
+        <div class="guide-card">
+          <h3>竖屏自定义背景 → 横屏怎么适配？</h3>
+          <p style="font-size:12px;color:var(--ink-2);margin:4px 0 0;line-height:1.55;">
+            大家选的背景图大多是竖图，横屏时如果直接放大硬裁，人物头顶和画面上下全被切掉。这里做了 3 种处理方式，你点下面按钮直接看对比：
+          </p>
+          <div style="margin-top:10px;font-size:11.5px;font-weight:700;color:var(--ink);">1. 先换上「示例竖屏壁纸」再切横/竖屏体验</div>
+          <div class="mini-seg-row">
+            <button class="mini-seg-btn" id="btn-bg-preset-sky" onclick="quickPickWall('sky')">默认晴空浅蓝</button>
+            <button class="mini-seg-btn" id="btn-bg-preset-portrait" onclick="quickPickWall('portraitDemo')">🌅 示例竖屏壁纸（9:16 校园晚霞）</button>
+            <label class="mini-seg-btn" style="cursor:pointer;">
+              📁 上传你自己的竖图试试
+              <input type="file" accept="image/*" style="display:none;" onchange="uploadLocalBg(event)" />
+            </label>
+          </div>
+          <div style="margin-top:11px;font-size:11.5px;font-weight:700;color:var(--ink);">2. 横屏时这张竖图的显示方式</div>
+          <div class="mini-seg-row">
+            <button class="mini-seg-btn active" id="btn-landbg-ambient" onclick="setLandscapeBgFit('ambient')">✨ 智能模糊衬底（推荐，不切主体）</button>
+            <button class="mini-seg-btn" id="btn-landbg-cover" onclick="setLandscapeBgFit('cover')">放大铺满（会裁掉上下）</button>
+            <button class="mini-seg-btn" id="btn-landbg-separate" onclick="setLandscapeBgFit('separate')">🖼️ 横屏单独用另一张图</button>
+          </div>
+          <div class="silent-log-note" id="bg-fit-note">
+            当前方案：<strong>智能模糊衬底</strong>。横屏时自动把竖图柔和虚化铺满左右两边做氛围底色，中间完整保留原图主体、边缘自然过渡，没有黑边也不切人像；竖屏时恢复原图满屏。
+          </div>
+        </div>
         <div class="guide-card">
           <h3>新版「我的」页与统一一次登录预览</h3>
           <p style="font-size:12px;color:var(--ink-2);margin:4px 0 0;line-height:1.55;">
@@ -1625,11 +2253,16 @@
     { cat: "集中实践", name: "毕业实习（多学期）", credit: 42.0, hours: "多学期", mode: "考查课", req: true, term: 9, dept: "药学科学学院" }
   ];
 
+  const PORTRAIT_DEMO_URI = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 450 800"><defs><linearGradient id="sky" x1="0" y1="0" x2="0.2" y2="1"><stop offset="0%" stop-color="#3B4F9A"/><stop offset="34%" stop-color="#7C6AC4"/><stop offset="64%" stop-color="#F29DB0"/><stop offset="84%" stop-color="#FCD5B5"/><stop offset="100%" stop-color="#C6DDF6"/></linearGradient><radialGradient id="sun" cx="50%" cy="56%" r="36%"><stop offset="0%" stop-color="#FFF7E0" stop-opacity="0.96"/><stop offset="45%" stop-color="#FDBA74" stop-opacity="0.45"/><stop offset="100%" stop-color="#FDBA74" stop-opacity="0"/></radialGradient><linearGradient id="lake" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#7B8CDE" stop-opacity="0.72"/><stop offset="100%" stop-color="#273469" stop-opacity="0.92"/></linearGradient></defs><rect width="450" height="800" fill="url(#sky)"/><rect width="450" height="800" fill="url(#sun)"/><circle cx="318" cy="148" r="34" fill="#FFFBEB" opacity="0.9"/><circle cx="332" cy="140" r="30" fill="#545B9E" opacity="0.92"/><circle cx="110" cy="120" r="2.2" fill="#FFF" opacity="0.8"/><circle cx="185" cy="86" r="1.8" fill="#FFF" opacity="0.75"/><circle cx="255" cy="168" r="2" fill="#FFF" opacity="0.7"/><circle cx="88" cy="215" r="1.6" fill="#FFF" opacity="0.65"/><circle cx="378" cy="230" r="2" fill="#FFF" opacity="0.75"/><ellipse cx="130" cy="278" rx="115" ry="26" fill="#FFF" opacity="0.28"/><ellipse cx="328" cy="318" rx="125" ry="24" fill="#FFF5F7" opacity="0.34"/><circle cx="225" cy="462" r="56" fill="#FFF7ED" opacity="0.88"/><path d="M0 540 Q105 470 220 515 T450 492 L450 610 L0 610 Z" fill="#5A5D9E" opacity="0.65"/><path d="M0 578 Q135 520 260 558 T450 538 L450 620 L0 620 Z" fill="#3B427B" opacity="0.82"/><g fill="#262B58"><rect x="192" y="458" width="66" height="108" rx="3"/><polygon points="225,392 184,460 266,460"/><rect x="219" y="370" width="12" height="28" rx="4"/><rect x="206" y="476" width="12" height="18" rx="2" fill="#FDE68A" opacity="0.85"/><rect x="232" y="476" width="12" height="18" rx="2" fill="#FDE68A" opacity="0.85"/><rect x="218" y="510" width="14" height="24" rx="7" fill="#FDBA74" opacity="0.75"/></g><rect y="566" width="450" height="234" fill="url(#lake)"/><ellipse cx="225" cy="598" rx="72" ry="7" fill="#FDE68A" opacity="0.55"/><ellipse cx="225" cy="624" rx="54" ry="5" fill="#FDBA74" opacity="0.45"/><ellipse cx="225" cy="648" rx="36" ry="4" fill="#FDE68A" opacity="0.35"/><path d="M-10 42 C68 78 118 128 158 186" stroke="#2D254C" stroke-width="6" fill="none" stroke-linecap="round"/><circle cx="96" cy="96" r="14" fill="#FBCFE8" opacity="0.9"/><circle cx="122" cy="126" r="11" fill="#F9A8D4" opacity="0.88"/><circle cx="68" cy="112" r="10" fill="#FCE7F3" opacity="0.9"/><circle cx="148" cy="162" r="12" fill="#FBCFE8" opacity="0.85"/><circle cx="172" cy="186" r="8" fill="#F9A8D4" opacity="0.82"/><text x="225" y="742" text-anchor="middle" font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="18" font-weight="600" fill="#FFFFFF" opacity="0.72" letter-spacing="4">校园晚霞 · 竖屏原图</text></svg>`);
+
+  const LANDSCAPE_DEMO_URI = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600"><defs><linearGradient id="lsky" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#BAE6FD"/><stop offset="45%" stop-color="#DBEAFE"/><stop offset="100%" stop-color="#C7D2FE"/></linearGradient><radialGradient id="lglow" cx="72%" cy="28%" r="45%"><stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.9"/><stop offset="60%" stop-color="#93C5FD" stop-opacity="0.25"/><stop offset="100%" stop-color="#93C5FD" stop-opacity="0"/></radialGradient></defs><rect width="960" height="600" fill="url(#lsky)"/><rect width="960" height="600" fill="url(#lglow)"/><circle cx="696" cy="162" r="52" fill="#FFFBEB" opacity="0.92"/><ellipse cx="220" cy="150" rx="140" ry="30" fill="#FFFFFF" opacity="0.58"/><ellipse cx="520" cy="195" rx="165" ry="26" fill="#FFFFFF" opacity="0.45"/><path d="M0 390 Q180 280 390 345 T960 310 L960 600 L0 600 Z" fill="#93C5FD" opacity="0.55"/><path d="M0 445 Q240 355 510 412 T960 385 L960 600 L0 600 Z" fill="#60A5FA" opacity="0.52"/><path d="M0 505 Q310 450 610 488 T960 468 L960 600 L0 600 Z" fill="#3B82F6" opacity="0.48"/><text x="480" y="558" text-anchor="middle" font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="18" font-weight="600" fill="#1E3A8A" opacity="0.52" letter-spacing="5">蓝调山海 · 横屏专属壁纸</text></svg>`);
+
   const WALLPAPERS = [
-    { id: "none", name: "无背景（纯白）", css: "none" },
-    { id: "sky", name: "晴空浅蓝", css: "linear-gradient(155deg, #DBEAFE 0%, #EFF6FF 45%, #E0E7FF 100%)" },
-    { id: "sunset", name: "晨曦柔粉", css: "linear-gradient(155deg, #FCE7F3 0%, #EEF2FF 52%, #DBEAFE 100%)" },
-    { id: "mist", name: "青蓝山雾", css: "radial-gradient(circle at 20% 15%, #BAE6FD 0%, transparent 55%), radial-gradient(circle at 85% 80%, #C7D2FE 0%, transparent 55%), linear-gradient(180deg, #F0F9FF 0%, #E2E8F0 100%)" }
+    { id: "none", name: "无背景（纯白）", css: "none", isImage: false },
+    { id: "sky", name: "晴空浅蓝（默认）", css: "linear-gradient(155deg, #DBEAFE 0%, #EFF6FF 45%, #E0E7FF 100%)", darkCss: "linear-gradient(155deg, #0B1220 0%, #0F172A 50%, #141B2D 100%)", isImage: false },
+    { id: "portraitDemo", name: "示例竖图（9:16）", css: `url("${PORTRAIT_DEMO_URI}")`, isImage: true, isPortraitPhoto: true },
+    { id: "sunset", name: "晨曦柔粉", css: "linear-gradient(155deg, #FCE7F3 0%, #EEF2FF 52%, #DBEAFE 100%)", darkCss: "linear-gradient(155deg, #1E1325 0%, #14182B 55%, #0F172A 100%)", isImage: false },
+    { id: "mist", name: "青蓝山雾", css: "radial-gradient(circle at 20% 15%, #BAE6FD 0%, transparent 55%), radial-gradient(circle at 85% 80%, #C7D2FE 0%, transparent 55%), linear-gradient(180deg, #F0F9FF 0%, #E2E8F0 100%)", darkCss: "radial-gradient(circle at 20% 15%, rgba(56,189,248,0.22) 0%, transparent 55%), radial-gradient(circle at 85% 80%, rgba(129,140,248,0.22) 0%, transparent 55%), linear-gradient(180deg, #0B1320 0%, #0F172A 100%)", isImage: false }
   ];
 
   const HOME_TILE_ICONS = {
@@ -1680,6 +2313,7 @@
   ];
 
   const appState = {
+    deviceMode: "tablet-landscape", // "phone-portrait" | "phone-landscape" | "tablet-portrait" | "tablet-landscape"
     tab: "today",
     subpage: null,
     subClipStart: null,
@@ -1697,10 +2331,13 @@
     authState: "normal", // "normal" | "expired" | "logged_out"
     lastSyncText: "09:41",
     selectedIcon: 2,
-    bgId: "none",
+    bgId: "sky",
     customBgUrl: "",
+    customBgIsPortrait: true,
+    customLandscapeBgUrl: "",
+    landscapeBgFit: "ambient", // "ambient" | "cover" | "separate"
     bgPages: { today: true, schedule: true, grades: true, mine: true },
-    todayMode: "free", // "free" | "upcoming" | "done"
+    todayMode: "upcoming", // "free" | "upcoming" | "done"
     freePromptIdx: 0,
     slot2Feature: "elective", // "elective" | "bells" | "otherExams"
     todayCalStyle: "compact",
@@ -1748,25 +2385,90 @@
     return (grades[Math.floor((n - 1) / 2)] || "高年级") + (n % 2 === 1 ? "上" : "下");
   }
 
+  function isLandscapeMode() {
+    return appState.deviceMode === "tablet-landscape" || appState.deviceMode === "phone-landscape";
+  }
+
   function applyWallpaperForCurrentView() {
     const shell = document.getElementById("phone-shell");
     const wp = document.getElementById("phone-wallpaper");
+    const wpAmbient = document.getElementById("wp-ambient");
+    const wpMain = document.getElementById("wp-main");
+    const wpPortWrap = document.getElementById("wp-portrait-wrap");
+    const wpPortImg = document.getElementById("wp-portrait-img");
+    const isDark = document.body.getAttribute("data-theme") === "dark";
+    const isLand = isLandscapeMode();
     const currentKey = appState.subpage || appState.tab;
     const activeOnThisPage = (appState.bgId !== "none" || appState.customBgUrl) && (appState.bgPages[currentKey] ?? appState.bgPages[appState.tab]);
 
     if (activeOnThisPage) {
-      if (appState.customBgUrl && appState.bgId === "custom") {
-        wp.style.backgroundImage = `url(${appState.customBgUrl})`;
+      let bgCss = "none";
+      let rawImgUrl = "";
+      let isPortraitPhoto = false;
+
+      if (appState.bgId === "custom" && appState.customBgUrl) {
+        bgCss = `url("${appState.customBgUrl}")`;
+        rawImgUrl = appState.customBgUrl;
+        isPortraitPhoto = appState.customBgIsPortrait;
       } else {
         const found = WALLPAPERS.find(w => w.id === appState.bgId);
-        wp.style.backgroundImage = found ? found.css : "none";
+        if (found) {
+          bgCss = (isDark && found.darkCss) ? found.darkCss : found.css;
+          isPortraitPhoto = !!found.isPortraitPhoto;
+          if (found.id === "portraitDemo") rawImgUrl = PORTRAIT_DEMO_URI;
+        }
       }
+
+      if (isLand && isPortraitPhoto) {
+        if (appState.landscapeBgFit === "separate") {
+          const landCss = appState.customLandscapeBgUrl
+            ? `url("${appState.customLandscapeBgUrl}")`
+            : `url("${LANDSCAPE_DEMO_URI}")`;
+          wpMain.style.backgroundImage = landCss;
+          wpMain.style.opacity = "1";
+          wpAmbient.classList.remove("show");
+          wpPortWrap.classList.remove("show");
+        } else if (appState.landscapeBgFit === "ambient") {
+          wpAmbient.style.backgroundImage = bgCss;
+          wpAmbient.classList.add("show");
+          wpMain.style.opacity = "0";
+          if (rawImgUrl) wpPortImg.src = rawImgUrl;
+          wpPortWrap.classList.add("show");
+        } else {
+          // cover mode: zoom & crop to fill
+          wpMain.style.backgroundImage = bgCss;
+          wpMain.style.opacity = "1";
+          wpAmbient.classList.remove("show");
+          wpPortWrap.classList.remove("show");
+        }
+      } else {
+        wpMain.style.backgroundImage = bgCss;
+        wpMain.style.opacity = "1";
+        wpAmbient.classList.remove("show");
+        wpPortWrap.classList.remove("show");
+      }
+
       wp.classList.add("active");
       shell.classList.add("has-bg-active");
     } else {
       wp.classList.remove("active");
+      wpAmbient.classList.remove("show");
+      wpPortWrap.classList.remove("show");
       shell.classList.remove("has-bg-active");
     }
+
+    const qBtn = document.getElementById("quick-bg-btn");
+    if (qBtn) {
+      qBtn.classList.toggle("active", appState.bgId !== "none");
+      qBtn.textContent = appState.bgId === "portraitDemo" || appState.bgId === "custom"
+        ? "竖屏自定义背景"
+        : (appState.bgId === "none" ? "开启背景底色" : "晴空浅蓝底");
+    }
+    document.getElementById("btn-bg-preset-sky")?.classList.toggle("active", appState.bgId === "sky");
+    document.getElementById("btn-bg-preset-portrait")?.classList.toggle("active", appState.bgId === "portraitDemo");
+    ["ambient", "cover", "separate"].forEach(k => {
+      document.getElementById(`btn-landbg-${k}`)?.classList.toggle("active", appState.landscapeBgFit === k);
+    });
   }
 
   function syncMineFloatingButtons() {
@@ -1832,27 +2534,33 @@
   function renderSlot2TileHtml() {
     if (appState.slot2Feature === "bells") {
       return `
-        <button class="q-tile" onclick="openSubpage('settingUnits', this)">
+        <button class="q-tile" data-flip-id="today-q-2" onclick="openSubpage('settingUnits', this)">
           <div class="q-svg">${HOME_TILE_ICONS.bells}</div>
-          <div class="q-title">作息时间表</div>
-          <div class="q-sub">1–${appState.dailyUnits} 节上下课铃声</div>
+          <div class="q-tile-text">
+            <div class="q-title">作息时间表</div>
+            <div class="q-sub">1–${appState.dailyUnits} 节上下课铃声</div>
+          </div>
         </button>
       `;
     }
     if (appState.slot2Feature === "otherExams") {
       return `
-        <button class="q-tile" onclick="openOtherExamsFromHome(this)">
+        <button class="q-tile" data-flip-id="today-q-2" onclick="openOtherExamsFromHome(this)">
           <div class="q-svg">${HOME_TILE_ICONS.otherExams}</div>
-          <div class="q-title">四六级 / 考证</div>
-          <div class="q-sub">已报 1 项 · 六级 518</div>
+          <div class="q-tile-text">
+            <div class="q-title">四六级 / 考证</div>
+            <div class="q-sub">已报 1 项 · 六级 518</div>
+          </div>
         </button>
       `;
     }
     return `
-      <button class="q-tile" onclick="openSubpage('elective', this)">
+      <button class="q-tile" data-flip-id="today-q-2" onclick="openSubpage('elective', this)">
         <div class="q-svg">${HOME_TILE_ICONS.elective}</div>
-        <div class="q-title">选课动态</div>
-        <div class="q-sub">暂未开抢 · 安心摸鱼</div>
+        <div class="q-tile-text">
+          <div class="q-title">选课动态</div>
+          <div class="q-sub">暂未开抢 · 安心摸鱼</div>
+        </div>
       </button>
     `;
   }
@@ -1869,7 +2577,7 @@
     if (mode === "free") {
       const fp = FREE_DAY_PROMPTS[appState.freePromptIdx % FREE_DAY_PROMPTS.length];
       heroAndNextHtml = `
-        <div class="hero-card hero-free-card">
+        <div class="hero-card hero-free-card" data-flip-id="today-hero">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
             <span class="pill-badge">${fp.badge}</span>
             <button class="shuffle-pill" onclick="shuffleFreePrompt(event)">换个主意 ↻</button>
@@ -1884,7 +2592,7 @@
       `;
     } else if (mode === "done") {
       heroAndNextHtml = `
-        <div class="hero-card hero-free-card">
+        <div class="hero-card hero-free-card" data-flip-id="today-hero">
           <div style="display:flex;justify-content:space-between;align-items:center;">
             <span class="pill-badge">🎉 今日课程已通关</span>
             <span style="font-size:11px;color:var(--ink-2);font-weight:600;">已完成 2 / 2 堂</span>
@@ -1895,19 +2603,19 @@
       `;
     } else {
       heroAndNextHtml = `
-        <div class="hero-card card-pressable" onclick="openCourseDetail(4)">
+        <div class="hero-card card-pressable" data-flip-id="today-hero" onclick="openCourseDetail(4)">
           <div style="display:flex;justify-content:space-between;align-items:center;">
             <span class="pill-badge">● 28 分钟后上课 · 别迟到啦</span>
             <span style="font-size:11.5px;color:var(--ink-2);font-weight:600;">第 3-4 节</span>
           </div>
-          <div style="font-size:19px;font-weight:750;margin-top:9px;">职业发展与就业指导（二）</div>
+          <div style="font-size:18.5px;font-weight:750;margin-top:9px;">职业发展与就业指导（二）</div>
           <div style="font-size:12.5px;color:var(--ink-2);margin-top:4px;">10:10 – 11:40 · 知源楼南 C301 · 赵晓峰</div>
           <div class="progress-bar"><i></i></div>
         </div>
 
-        <div class="card">
-          <div style="font-size:12px;color:var(--ink-3);font-weight:650;margin-bottom:6px;">今天还要再战 1 场</div>
-          <div class="row-item card-pressable" onclick="openCourseDetail(5)">
+        <div class="card" data-flip-id="today-rest">
+          <div style="font-size:12px;color:var(--ink-3);font-weight:650;margin-bottom:6px;">今日日程 · 还剩 1 场</div>
+          <div class="row-item card-pressable" style="padding:6px 0;" onclick="openCourseDetail(5)">
             <div style="display:flex;align-items:center;gap:10px;">
               <div style="width:4px;height:30px;border-radius:99px;background:#2563EB;"></div>
               <div>
@@ -1922,36 +2630,48 @@
     }
 
     return `
-      <div class="page-head">
-        <div>
+      <div class="page-head" data-flip-id="today-head">
+        <div class="page-head-inline">
           <div class="page-h1">周四 · 第 15 周</div>
           <div class="page-sub">${headSub}</div>
         </div>
-        <div class="stale-inline ${appState.stale ? "show" : ""}">● 超1天没刷新啦 · 长按底部「今日」拉新数据</div>
+        <div class="stale-inline ${appState.stale ? "show" : ""}">● 超1天没刷新啦 · 长按「今日」拉新数据</div>
       </div>
 
-      ${heroAndNextHtml}
+      <div class="today-land-grid">
+        <div class="today-col-main">
+          ${heroAndNextHtml}
 
-      <div class="quick-2x2">
-        <button class="q-tile" onclick="openSubpage('emptyRooms', this)">
-          <div class="q-svg">${HOME_TILE_ICONS.rooms}</div>
-          <div class="q-title">空教室查询</div>
-          <div class="q-sub">去哪自习不扑空</div>
-        </button>
-        ${renderSlot2TileHtml()}
-        <button class="q-tile" onclick="openSubpage('plan', this)">
-          <div class="q-svg">${HOME_TILE_ICONS.plan}</div>
-          <div class="q-title">培养计划</div>
-          <div class="q-sub">离毕业还差几步</div>
-        </button>
-        <button class="q-tile" onclick="openExamsOnlyFromHome(this)">
-          <div class="q-svg">${HOME_TILE_ICONS.exams}</div>
-          <div class="q-title">考试安排</div>
-          <div class="q-sub">考场座位 &amp; 四六级</div>
-        </button>
+          <div class="quick-2x2">
+            <button class="q-tile" data-flip-id="today-q-1" onclick="openSubpage('emptyRooms', this)">
+              <div class="q-svg">${HOME_TILE_ICONS.rooms}</div>
+              <div class="q-tile-text">
+                <div class="q-title">空教室查询</div>
+                <div class="q-sub">去哪自习不扑空</div>
+              </div>
+            </button>
+            ${renderSlot2TileHtml()}
+            <button class="q-tile" data-flip-id="today-q-3" onclick="openSubpage('plan', this)">
+              <div class="q-svg">${HOME_TILE_ICONS.plan}</div>
+              <div class="q-tile-text">
+                <div class="q-title">培养计划</div>
+                <div class="q-sub">离毕业还差几步</div>
+              </div>
+            </button>
+            <button class="q-tile" data-flip-id="today-q-4" onclick="openExamsOnlyFromHome(this)">
+              <div class="q-svg">${HOME_TILE_ICONS.exams}</div>
+              <div class="q-tile-text">
+                <div class="q-title">考试安排</div>
+                <div class="q-sub">考场座位 &amp; 四六级</div>
+              </div>
+            </button>
+          </div>
+        </div>
+
+        <div class="today-col-side" data-flip-id="today-cal">
+          ${renderTodayCalendarCardHtml()}
+        </div>
       </div>
-
-      ${renderTodayCalendarCardHtml()}
     `;
   }
 
@@ -1960,19 +2680,22 @@
     const colsClass = appState.showWeekend ? "cols-7" : "";
     const bells = ALL_BELLS.slice(0, appState.dailyUnits);
     const courses = COURSES.filter(c => (appState.showWeekend || c.day <= 5) && c.end <= appState.dailyUnits);
+    const rowH = appState.deviceMode === "phone-landscape" ? 38 : (appState.deviceMode === "tablet-landscape" ? 44 : 52);
 
     return `
-      <div class="page-head">
-        <div class="page-h1" style="font-size:21px;">第 15 周课表</div>
-        <div class="page-sub">2026-2027 第一学期 · ${appState.dailyUnits} 节 · 本周也要元气满满 ✨</div>
+      <div class="page-head" data-flip-id="sched-head">
+        <div class="page-head-inline">
+          <div class="page-h1" style="font-size:21px;">第 15 周课表</div>
+          <div class="page-sub">2026-2027 第一学期 · ${appState.dailyUnits} 节 · 本周也要元气满满 ✨</div>
+        </div>
       </div>
 
-      <div class="week-strip ${colsClass}">
+      <div class="week-strip ${colsClass}" data-flip-id="sched-strip">
         <div></div>
-        ${days.map((d, i) => `<div class="day-hd ${i === 3 ? "today" : ""}">周${d}<div style="font-size:8.5px;opacity:0.85;">12/${7 + i}</div></div>`).join("")}
+        ${days.map((d, i) => `<div class="day-hd ${i === 3 ? "today" : ""}"><span>周${d}</span><span style="font-size:9px;opacity:0.82;">12/${7 + i}</span></div>`).join("")}
       </div>
 
-      <div class="grid-board ${colsClass}" style="grid-template-rows:repeat(${appState.dailyUnits}, 52px);">
+      <div class="grid-board ${colsClass}" data-flip-id="sched-board" style="grid-template-rows:repeat(${appState.dailyUnits}, ${rowH}px);">
         ${bells.map(([u, st], idx) => `
           <div class="bell-col" style="grid-column:1;grid-row:${idx + 1};">
             <strong>${u}</strong>
@@ -1996,7 +2719,7 @@
   function renderGradesHtml() {
     const semLabel = appState.gradeSem === "all" ? "全部学期" : appState.gradeSem;
     return `
-      <div class="page-head">
+      <div class="page-head" data-flip-id="grades-head">
         <div class="page-head-row">
           <div class="page-h1">我的成绩</div>
           <button class="select-pill" id="grade-sem-btn" onclick="openSemesterPopover()">
@@ -2006,35 +2729,46 @@
         </div>
       </div>
 
-      <div class="hero-card" style="padding:15px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-          <span style="font-size:11px;color:var(--ink-2);">每一分都算数，这学期辛苦啦 ✨</span>
-          <span class="pill-badge" style="font-size:10.5px;">稳稳拿捏</span>
-        </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-          <div>
-            <div style="font-size:11px;color:var(--ink-2);">大学总智育基本分</div>
-            <div style="font-size:24px;font-weight:800;color:var(--accent);">87.8</div>
+      <div class="grades-land-grid">
+        <div class="grades-col-summary">
+          <div class="hero-card" data-flip-id="grades-hero" style="padding:15px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+              <span style="font-size:11px;color:var(--ink-2);">每一分都算数，这学期辛苦啦 ✨</span>
+              <span class="pill-badge" style="font-size:10.5px;">稳稳拿捏</span>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+              <div>
+                <div style="font-size:11px;color:var(--ink-2);">大学总智育基本分</div>
+                <div style="font-size:24px;font-weight:800;color:var(--accent);">87.8</div>
+              </div>
+              <div>
+                <div style="font-size:11px;color:var(--ink-2);">本学年智育基本分</div>
+                <div style="font-size:24px;font-weight:800;">85.2 <span style="font-size:11px;font-weight:500;color:var(--ink-3);">(80.8/89.6)</span></div>
+              </div>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:11px;padding-top:11px;border-top:1px solid var(--line);font-size:11px;">
+              <div><div style="color:var(--ink-3);">全部平均绩点</div><strong>3.72</strong></div>
+              <div><div style="color:var(--ink-3);">平均考试课绩点</div><strong>3.74</strong></div>
+              <div><div style="color:var(--ink-3);">考试课学分加权</div><strong>88.1</strong></div>
+            </div>
           </div>
-          <div>
-            <div style="font-size:11px;color:var(--ink-2);">本学年智育基本分</div>
-            <div style="font-size:24px;font-weight:800;">85.2 <span style="font-size:11px;font-weight:500;color:var(--ink-3);">(80.8/89.6)</span></div>
+
+          <div class="chip-row" id="grade-filter-chips" data-flip-id="grades-chips">
+            ${[["all","全部"],["exam","考试课"],["nonexam","非考试课"]].map(([k, lbl]) =>
+              `<button class="f-chip ${appState.gradeFilter===k?'active':''}" onclick="setGradeFilter('${k}')">${lbl}</button>`
+            ).join("")}
+          </div>
+
+          <div class="grades-land-meta">
+            <span>当前筛选范围</span>
+            <strong id="grades-count-label" style="color:var(--ink);">${GRADES_DATA.length} 门课程</strong>
           </div>
         </div>
-        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:11px;padding-top:11px;border-top:1px solid var(--line);font-size:11px;">
-          <div><div style="color:var(--ink-3);">全部平均绩点</div><strong>3.72</strong></div>
-          <div><div style="color:var(--ink-3);">平均考试课绩点</div><strong>3.74</strong></div>
-          <div><div style="color:var(--ink-3);">考试课学分加权</div><strong>88.1</strong></div>
+
+        <div class="grades-col-list">
+          <div class="card" id="grades-list-box" data-flip-id="grades-list">${buildGradesRowsHtml()}</div>
         </div>
       </div>
-
-      <div class="chip-row" id="grade-filter-chips">
-        ${[["all","全部"],["exam","考试课"],["nonexam","非考试课"]].map(([k, lbl]) =>
-          `<button class="f-chip ${appState.gradeFilter===k?'active':''}" onclick="setGradeFilter('${k}')">${lbl}</button>`
-        ).join("")}
-      </div>
-
-      <div class="card" id="grades-list-box">${buildGradesRowsHtml()}</div>
     `;
   }
 
@@ -2063,6 +2797,8 @@
       if (appState.gradeSem !== "all" && g.sem !== appState.gradeSem) return false;
       return true;
     });
+    const cntEl = document.getElementById("grades-count-label");
+    if (cntEl) cntEl.textContent = `${filtered.length} 门课程`;
     if (!filtered.length) return `<div style="text-align:center;padding:24px;color:var(--ink-3);font-size:13px;">暂无成绩</div>`;
     return filtered.map(g => `
       <div class="row-item card-pressable" onclick="openGradeDetail(${GRADES_DATA.indexOf(g)})">
@@ -2142,7 +2878,7 @@
     }
 
     return `
-      <div class="mine-head-wrap">
+      <div class="mine-head-wrap" data-flip-id="mine-head">
         <div class="page-h1">我的</div>
         <div class="page-sub">${subText}</div>
         <button class="mine-fab-gear" title="设置" aria-label="设置" onclick="openSubpage('settings', this)">
@@ -2150,12 +2886,18 @@
         </button>
       </div>
 
-      ${mainCardHtml}
+      <div class="mine-land-grid">
+        <div data-flip-id="mine-profile">
+          ${mainCardHtml}
+        </div>
 
-      <div class="card" style="padding:4px 16px;">
-        <div class="row-item card-pressable" style="border-bottom:none;padding:12px 0;" onclick="openSubpage('elective', this)">
-          <strong style="font-size:14.5px;font-weight:600;">选课开放状态</strong>
-          <span style="color:var(--ink-3);font-size:16px;">›</span>
+        <div data-flip-id="mine-actions">
+          <div class="card" style="padding:4px 16px;">
+            <div class="row-item card-pressable" style="border-bottom:none;padding:12px 0;" onclick="openSubpage('elective', this)">
+              <strong style="font-size:14.5px;font-weight:600;">选课开放状态</strong>
+              <span style="color:var(--ink-3);font-size:16px;">›</span>
+            </div>
+          </div>
         </div>
       </div>
     `;
@@ -2425,7 +3167,7 @@
       <div class="chip-row" id="room-period-chips">
         ${[["now","现在空闲"],["morning","1-4 节"],["afternoon","5-8 节"],["evening","9-13 节"]].map(([k, l]) => `<button class="f-chip ${appState.roomPeriodFilter===k?'active':''}" onclick="setRoomPeriod('${k}')">${l}</button>`).join("")}
       </div>
-      <div id="rooms-list-box">${buildRoomsListHtml()}</div>
+      <div id="rooms-list-box" class="sub-grid-2">${buildRoomsListHtml()}</div>
     `;
   }
 
@@ -2492,7 +3234,7 @@
         <button class="f-chip ${appState.planTermFilter==='all'?'active':''}" onclick="setPlanTerm('all')">全部学期</button>
         ${[1, 3, 5, 6, 9].map(t => `<button class="f-chip ${appState.planTermFilter===String(t)?'active':''}" onclick="setPlanTerm('${t}')">${termToGradeText(t)}</button>`).join("")}
       </div>
-      <div id="plan-list-box" style="display:flex;flex-direction:column;gap:9px;">${buildPlanListHtml()}</div>
+      <div id="plan-list-box" class="sub-grid-2">${buildPlanListHtml()}</div>
     `;
   }
 
@@ -2550,11 +3292,14 @@
         <button class="f-chip ${tab==='countdowns'?'active':''}" onclick="setCdTab('countdowns')">倒计时（${appState.countdowns.length}）</button>
         <button class="f-chip ${tab==='schedules'?'active':''}" onclick="setCdTab('schedules')">自定义日程（${appState.customSchedules.length}）</button>
       </div>
+      <div class="cd-land-grid ${tab==='all'?'two-col':''}">
       ${(tab === "all" || tab === "schedules") ? `
+        <div data-flip-id="cd-schedules">
         <div style="display:flex;justify-content:space-between;align-items:center;margin:4px 2px 6px;">
           <span style="font-size:12px;font-weight:700;color:var(--ink-2);">自定义日程 · 同步显示到校历与桌面小组件</span>
           <button class="cal-link-btn" style="font-size:11.5px;color:#059669;" onclick="openAddCustomSchedule()">+ 添加日程</button>
         </div>
+        <div class="${tab==='schedules'?'sub-grid-2':''}">
         ${sortedSchedules.length ? sortedSchedules.map(s => `
           <div class="card" style="border-left:3.5px solid #10B981;">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
@@ -2573,12 +3318,16 @@
             </div>
           </div>
         `).join("") : `<div class="card" style="font-size:12px;color:var(--ink-3);text-align:center;">还没有自定义日程，点右上角可随时添加</div>`}
+        </div>
+        </div>
       ` : ""}
       ${(tab === "all" || tab === "countdowns") ? `
-        <div style="display:flex;justify-content:space-between;align-items:center;margin:10px 2px 6px;">
+        <div data-flip-id="cd-countdowns">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin:4px 2px 6px;">
           <span style="font-size:12px;font-weight:700;color:var(--ink-2);">重要倒计时</span>
           <button class="cal-link-btn" style="font-size:11.5px;" onclick="openAddCountdown()">+ 添加倒计时</button>
         </div>
+        <div class="${tab==='countdowns'?'sub-grid-2':''}">
         ${appState.countdowns.map(cd => `
           <div class="card">
             <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -2596,7 +3345,10 @@
             </div>
           </div>
         `).join("")}
+        </div>
+        </div>
       ` : ""}
+      </div>
     `;
   }
 
@@ -2887,7 +3639,7 @@
             <span class="pill-badge" style="font-size:10.5px;background:rgba(16,185,129,0.14);color:#059669;flex-shrink:0;">${s.date===CAL_TODAY?'今天':'日程'}</span>
           </div>
         `).join("")}
-        ${appState.countdowns.slice(0, 2).map(cd => `
+        ${appState.countdowns.slice(0, appState.deviceMode === "tablet-landscape" ? 3 : 2).map(cd => `
           <div class="cal-cd-row" onclick="selectCalDate('${cd.date}')">
             <div style="min-width:0;">
               <div style="font-size:12.5px;font-weight:700;">${cd.title}</div>
@@ -3002,81 +3754,85 @@
         { label: "结课 1/17", date: "2027-01-17", hol: false }
       ];
       body = `
-        <div class="cal-card" style="margin-top:0;">
-          <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--ink-2);margin-bottom:6px;">
-            <span>2026-2027 第1学期 · 第15周 / 共20周</span>
-            ${appState.calSelectedDate !== CAL_TODAY || appState.calMonthIdx !== 4
-              ? `<button class="cal-link-btn" style="font-size:11px;" onclick="selectCalDate('${CAL_TODAY}')">今天</button>`
-              : ""}
-          </div>
-          <div class="cal-top">
-            <div class="cal-title-row">
-              <span class="cal-month-title" style="font-size:18px;">${y}年${m}月</span>
+        <div class="exams-cal-land-grid">
+          <div class="cal-card" data-flip-id="exams-cal" style="margin-top:0;">
+            <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--ink-2);margin-bottom:6px;">
+              <span>2026-2027 第1学期 · 第15周 / 共20周</span>
+              ${appState.calSelectedDate !== CAL_TODAY || appState.calMonthIdx !== 4
+                ? `<button class="cal-link-btn" style="font-size:11px;" onclick="selectCalDate('${CAL_TODAY}')">今天</button>`
+                : ""}
             </div>
-            <div class="cal-steppers">
-              <button class="cal-step-btn" ${appState.calMonthIdx <= 0 ? "disabled" : ""} onclick="stepCalMonth(-1)">‹</button>
-              <button class="cal-step-btn" ${appState.calMonthIdx >= CAL_MONTHS.length - 1 ? "disabled" : ""} onclick="stepCalMonth(1)">›</button>
+            <div class="cal-top">
+              <div class="cal-title-row">
+                <span class="cal-month-title" style="font-size:18px;">${y}年${m}月</span>
+              </div>
+              <div class="cal-steppers">
+                <button class="cal-step-btn" ${appState.calMonthIdx <= 0 ? "disabled" : ""} onclick="stepCalMonth(-1)">‹</button>
+                <button class="cal-step-btn" ${appState.calMonthIdx >= CAL_MONTHS.length - 1 ? "disabled" : ""} onclick="stepCalMonth(1)">›</button>
+              </div>
+            </div>
+            ${buildMonthMatrixHtml(y, m)}
+            <div class="cal-legend">
+              <span class="cal-legend-item"><i class="cal-dot cls"></i>有课</span>
+              <span class="cal-legend-item"><i class="cal-dot exm"></i>考试</span>
+              <span class="cal-legend-item"><i class="cal-dot sch"></i>日程</span>
+              <span class="cal-legend-item"><strong style="color:#E11D48;font-size:10px;">休</strong>节假日</span>
             </div>
           </div>
-          ${buildMonthMatrixHtml(y, m)}
-          <div class="cal-legend">
-            <span class="cal-legend-item"><i class="cal-dot cls"></i>有课</span>
-            <span class="cal-legend-item"><i class="cal-dot exm"></i>考试</span>
-            <span class="cal-legend-item"><i class="cal-dot sch"></i>日程</span>
-            <span class="cal-legend-item"><strong style="color:#E11D48;font-size:10px;">休</strong>节假日</span>
-          </div>
-        </div>
 
-        <div class="card" style="margin-top:10px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-            <div>
-              <strong style="font-size:14.5px;">${sel.m}月${sel.d}日 ${sel.wdLabel}${sel.iso === CAL_TODAY ? " · 今天" : ""}</strong>
-              <div style="font-size:11px;color:var(--ink-3);margin-top:2px;">${sel.week ? `第 ${sel.week} 教学周` : "非本学期教学周"}${sel.fest ? ` · ${sel.fest.full}` : ""}</div>
+          <div data-flip-id="exams-detail">
+            <div class="card" style="margin-top:10px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                <div>
+                  <strong style="font-size:14.5px;">${sel.m}月${sel.d}日 ${sel.wdLabel}${sel.iso === CAL_TODAY ? " · 今天" : ""}</strong>
+                  <div style="font-size:11px;color:var(--ink-3);margin-top:2px;">${sel.week ? `第 ${sel.week} 教学周` : "非本学期教学周"}${sel.fest ? ` · ${sel.fest.full}` : ""}</div>
+                </div>
+                <div style="display:flex;align-items:center;gap:6px;">
+                  <button class="f-chip" style="padding:3px 9px;font-size:11px;color:#059669;border-color:rgba(16,185,129,0.4);" onclick="openAddCustomSchedule('${sel.iso}')">+ 添加日程</button>
+                  <span class="cal-status-chip ${sel.chipCls}">${sel.statusText}</span>
+                </div>
+              </div>
+              ${sel.exams.map(e => `
+                <div class="row-item" style="padding:7px 0;">
+                  <div style="display:flex;align-items:center;gap:8px;">
+                    <span style="width:3px;height:26px;border-radius:99px;background:#DC2626;"></span>
+                    <div>
+                      <div style="display:flex;align-items:center;gap:5px;"><span class="item-kind-tag exm">考试</span><strong>${e.name}</strong></div>
+                      <div style="font-size:11px;color:var(--ink-2);">${e.time} · ${e.room}</div>
+                    </div>
+                  </div>
+                </div>
+              `).join("")}
+              ${sel.classes.map(c => `
+                <div class="row-item" style="padding:7px 0;">
+                  <div style="display:flex;align-items:center;gap:8px;">
+                    <span style="width:3px;height:26px;border-radius:99px;background:var(--accent);"></span>
+                    <div>
+                      <div style="display:flex;align-items:center;gap:5px;"><span class="item-kind-tag cls">课程</span><strong>${c.name}</strong></div>
+                      <div style="font-size:11px;color:var(--ink-2);">${c.time} · ${c.room}</div>
+                    </div>
+                  </div>
+                </div>
+              `).join("")}
+              ${sel.schedules.map(s => `
+                <div class="row-item" style="padding:7px 0;">
+                  <div style="display:flex;align-items:center;gap:8px;">
+                    <span style="width:3px;height:26px;border-radius:99px;background:#10B981;"></span>
+                    <div>
+                      <div style="display:flex;align-items:center;gap:5px;"><span class="item-kind-tag sch">日程</span><strong>${s.title}</strong></div>
+                      <div style="font-size:11px;color:var(--ink-2);">${s.allDay ? "全天" : s.time}${s.place ? " · " + s.place : ""}${s.tag ? " · " + s.tag : ""}</div>
+                    </div>
+                  </div>
+                  <button class="f-chip" style="padding:3px 8px;font-size:11px;" onclick="deleteCustomSchedule(${s.id})">删</button>
+                </div>
+              `).join("")}
+              ${!sel.exams.length && !sel.classes.length && !sel.schedules.length ? `<div style="font-size:12px;color:var(--ink-2);">${sel.detailText}</div>` : ""}
             </div>
-            <div style="display:flex;align-items:center;gap:6px;">
-              <button class="f-chip" style="padding:3px 9px;font-size:11px;color:#059669;border-color:rgba(16,185,129,0.4);" onclick="openAddCustomSchedule('${sel.iso}')">+ 添加日程</button>
-              <span class="cal-status-chip ${sel.chipCls}">${sel.statusText}</span>
+
+            <div class="chip-row" style="margin-top:10px;">
+              ${milestones.map(ms => `<button class="f-chip ${appState.calSelectedDate===ms.date?'active':''}" onclick="selectCalDate('${ms.date}')">${ms.label}</button>`).join("")}
             </div>
           </div>
-          ${sel.exams.map(e => `
-            <div class="row-item" style="padding:7px 0;">
-              <div style="display:flex;align-items:center;gap:8px;">
-                <span style="width:3px;height:26px;border-radius:99px;background:#DC2626;"></span>
-                <div>
-                  <div style="display:flex;align-items:center;gap:5px;"><span class="item-kind-tag exm">考试</span><strong>${e.name}</strong></div>
-                  <div style="font-size:11px;color:var(--ink-2);">${e.time} · ${e.room}</div>
-                </div>
-              </div>
-            </div>
-          `).join("")}
-          ${sel.classes.map(c => `
-            <div class="row-item" style="padding:7px 0;">
-              <div style="display:flex;align-items:center;gap:8px;">
-                <span style="width:3px;height:26px;border-radius:99px;background:var(--accent);"></span>
-                <div>
-                  <div style="display:flex;align-items:center;gap:5px;"><span class="item-kind-tag cls">课程</span><strong>${c.name}</strong></div>
-                  <div style="font-size:11px;color:var(--ink-2);">${c.time} · ${c.room}</div>
-                </div>
-              </div>
-            </div>
-          `).join("")}
-          ${sel.schedules.map(s => `
-            <div class="row-item" style="padding:7px 0;">
-              <div style="display:flex;align-items:center;gap:8px;">
-                <span style="width:3px;height:26px;border-radius:99px;background:#10B981;"></span>
-                <div>
-                  <div style="display:flex;align-items:center;gap:5px;"><span class="item-kind-tag sch">日程</span><strong>${s.title}</strong></div>
-                  <div style="font-size:11px;color:var(--ink-2);">${s.allDay ? "全天" : s.time}${s.place ? " · " + s.place : ""}${s.tag ? " · " + s.tag : ""}</div>
-                </div>
-              </div>
-              <button class="f-chip" style="padding:3px 8px;font-size:11px;" onclick="deleteCustomSchedule(${s.id})">删</button>
-            </div>
-          `).join("")}
-          ${!sel.exams.length && !sel.classes.length && !sel.schedules.length ? `<div style="font-size:12px;color:var(--ink-2);">${sel.detailText}</div>` : ""}
-        </div>
-
-        <div class="chip-row" style="margin-top:10px;">
-          ${milestones.map(ms => `<button class="f-chip ${appState.calSelectedDate===ms.date?'active':''}" onclick="selectCalDate('${ms.date}')">${ms.label}</button>`).join("")}
         </div>
       `;
     }
@@ -3098,50 +3854,72 @@
 
   function buildElectiveHtml() {
     return `
-      <div class="back-bar">
-        <button class="back-btn" onclick="closeSubpage()">‹ 返回</button>
-        <strong style="font-size:15px;">选课动态</strong>
-        <span style="width:48px;"></span>
-      </div>
-      <div class="card">
-        <div class="row-item"><span>当前状态</span><strong>未到选课时间</strong></div>
-        <div style="font-size:12.5px;color:var(--ink-2);margin-top:8px;line-height:1.55;">
-          现在还没开抢，放心去玩不用蹲点刷新啦～等学校开放选课轮次时这里会第一时间提醒你。
+      <div class="sub-narrow-center">
+        <div class="back-bar">
+          <button class="back-btn" onclick="closeSubpage()">‹ 返回</button>
+          <strong style="font-size:15px;">选课动态</strong>
+          <span style="width:48px;"></span>
+        </div>
+        <div class="card">
+          <div class="row-item"><span>当前状态</span><strong>未到选课时间</strong></div>
+          <div style="font-size:12.5px;color:var(--ink-2);margin-top:8px;line-height:1.55;">
+            现在还没开抢，放心去玩不用蹲点刷新啦～等学校开放选课轮次时这里会第一时间提醒你。
+          </div>
         </div>
       </div>
     `;
   }
 
   function buildSettingsHtml() {
+    const isCustomImg = appState.bgId === "portraitDemo" || appState.bgId === "custom";
+    const curGlass = document.body.getAttribute("data-glass") || "full";
+    const curTheme = document.body.getAttribute("data-theme") || "light";
     return `
-      <div class="back-bar">
-        <button class="back-btn" onclick="closeSubpage()">‹ 返回</button>
-        <strong style="font-size:15px;">设置</strong>
-        <span style="width:48px;"></span>
-      </div>
-      <div class="card">
-        <div class="row-item">
-          <strong>显示周末课表</strong>
-          <div class="switch ${appState.showWeekend?'on':''}" onclick="toggleWeekendSetting(this)"></div>
+      <div class="sub-narrow-center">
+        <div class="back-bar">
+          <button class="back-btn" onclick="closeSubpage()">‹ 返回</button>
+          <strong style="font-size:15px;">设置</strong>
+          <span style="width:48px;"></span>
         </div>
-        <div class="row-item card-pressable" onclick="renderSubpageContent('settingUnits')">
-          <strong>作息与每日节数</strong>
-          <span style="color:var(--ink-2);">${appState.dailyUnits} 节 ›</span>
-        </div>
-        <div class="row-item card-pressable" onclick="renderSubpageContent('settingBg')">
-          <strong>自定义背景</strong>
-          <span style="color:var(--ink-2);">${appState.bgId==='none'?'关闭':'已开启'} ›</span>
-        </div>
-        <div class="row-item card-pressable" onclick="renderSubpageContent('settingNotifWidget')">
-          <div>
-            <strong>通知与小组件</strong>
-            <div style="font-size:11px;color:var(--ink-3);margin-top:2px;">上课实况提醒 · 次日课表切换 · 自定义小组件样式</div>
+        <div class="card" style="padding:4px 16px;">
+          <div class="row-item" style="border-bottom:none;">
+            <strong>显示周末课表</strong>
+            <div class="switch ${appState.showWeekend?'on':''}" onclick="toggleWeekendSetting(this)"></div>
           </div>
-          <span style="color:var(--ink-2);">设置 ›</span>
         </div>
-        <div class="row-item">
-          <strong>液态玻璃</strong>
-          <span style="color:var(--ink-2);">全开 / 适中 / 关闭 ›</span>
+        <div class="card" style="padding:4px 16px;">
+          <div class="row-item card-pressable" style="border-bottom:none;" onclick="renderSubpageContent('settingUnits')">
+            <strong>作息与每日节数</strong>
+            <span style="color:var(--ink-2);">${appState.dailyUnits} 节制 ›</span>
+          </div>
+        </div>
+        <div class="card" style="padding:4px 16px;">
+          <div class="row-item card-pressable" style="border-bottom:none;" onclick="renderSubpageContent('settingBg')">
+            <strong>背景设置</strong>
+            <span style="color:var(--ink-2);">${isCustomImg ? '自定义图片' : '默认晴空'} ›</span>
+          </div>
+        </div>
+        <div class="card" style="padding:12px 16px;">
+          <strong style="font-size:14px;display:block;margin-bottom:8px;">液态玻璃</strong>
+          <div style="display:flex;gap:8px;">
+            ${[["full","全开"],["medium","适中"],["off","关闭"]].map(([k, lbl]) => `
+              <button class="f-chip ${curGlass===k?'active':''}" onclick="document.body.setAttribute('data-glass','${k}');renderSubpageContent('settings');">${lbl}</button>
+            `).join("")}
+          </div>
+        </div>
+        <div class="card" style="padding:12px 16px;">
+          <strong style="font-size:14px;display:block;margin-bottom:8px;">深色模式</strong>
+          <div style="display:flex;gap:8px;">
+            ${[["light","浅色"],["dark","深色"]].map(([k, lbl]) => `
+              <button class="f-chip ${curTheme===k?'active':''}" onclick="document.body.setAttribute('data-theme','${k}');applyWallpaperForCurrentView();renderSubpageContent('settings');">${lbl}</button>
+            `).join("")}
+          </div>
+        </div>
+        <div class="card" style="padding:4px 16px;">
+          <div class="row-item card-pressable" style="border-bottom:none;" onclick="renderSubpageContent('settingNotifWidget')">
+            <strong>通知与小组件</strong>
+            <span style="color:var(--ink-2);">提醒开关 · 样式定制 ›</span>
+          </div>
         </div>
       </div>
     `;
@@ -3415,32 +4193,52 @@
   }
 
   function buildSettingBgHtml() {
+    const isPhoto = appState.bgId === "portraitDemo" || appState.bgId === "custom";
     return `
-      <div class="back-bar">
-        <button class="back-btn" onclick="renderSubpageContent('settings')">‹ 设置</button>
-        <strong style="font-size:15px;">自定义背景</strong>
-        <span style="width:48px;"></span>
-      </div>
-      <div class="card">
-        <strong style="font-size:13.5px;">选择背景</strong>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;">
-          ${WALLPAPERS.map(w => `
-            <button class="f-chip ${appState.bgId===w.id?'active':''}" style="border-radius:12px;padding:10px;" onclick="selectBg('${w.id}')">${w.name}</button>
+      <div class="sub-narrow-center">
+        <div class="back-bar">
+          <button class="back-btn" onclick="renderSubpageContent('settings')">‹ 设置</button>
+          <strong style="font-size:15px;">自定义背景</strong>
+          <span style="width:48px;"></span>
+        </div>
+        <div class="card">
+          <strong style="font-size:13.5px;">选择背景（竖屏主图 / 默认底色）</strong>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;">
+            ${WALLPAPERS.map(w => `
+              <button class="f-chip ${appState.bgId===w.id?'active':''}" style="border-radius:12px;padding:10px;" onclick="selectBg('${w.id}')">${w.name}</button>
+            `).join("")}
+          </div>
+          <label class="f-chip" style="display:block;text-align:center;margin-top:10px;border-radius:12px;padding:10px;cursor:pointer;">
+            从本地选一张背景照片
+            <input type="file" accept="image/*" style="display:none;" onchange="uploadLocalBg(event)" />
+          </label>
+        </div>
+        <div class="card">
+          <strong style="font-size:13.5px;">竖图切到横屏时的适配方式</strong>
+          <div style="font-size:11.5px;color:var(--ink-2);margin-top:4px;line-height:1.5;">
+            ${isPhoto ? "检测到你正在使用竖屏照片，可在这里切换横屏显示效果：" : "当你选择本地照片或「示例竖图」时，横屏会按这里的策略自动适配："}
+          </div>
+          <div style="display:flex;flex-direction:column;gap:7px;margin-top:10px;">
+            <button class="f-chip ${appState.landscapeBgFit==='ambient'?'active':''}" style="border-radius:12px;padding:9px 12px;text-align:left;" onclick="setLandscapeBgFit('ambient')">✨ 智能模糊衬底（推荐 · 两边柔和虚化，中间完整不裁图）</button>
+            <button class="f-chip ${appState.landscapeBgFit==='cover'?'active':''}" style="border-radius:12px;padding:9px 12px;text-align:left;" onclick="setLandscapeBgFit('cover')">放大铺满画面（直接居中裁切）</button>
+            <button class="f-chip ${appState.landscapeBgFit==='separate'?'active':''}" style="border-radius:12px;padding:9px 12px;text-align:left;" onclick="setLandscapeBgFit('separate')">🖼️ 横屏单独使用另一张背景图</button>
+          </div>
+          ${appState.landscapeBgFit === "separate" ? `
+            <label class="f-chip" style="display:block;text-align:center;margin-top:9px;border-radius:12px;padding:9px;cursor:pointer;color:var(--accent);">
+              ${appState.customLandscapeBgUrl ? "已设置横屏专属图 · 点此更换" : "可选：上传你的横屏专属图（默认示例：蓝调山海）"}
+              <input type="file" accept="image/*" style="display:none;" onchange="uploadLocalLandscapeBg(event)" />
+            </label>
+          ` : ""}
+        </div>
+        <div class="card">
+          <strong style="font-size:13.5px;">生效页面</strong>
+          ${[["today","今日"],["schedule","课表"],["grades","成绩"],["mine","我的"]].map(([k, l]) => `
+            <div class="row-item">
+              <span>${l}</span>
+              <div class="switch ${appState.bgPages[k]?'on':''}" onclick="toggleBgPage('${k}', this)"></div>
+            </div>
           `).join("")}
         </div>
-        <label class="f-chip" style="display:block;text-align:center;margin-top:10px;border-radius:12px;padding:10px;cursor:pointer;">
-          从本地选一张照片
-          <input type="file" accept="image/*" style="display:none;" onchange="uploadLocalBg(event)" />
-        </label>
-      </div>
-      <div class="card">
-        <strong style="font-size:13.5px;">生效页面</strong>
-        ${[["today","今日"],["schedule","课表"],["grades","成绩"],["mine","我的"]].map(([k, l]) => `
-          <div class="row-item">
-            <span>${l}</span>
-            <div class="switch ${appState.bgPages[k]?'on':''}" onclick="toggleBgPage('${k}', this)"></div>
-          </div>
-        `).join("")}
       </div>
     `;
   }
@@ -3450,15 +4248,59 @@
     applyWallpaperForCurrentView();
     renderSubpageContent("settingBg");
   }
+  function quickPickWall(id) {
+    appState.bgId = id;
+    applyWallpaperForCurrentView();
+    if (appState.subpage === "settingBg") renderSubpageContent("settingBg");
+    showToast(id === "portraitDemo" ? "已换上 9:16 竖屏示例壁纸，试着切横/竖屏看看效果" : "已切回默认晴空浅蓝底色");
+  }
+  function setLandscapeBgFit(mode) {
+    appState.landscapeBgFit = mode;
+    if (appState.bgId !== "portraitDemo" && appState.bgId !== "custom") {
+      appState.bgId = "portraitDemo";
+    }
+    applyWallpaperForCurrentView();
+    const note = document.getElementById("bg-fit-note");
+    if (note) {
+      if (mode === "ambient") {
+        note.innerHTML = "当前方案：<strong>智能模糊衬底</strong>。横屏时自动把竖图柔和虚化铺满左右两边做氛围底色，中间完整保留原图主体、边缘自然过渡，没有黑边也不切人像；竖屏时恢复原图满屏。";
+      } else if (mode === "cover") {
+        note.innerHTML = "当前方案：<strong>放大铺满</strong>。横屏直接把竖图拉大填满整个屏幕，适合纯风景或抽象纹理图，但人物或构图上下会被裁掉一部分。";
+      } else {
+        note.innerHTML = "当前方案：<strong>横屏单独选一张</strong>。竖屏显示竖屏原图，一旋转到横屏就自动平滑切换到专门的横屏背景图，两边都完美贴合比例。";
+      }
+    }
+    if (appState.subpage === "settingBg") renderSubpageContent("settingBg");
+  }
   function uploadLocalBg(e) {
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
     reader.onload = ev => {
-      appState.customBgUrl = ev.target.result;
-      appState.bgId = "custom";
+      const dataUrl = ev.target.result;
+      const img = new Image();
+      img.onload = () => {
+        appState.customBgIsPortrait = img.height >= img.width;
+        appState.customBgUrl = dataUrl;
+        appState.bgId = "custom";
+        applyWallpaperForCurrentView();
+        if (appState.subpage === "settingBg") renderSubpageContent("settingBg");
+        showToast(appState.customBgIsPortrait ? "已应用竖屏照片，横屏已自动开启适配" : "已应用本地背景照片");
+      };
+      img.src = dataUrl;
+    };
+    reader.readAsDataURL(file);
+  }
+  function uploadLocalLandscapeBg(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      appState.customLandscapeBgUrl = ev.target.result;
+      appState.landscapeBgFit = "separate";
       applyWallpaperForCurrentView();
-      renderSubpageContent("settingBg");
+      if (appState.subpage === "settingBg") renderSubpageContent("settingBg");
+      showToast("已设置横屏专属背景图");
     };
     reader.readAsDataURL(file);
   }
@@ -3807,8 +4649,16 @@
   }
 
   function toggleQuickBg(btn) {
-    btn.classList.toggle("active");
-    appState.bgId = btn.classList.contains("active") ? "mist" : "none";
+    if (appState.bgId === "sky") {
+      appState.bgId = "portraitDemo";
+      showToast("已切换「示例竖屏壁纸」：观察横屏下的智能模糊衬底");
+    } else if (appState.bgId === "portraitDemo" || appState.bgId === "custom") {
+      appState.bgId = "none";
+      showToast("已关闭背景底色（纯白）");
+    } else {
+      appState.bgId = "sky";
+      showToast("已切回默认「晴空浅蓝」背景");
+    }
     applyWallpaperForCurrentView();
     if (appState.subpage === "settingBg") renderSubpageContent("settingBg");
   }
@@ -3817,18 +4667,191 @@
     document.body.setAttribute("data-theme", mode);
     btn.parentElement.querySelectorAll("button").forEach(b => b.classList.remove("active"));
     btn.classList.add("active");
+    applyWallpaperForCurrentView();
     renderWidgetsShowcase();
     if (appState.subpage === "settingWidgetStyle") renderSubpageContent("settingWidgetStyle");
   }
+  function setRailStyle(withIcons) {
+    const shell = document.getElementById("phone-shell");
+    shell.classList.toggle("rail-with-icons", !!withIcons);
+    document.getElementById("btn-rail-text")?.classList.toggle("active", !withIcons);
+    document.getElementById("btn-rail-icon")?.classList.toggle("active", !!withIcons);
+  }
+
   function setGlass(level, btn) {
     document.body.setAttribute("data-glass", level);
     btn.parentElement.querySelectorAll("button").forEach(b => b.classList.remove("active"));
     btn.classList.add("active");
   }
-  function togglePhoneSize(btn) {
-    btn.classList.toggle("active");
-    document.getElementById("phone-shell").classList.toggle("tablet");
+
+  const DEVICE_META = {
+    "phone-portrait": {
+      label: "手机竖屏（竖屏排版 · 单列卡片 + 底部悬浮条）",
+      statusRight: "5G · 92%",
+      isLand: false
+    },
+    "phone-landscape": {
+      label: "手机横屏（横屏排版 · 右侧紧凑竖排玻璃栏 + 左右分栏）",
+      statusRight: "5G · 92%",
+      isLand: true
+    },
+    "tablet-portrait": {
+      label: "平板竖屏（恢复手机同款竖屏排版 · 底部悬浮条）",
+      statusRight: "Wi‑Fi · 87%",
+      isLand: false
+    },
+    "tablet-landscape": {
+      label: "平板横屏（横屏排版 · 右侧竖排玻璃导航栏 + 左右双栏卡片）",
+      statusRight: "Wi‑Fi · 87%",
+      isLand: true
+    }
+  };
+
+  function captureFlipPositions(viewport) {
+    const vpRect = viewport.getBoundingClientRect();
+    const map = new Map();
+    document.querySelectorAll("#phone-shell [data-flip-id]").forEach(el => {
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 && r.height === 0) return;
+      map.set(el.getAttribute("data-flip-id"), {
+        cx: (r.left - vpRect.left) + r.width / 2,
+        cy: (r.top - vpRect.top) + r.height / 2,
+        left: r.left - vpRect.left,
+        top: r.top - vpRect.top,
+        w: r.width,
+        h: r.height
+      });
+    });
+    return { vpW: vpRect.width, vpH: vpRect.height, map };
   }
+
+  function setDeviceMode(mode, animate = true) {
+    const shell = document.getElementById("phone-shell");
+    const viewport = document.getElementById("screen-viewport");
+    const split = document.getElementById("studio-split");
+    const meta = DEVICE_META[mode] || DEVICE_META["tablet-landscape"];
+    const changed = appState.deviceMode !== mode;
+
+    // 1. Capture FIRST rects before layout change
+    const before = animate && changed ? captureFlipPositions(viewport) : null;
+    const prevShellW = shell.offsetWidth;
+    const prevShellH = shell.offsetHeight;
+
+    appState.deviceMode = mode;
+
+    // 2. Apply target device classes instantly (no CSS transition fighting FLIP measurement)
+    const prevTransition = shell.style.transition;
+    shell.style.transition = "none";
+    shell.classList.remove("device-phone-portrait", "device-phone-landscape", "device-tablet-portrait", "device-tablet-landscape", "is-landscape");
+    shell.classList.add(`device-${mode}`);
+    if (meta.isLand) shell.classList.add("is-landscape");
+    split.classList.toggle("landscape-stage", meta.isLand);
+
+    // Sync active buttons in both top bar and stage quick bar
+    document.querySelectorAll("[data-dev]").forEach(b => {
+      b.classList.toggle("active", b.getAttribute("data-dev") === mode);
+    });
+    const hint = document.getElementById("device-meta-hint");
+    if (hint) hint.textContent = "当前：" + meta.label;
+    const sr = document.getElementById("status-right");
+    if (sr) sr.textContent = meta.statusRight;
+
+    // Re-sync Today calendar countdown count when switching to/from tablet-landscape
+    if (appState.tab === "today" && !appState.subpage) {
+      const side = document.querySelector("#app-primary .today-col-side");
+      if (side) side.innerHTML = renderTodayCalendarCardHtml();
+    }
+
+    // Update schedule grid row height smoothly without recreating DOM if on schedule tab
+    const board = document.querySelector("#app-primary .grid-board");
+    if (board) {
+      const rowH = mode === "phone-landscape" ? 38 : (mode === "tablet-landscape" ? 44 : 52);
+      board.style.gridTemplateRows = `repeat(${appState.dailyUnits}, ${rowH}px)`;
+    }
+
+    applyWallpaperForCurrentView();
+
+    // Force layout calculation at target state
+    void shell.offsetWidth;
+
+    if (before && shell.animate) {
+      // Subtle frame morph settle
+      const nextShellW = shell.offsetWidth;
+      const nextShellH = shell.offsetHeight;
+      const frameScaleX = Math.max(0.86, Math.min(1.14, prevShellW / Math.max(1, nextShellW)));
+      const frameScaleY = Math.max(0.86, Math.min(1.14, prevShellH / Math.max(1, nextShellH)));
+      shell.animate(
+        [
+          { transform: `scale(${frameScaleX.toFixed(3)}, ${frameScaleY.toFixed(3)})`, opacity: 0.94 },
+          { transform: "scale(1, 1)", opacity: 1 }
+        ],
+        { duration: 420, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+      );
+
+      // 3. Measure LAST rects & animate every tagged card + floating nav smoothly from First -> Last!
+      const after = captureFlipPositions(viewport);
+      let idx = 0;
+      document.querySelectorAll("#phone-shell [data-flip-id]").forEach(el => {
+        const id = el.getAttribute("data-flip-id");
+        const first = before.map.get(id);
+        const last = after.map.get(id);
+        if (!first || !last) return;
+
+        // Map First relative coordinates proportionally into the new viewport coordinate frame for natural motion
+        const mappedCx = (first.cx / Math.max(1, before.vpW)) * after.vpW;
+        const mappedCy = (first.cy / Math.max(1, before.vpH)) * after.vpH;
+        const dx = mappedCx - last.cx;
+        const dy = mappedCy - last.cy;
+
+        // Avoid tiny jitters, always animate big moves or nav rail
+        if (Math.abs(dx) < 2 && Math.abs(dy) < 2 && id !== "float-nav") return;
+
+        const isNav = id === "float-nav";
+        const uniformScale = isNav ? 0.88 : 0.94;
+        const delay = isNav ? 0 : Math.min(idx * 22, 110);
+        idx++;
+
+        el.getAnimations().forEach(a => a.cancel());
+        el.animate(
+          [
+            {
+              transform: `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px) scale(${uniformScale})`,
+              opacity: isNav ? 0.72 : 0.82
+            },
+            {
+              transform: "translate(0px, 0px) scale(1)",
+              opacity: 1
+            }
+          ],
+          {
+            duration: isNav ? 560 : 520,
+            delay,
+            easing: isNav ? "cubic-bezier(0.22, 1.18, 0.36, 1)" : "cubic-bezier(0.22, 1, 0.36, 1)",
+            fill: "both"
+          }
+        );
+      });
+
+      // Smooth wallpaper cross-morph pulse
+      const wpActive = document.getElementById("wp-portrait-wrap")?.classList.contains("show")
+        ? document.getElementById("wp-portrait-wrap")
+        : document.getElementById("wp-main");
+      if (wpActive && wpActive.animate) {
+        wpActive.animate(
+          [
+            { opacity: 0.55, transform: "scale(1.06)" },
+            { opacity: 1, transform: "scale(1)" }
+          ],
+          { duration: 480, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+        );
+      }
+    }
+
+    requestAnimationFrame(() => {
+      shell.style.transition = prevTransition || "";
+    });
+  }
+
   function toggleStaleData(btn) {
     btn.classList.toggle("active");
     appState.stale = btn.classList.contains("active");
@@ -3855,7 +4878,13 @@
     toastTimer = setTimeout(() => t.classList.remove("show"), 2200);
   }
 
+  // Sync initial Today mode button highlight
+  ["free", "upcoming", "done"].forEach(m => {
+    document.getElementById(`btn-mode-${m}`)?.classList.toggle("active", m === appState.todayMode);
+  });
+
   renderPrimary(false);
+  setDeviceMode(appState.deviceMode, false);
   renderIcons();
   renderWidgetsShowcase();
 </script>

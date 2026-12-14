@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -55,6 +56,8 @@ import com.haoan.ahmujw.domain.model.GlassLevel
 import com.haoan.ahmujw.domain.model.SemesterInfo
 import com.haoan.ahmujw.domain.schedule.BellScheduleDefaults
 import com.haoan.ahmujw.domain.schedule.ScheduleCalculator
+import com.haoan.ahmujw.ui.components.LocalAhmuWindowMetrics
+import com.haoan.ahmujw.ui.components.ahmuOrientationGlide
 import com.haoan.ahmujw.ui.components.isDarkPalette
 import com.haoan.ahmujw.ui.components.softBoxShadow
 import com.haoan.ahmujw.ui.theme.AhmuColors
@@ -127,6 +130,7 @@ fun ScheduleScreen(
     onOpenWeekPopup: (anchorBounds: Rect?, selectedWeek: Int) -> Unit
 ) {
     val isDark = isDarkPalette(preferences.themeMode)
+    val metrics = LocalAhmuWindowMetrics.current
     var inspectedCourse by remember { mutableStateOf<CourseScheduleItem?>(null) }
     var weekTriggerBounds by remember { mutableStateOf<Rect?>(null) }
 
@@ -182,53 +186,100 @@ fun ScheduleScreen(
     val dayNames = listOf("周一", "周二", "周三", "周四", "周五", "周六", "周日")
     val dateFormatter = remember { DateTimeFormatter.ofPattern("M/d") }
     val scrollState = rememberScrollState()
-    val unitHeightDp = 56.dp
-    val axisWidthDp = 38.dp
+    val unitHeightDp = when {
+        metrics.isPhoneLandscape -> 42.dp
+        metrics.isTabletLandscape -> 48.dp
+        else -> 56.dp
+    }
+    val axisWidthDp = if (metrics.isLandscape) 44.dp else 38.dp
+    val railEndPad = if (metrics.isLandscape) metrics.navRailReservedEndDp + 6.dp else 6.dp
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .statusBarsPadding()
-            .padding(top = 14.dp)
+            .then(if (metrics.isLandscape) Modifier.displayCutoutPadding() else Modifier)
+            .padding(top = if (metrics.isPhoneLandscape) 8.dp else 14.dp)
     ) {
-        // Aligned with Today/Grades/Mine header (top = 14.dp, horizontal = 16.dp) with no rounded clip cutting off text
-        Column(
-            modifier = Modifier
-                .padding(horizontal = 16.dp)
-                .onGloballyPositioned { weekTriggerBounds = it.boundsInRoot() }
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null
-                ) { onOpenWeekPopup(weekTriggerBounds, selectedWeek) }
-        ) {
-            Text(
-                text = "第 ${pagerState.currentPage + 1} 周课表 ▾",
-                style = TextStyle(
-                    fontSize = 29.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.5).sp,
-                    color = headerTextColor,
-                    shadow = headerShadow
+        val semDesc = currentSemester?.let { "${it.year} 第${it.termNumber}学期" } ?: "当前学期"
+        if (metrics.isLandscape) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = metrics.navRailReservedEndDp + 16.dp)
+                    .ahmuOrientationGlide("sched_head"),
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "第 ${pagerState.currentPage + 1} 周课表 ▾",
+                    style = TextStyle(
+                        fontSize = if (metrics.isPhoneLandscape) 21.sp else 25.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.5).sp,
+                        color = headerTextColor,
+                        shadow = headerShadow
+                    ),
+                    modifier = Modifier
+                        .onGloballyPositioned { weekTriggerBounds = it.boundsInRoot() }
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null
+                        ) { onOpenWeekPopup(weekTriggerBounds, selectedWeek) }
                 )
-            )
-            Spacer(modifier = Modifier.height(7.dp))
-            val semDesc = currentSemester?.let { "${it.year} 第${it.termNumber}学期" } ?: "当前学期"
-            Text(
-                text = "$semDesc · $unitCount 节制 · 本周也要元气满满 ✨",
-                style = TextStyle(
-                    fontSize = 13.sp,
-                    color = axisTextColor,
-                    shadow = headerShadow
+                Text(
+                    text = "$semDesc · $unitCount 节制 · 本周也要元气满满 ✨",
+                    style = TextStyle(
+                        fontSize = 12.5.sp,
+                        color = axisTextColor,
+                        shadow = headerShadow
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
-            )
+            }
+        } else {
+            // Aligned with Today/Grades/Mine header (top = 14.dp, horizontal = 16.dp) with no rounded clip cutting off text
+            Column(
+                modifier = Modifier
+                    .padding(horizontal = 16.dp)
+                    .ahmuOrientationGlide("sched_head")
+                    .onGloballyPositioned { weekTriggerBounds = it.boundsInRoot() }
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) { onOpenWeekPopup(weekTriggerBounds, selectedWeek) }
+            ) {
+                Text(
+                    text = "第 ${pagerState.currentPage + 1} 周课表 ▾",
+                    style = TextStyle(
+                        fontSize = 29.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.5).sp,
+                        color = headerTextColor,
+                        shadow = headerShadow
+                    )
+                )
+                Spacer(modifier = Modifier.height(7.dp))
+                Text(
+                    text = "$semDesc · $unitCount 节制 · 本周也要元气满满 ✨",
+                    style = TextStyle(
+                        fontSize = 13.sp,
+                        color = axisTextColor,
+                        shadow = headerShadow
+                    )
+                )
+            }
         }
 
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(if (metrics.isPhoneLandscape) 6.dp else 10.dp))
 
         // HorizontalPager for native finger-following left/right week swipe animation
         HorizontalPager(
             state = pagerState,
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier
+                .fillMaxSize()
+                .ahmuOrientationGlide("sched_board")
         ) { page ->
             val pageWeek = page + 1
             val weekFlow = remember(pageWeek) { observeWeekCourses(pageWeek) }
@@ -244,37 +295,68 @@ fun ScheduleScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = axisWidthDp, end = 6.dp)
+                        .padding(start = axisWidthDp, end = railEndPad)
                 ) {
                     (0 until dayCount).forEach { idx ->
                         val date = weekRange.first.plusDays(idx.toLong())
                         val isToday = date == today
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(horizontal = 2.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(if (isToday) AhmuColors.AccentBlue else Color.Transparent)
-                                .padding(vertical = 4.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Text(
-                                text = dayNames[idx],
-                                style = TextStyle(
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (isToday) Color.White else headerTextColor,
-                                    shadow = if (isToday) null else headerShadow
+                        if (metrics.isLandscape) {
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(horizontal = 3.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (isToday) AhmuColors.AccentBlue else Color.Transparent)
+                                    .padding(vertical = 5.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = dayNames[idx],
+                                    style = TextStyle(
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (isToday) Color.White else headerTextColor,
+                                        shadow = if (isToday) null else headerShadow
+                                    )
                                 )
-                            )
-                            Text(
-                                text = date.format(dateFormatter),
-                                style = TextStyle(
-                                    fontSize = 10.sp,
-                                    color = if (isToday) Color.White.copy(alpha = 0.9f) else axisTextColor,
-                                    shadow = if (isToday) null else headerShadow
+                                Text(
+                                    text = date.format(dateFormatter),
+                                    style = TextStyle(
+                                        fontSize = 10.5.sp,
+                                        color = if (isToday) Color.White.copy(alpha = 0.9f) else axisTextColor,
+                                        shadow = if (isToday) null else headerShadow
+                                    )
                                 )
-                            )
+                            }
+                        } else {
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(horizontal = 2.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (isToday) AhmuColors.AccentBlue else Color.Transparent)
+                                    .padding(vertical = 4.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text(
+                                    text = dayNames[idx],
+                                    style = TextStyle(
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (isToday) Color.White else headerTextColor,
+                                        shadow = if (isToday) null else headerShadow
+                                    )
+                                )
+                                Text(
+                                    text = date.format(dateFormatter),
+                                    style = TextStyle(
+                                        fontSize = 10.sp,
+                                        color = if (isToday) Color.White.copy(alpha = 0.9f) else axisTextColor,
+                                        shadow = if (isToday) null else headerShadow
+                                    )
+                                )
+                            }
                         }
                     }
                 }
@@ -286,7 +368,10 @@ fun ScheduleScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .verticalScroll(scrollState)
-                        .padding(bottom = 112.dp, end = 6.dp)
+                        .padding(
+                            bottom = if (metrics.isLandscape) 18.dp else 112.dp,
+                            end = railEndPad
+                        )
                 ) {
                     val totalHeight = unitHeightDp * unitCount
                     Row(modifier = Modifier.fillMaxWidth().height(totalHeight)) {

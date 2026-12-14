@@ -86,7 +86,10 @@ data class WallpaperDecoded(
     val uri: String,
     val imageBitmap: ImageBitmap,
     val averageLuminance: Float
-)
+) {
+    val isPortrait: Boolean
+        get() = imageBitmap.height > imageBitmap.width
+}
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AhmuAppViewModel(application: Application) : AndroidViewModel(application) {
@@ -120,10 +123,14 @@ class AhmuAppViewModel(application: Application) : AndroidViewModel(application)
     private val _wallpaperDecoded = MutableStateFlow<WallpaperDecoded?>(null)
     val wallpaperDecoded: StateFlow<WallpaperDecoded?> = _wallpaperDecoded.asStateFlow()
 
+    private val _landscapeWallpaperDecoded = MutableStateFlow<WallpaperDecoded?>(null)
+    val landscapeWallpaperDecoded: StateFlow<WallpaperDecoded?> = _landscapeWallpaperDecoded.asStateFlow()
+
     private val _isStartupReady = MutableStateFlow(false)
     val isStartupReady: StateFlow<Boolean> = _isStartupReady.asStateFlow()
 
     private var wallpaperDecodeJob: Job? = null
+    private var landscapeWallpaperDecodeJob: Job? = null
 
     val semesters: StateFlow<List<SemesterInfo>> = repository.observeSemesters()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -259,6 +266,7 @@ class AhmuAppViewModel(application: Application) : AndroidViewModel(application)
         // Load preferences and pre-decode custom wallpaper before lifting the splash screen
         viewModelScope.launch {
             var lastDecodedUri: String? = null
+            var lastDecodedLandscapeUri: String? = null
             sessionStore.preferencesFlow.collect { prefs ->
                 _preferences.value = prefs
                 if (_selectedBuildingId.value.isBlank() && prefs.lastEmptyRoomBuildingId.isNotBlank()) {
@@ -285,6 +293,24 @@ class AhmuAppViewModel(application: Application) : AndroidViewModel(application)
                             }
                             if (_preferences.value.customBgUri == targetUri) {
                                 _wallpaperDecoded.value = decoded
+                            }
+                        }
+                    }
+                }
+                val targetLandUri = prefs.customLandscapeBgUri
+                if (targetLandUri != lastDecodedLandscapeUri) {
+                    lastDecodedLandscapeUri = targetLandUri
+                    if (targetLandUri.isBlank()) {
+                        landscapeWallpaperDecodeJob?.cancel()
+                        _landscapeWallpaperDecoded.value = null
+                    } else {
+                        landscapeWallpaperDecodeJob?.cancel()
+                        landscapeWallpaperDecodeJob = viewModelScope.launch {
+                            val decoded = withContext(Dispatchers.IO) {
+                                decodeWallpaper(getApplication<Application>(), targetLandUri)
+                            }
+                            if (_preferences.value.customLandscapeBgUri == targetLandUri) {
+                                _landscapeWallpaperDecoded.value = decoded
                             }
                         }
                     }
@@ -530,6 +556,9 @@ class AhmuAppViewModel(application: Application) : AndroidViewModel(application)
     fun setCustomBells(bells: List<BellPeriod>) { viewModelScope.launch { sessionStore.setCustomBellPeriods(bells) } }
     fun setBackgroundSettings(uri: String, brightness: Float, opacity: Float, pages: Set<String>) {
         viewModelScope.launch { sessionStore.setBackgroundSettings(uri, brightness, opacity, pages) }
+    }
+    fun setLandscapeBackgroundSettings(fit: String, landscapeUri: String) {
+        viewModelScope.launch { sessionStore.setLandscapeBackgroundSettings(fit, landscapeUri) }
     }
     fun saveCountdowns(items: List<CountdownItem>) { viewModelScope.launch { sessionStore.saveCountdowns(items) } }
     fun saveCustomSchedules(items: List<CustomScheduleItem>) {

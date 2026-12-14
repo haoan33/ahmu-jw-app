@@ -73,6 +73,8 @@ data class AppPreferences(
     val customBellPeriods: List<BellPeriod> = emptyList(),
     val useCustomBg: Boolean = false,
     val customBgUri: String = "",
+    val customLandscapeBgUri: String = "",
+    val landscapeBgFit: String = "ambient",
     val bgBrightness: Float = 1.0f,
     val bgOpacity: Float = 0.85f,
     val bgEnabledPages: Set<String> = setOf("today", "schedule", "grades", "mine"),
@@ -146,6 +148,8 @@ class EncryptedSessionStore(
             customBellPeriods = customBells,
             useCustomBg = useCustomBg,
             customBgUri = bgUri,
+            customLandscapeBgUri = prefs[KEY_LANDSCAPE_BG_URI] ?: "",
+            landscapeBgFit = prefs[KEY_LANDSCAPE_BG_FIT] ?: "ambient",
             bgBrightness = (prefs[KEY_BG_BRIGHTNESS] ?: 1.0f).coerceIn(0.3f, 1.2f),
             bgOpacity = (prefs[KEY_BG_OPACITY] ?: 0.85f).coerceIn(0.15f, 1.0f),
             bgEnabledPages = bgPages,
@@ -272,6 +276,16 @@ class EncryptedSessionStore(
         }
     }
 
+    suspend fun setLandscapeBackgroundSettings(
+        fit: String,
+        landscapeUri: String
+    ) {
+        context.ahmuPrefsDataStore.edit { prefs ->
+            prefs[KEY_LANDSCAPE_BG_FIT] = fit
+            prefs[KEY_LANDSCAPE_BG_URI] = landscapeUri
+        }
+    }
+
     suspend fun saveCountdowns(items: List<CountdownItem>) {
         context.ahmuPrefsDataStore.edit { prefs -> prefs[KEY_COUNTDOWNS] = json.encodeToString(items) }
     }
@@ -345,6 +359,8 @@ class EncryptedSessionStore(
         val KEY_LAST_SYNC_MS = longPreferencesKey("last_sync_epoch_ms")
         val KEY_CUSTOM_BELLS = stringPreferencesKey("custom_bell_periods")
         val KEY_BG_URI = stringPreferencesKey("custom_bg_uri")
+        val KEY_LANDSCAPE_BG_URI = stringPreferencesKey("custom_landscape_bg_uri")
+        val KEY_LANDSCAPE_BG_FIT = stringPreferencesKey("landscape_bg_fit")
         val KEY_BG_BRIGHTNESS = floatPreferencesKey("bg_brightness")
         val KEY_BG_OPACITY = floatPreferencesKey("bg_opacity")
         val KEY_BG_PAGES = stringPreferencesKey("bg_enabled_pages")

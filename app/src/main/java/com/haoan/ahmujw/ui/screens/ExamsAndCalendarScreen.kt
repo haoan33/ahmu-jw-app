@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -59,6 +60,7 @@ import com.haoan.ahmujw.domain.schedule.SemesterCalendarBounds
 import com.haoan.ahmujw.ui.components.AhmuIcons
 import com.haoan.ahmujw.ui.components.GlassCard
 import com.haoan.ahmujw.ui.components.GlassCircleButton
+import com.haoan.ahmujw.ui.components.LocalAhmuWindowMetrics
 import com.haoan.ahmujw.ui.components.WebVpnRefreshNoticeBottomSheet
 import com.haoan.ahmujw.ui.components.isDarkPalette
 import com.haoan.ahmujw.ui.components.softCardSurface
@@ -91,6 +93,7 @@ fun ExamsAndCalendarScreen(
     var activeTab by remember { mutableStateOf(ExamOnlyTab.EXAMS) }
     val today = remember { LocalDate.now() }
     val isDark = isDarkPalette(preferences.themeMode)
+    val metrics = LocalAhmuWindowMetrics.current
 
     SubpageScaffold(
         title = "考试安排",
@@ -98,8 +101,11 @@ fun ExamsAndCalendarScreen(
         effectiveGlass = effectiveGlass,
         onBack = onBack
     ) { topInset ->
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (metrics.isLandscape) Modifier.widthIn(max = 760.dp) else Modifier),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topInset + 6.dp, bottom = 36.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -262,6 +268,7 @@ fun ExamsAndCalendarScreen(
                     }
                 }
             }
+        }
         }
     }
 }
@@ -438,8 +445,9 @@ private fun ClassicMonthlySchoolCalendar(
     val weekendText = if (isDark) Color(0xFFFCA5A5) else Color(0xFFDC2626)
     val selectedBg = if (isDark) Color(0xFFF1F5F9) else Color(0xFF0F172A)
     val selectedFg = if (isDark) Color(0xFF0F172A) else Color.White
+    val metrics = LocalAhmuWindowMetrics.current
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val monthCalendarCard: @Composable () -> Unit = {
         // 1. Main Monthly Calendar Card
         Column(
             modifier = Modifier
@@ -718,9 +726,12 @@ private fun ClassicMonthlySchoolCalendar(
                 )
             }
         }
+    }
 
-        // 2. Selected Day Schedule & Holiday Detail Card ("上不上课 / 放不放假 / 日程" at a glance)
-        SelectedDayAgendaCard(
+    val detailAndMilestonesBlock: @Composable () -> Unit = {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            // 2. Selected Day Schedule & Holiday Detail Card ("上不上课 / 放不放假 / 日程" at a glance)
+            SelectedDayAgendaCard(
             summary = selectedSummary,
             today = today,
             isDark = isDark,
@@ -814,6 +825,27 @@ private fun ClassicMonthlySchoolCalendar(
                     modifier = Modifier.weight(1f)
                 )
             }
+        }
+        }
+    }
+
+    if (metrics.isLandscape) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.Top
+        ) {
+            Box(modifier = Modifier.weight(1.12f)) {
+                monthCalendarCard()
+            }
+            Box(modifier = Modifier.weight(1f)) {
+                detailAndMilestonesBlock()
+            }
+        }
+    } else {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            monthCalendarCard()
+            detailAndMilestonesBlock()
         }
     }
 
