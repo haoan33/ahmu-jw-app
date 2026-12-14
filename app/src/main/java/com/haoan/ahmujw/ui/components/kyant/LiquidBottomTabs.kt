@@ -592,13 +592,13 @@ fun LiquidSideTabs(
                         onDrawSurface = {
                             val progress = dampedDragAnimation.pressProgress
                             drawRect(
-                                if (isLightTheme) Color.White.copy(0.68f) else Color.White.copy(0.18f),
-                                alpha = 1f - 0.75f * progress
+                                if (isLightTheme) Color.White.copy(0.42f) else Color.White.copy(0.18f),
+                                alpha = 1f - 0.72f * progress
                             )
                         }
                     )
                     .fillMaxWidth()
-                    .fillMaxHeight(1f / tabsCount)
+                    .height(with(density) { tabHeight.toDp() })
             )
         }
     }

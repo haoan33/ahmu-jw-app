@@ -615,6 +615,7 @@ internal fun SubpageTopBar(
     onBack: () -> Unit,
     trailing: (@Composable () -> Unit)? = null
 ) {
+    val metrics = LocalAhmuWindowMetrics.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -638,7 +639,11 @@ internal fun SubpageTopBar(
         Spacer(modifier = Modifier.width(12.dp))
         Text(
             text = title,
-            fontSize = 19.sp,
+            fontSize = when {
+                metrics.isTabletLandscape -> 24.sp
+                metrics.isPhoneLandscape -> 21.sp
+                else -> 19.sp
+            },
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onBackground,
             maxLines = 1,

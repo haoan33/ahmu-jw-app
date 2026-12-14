@@ -176,22 +176,36 @@ fun ScheduleScreen(
     val today = remember { LocalDate.now() }
 
     val lightInkOverDarkOrWallpaper = preferLightHeaderInk
-    val headerTextColor = if (lightInkOverDarkOrWallpaper) Color.White else AhmuColors.LightInk
-    val axisTextColor = if (lightInkOverDarkOrWallpaper) Color.White.copy(alpha = 0.88f) else AhmuColors.LightInkSecondary
-    val gridLineColor = if (lightInkOverDarkOrWallpaper) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.06f)
-    val headerShadow = if (preferLightHeaderInk) {
-        Shadow(Color.Black.copy(alpha = 0.45f), Offset(0f, 1.5f), 6f)
-    } else null
+    val darkInkOverLightWallpaper = !preferLightHeaderInk && hasWallpaperOnPage
+    val headerTextColor = when {
+        lightInkOverDarkOrWallpaper -> Color.White
+        darkInkOverLightWallpaper -> Color(0xFF0F172A)
+        else -> AhmuColors.LightInk
+    }
+    val axisTextColor = when {
+        lightInkOverDarkOrWallpaper -> Color.White.copy(alpha = 0.88f)
+        darkInkOverLightWallpaper -> Color(0xFF1E293B)
+        else -> AhmuColors.LightInkSecondary
+    }
+    val gridLineColor = when {
+        lightInkOverDarkOrWallpaper -> Color.White.copy(alpha = 0.14f)
+        darkInkOverLightWallpaper -> Color.Black.copy(alpha = 0.10f)
+        else -> Color.Black.copy(alpha = 0.06f)
+    }
+    val headerShadow = when {
+        preferLightHeaderInk -> Shadow(Color.Black.copy(alpha = 0.45f), Offset(0f, 1.5f), 6f)
+        darkInkOverLightWallpaper -> Shadow(Color.White.copy(alpha = 0.72f), Offset(0f, 0.5f), 8f)
+        else -> null
+    }
 
     val dayNames = listOf("周一", "周二", "周三", "周四", "周五", "周六", "周日")
     val dateFormatter = remember { DateTimeFormatter.ofPattern("M/d") }
     val scrollState = rememberScrollState()
-    val unitHeightDp = when {
-        metrics.isPhoneLandscape -> 42.dp
+    val axisWidthDp = when {
         metrics.isTabletLandscape -> 48.dp
-        else -> 56.dp
+        metrics.isPhoneLandscape -> 44.dp
+        else -> 38.dp
     }
-    val axisWidthDp = if (metrics.isLandscape) 44.dp else 38.dp
     val railEndPad = if (metrics.isLandscape) metrics.navRailReservedEndDp + 6.dp else 6.dp
 
     Column(
@@ -214,7 +228,7 @@ fun ScheduleScreen(
                 Text(
                     text = "第 ${pagerState.currentPage + 1} 周课表 ▾",
                     style = TextStyle(
-                        fontSize = if (metrics.isPhoneLandscape) 21.sp else 25.sp,
+                        fontSize = if (metrics.isPhoneLandscape) 26.sp else 34.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = (-0.5).sp,
                         color = headerTextColor,
@@ -230,7 +244,7 @@ fun ScheduleScreen(
                 Text(
                     text = "$semDesc · $unitCount 节制 · 本周也要元气满满 ✨",
                     style = TextStyle(
-                        fontSize = 12.5.sp,
+                        fontSize = if (metrics.isPhoneLandscape) 12.5.sp else 14.sp,
                         color = axisTextColor,
                         shadow = headerShadow
                     ),
@@ -364,149 +378,164 @@ fun ScheduleScreen(
                 Spacer(modifier = Modifier.height(6.dp))
 
                 // Timetable Grid
-                Box(
+                BoxWithConstraints(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(scrollState)
-                        .padding(
-                            bottom = if (metrics.isLandscape) 18.dp else 112.dp,
-                            end = railEndPad
-                        )
+                        .weight(1f)
+                        .fillMaxWidth()
                 ) {
+                    val unitHeightDp = when {
+                        metrics.isTabletLandscape -> maxOf(72.dp, maxHeight / unitCount)
+                        metrics.isPhoneLandscape -> maxOf(54.dp, maxHeight / unitCount)
+                        else -> 56.dp
+                    }
                     val totalHeight = unitHeightDp * unitCount
-                    Row(modifier = Modifier.fillMaxWidth().height(totalHeight)) {
-                        // Time Axis
-                        Column(modifier = Modifier.width(axisWidthDp).height(totalHeight)) {
-                            bellPeriods.forEach { period ->
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(unitHeightDp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.Center
-                                ) {
-                                    Text(
-                                        text = "${period.unit}",
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        style = TextStyle(
-                                            fontSize = 11.sp,
-                                            lineHeight = 13.sp,
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(scrollState)
+                            .padding(
+                                bottom = if (metrics.isLandscape) 14.dp else 112.dp,
+                                end = railEndPad
+                            )
+                    ) {
+                        Row(modifier = Modifier.fillMaxWidth().height(totalHeight)) {
+                            // Time Axis
+                            Column(modifier = Modifier.width(axisWidthDp).height(totalHeight)) {
+                                bellPeriods.forEach { period ->
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(unitHeightDp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center
+                                    ) {
+                                        Text(
+                                            text = "${period.unit}",
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            style = TextStyle(
+                                                fontSize = if (metrics.isTabletLandscape) 12.sp else 11.sp,
+                                                lineHeight = if (metrics.isTabletLandscape) 14.sp else 13.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = headerTextColor,
+                                                shadow = headerShadow
+                                            )
+                                        )
+                                        Spacer(modifier = Modifier.height(1.dp))
+                                        Text(
+                                            text = period.startTime,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            style = TextStyle(
+                                                fontSize = if (metrics.isTabletLandscape) 9.5.sp else 8.5.sp,
+                                                lineHeight = if (metrics.isTabletLandscape) 11.sp else 10.sp,
+                                                color = axisTextColor,
+                                                shadow = headerShadow
+                                            )
+                                        )
+                                        Text(
+                                            text = period.endTime,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            style = TextStyle(
+                                                fontSize = if (metrics.isTabletLandscape) 9.5.sp else 8.5.sp,
+                                                lineHeight = if (metrics.isTabletLandscape) 11.sp else 10.sp,
+                                                color = axisTextColor.copy(alpha = axisTextColor.alpha * 0.78f),
+                                                shadow = headerShadow
+                                            )
+                                        )
+                                    }
+                                }
+                            }
+
+                            // Columns + Opaque Course Blocks
+                            BoxWithConstraints(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(totalHeight)
+                            ) {
+                                val colWidth = maxWidth / dayCount
+
+                                Column(modifier = Modifier.fillMaxSize()) {
+                                    repeat(unitCount) {
+                                        Spacer(modifier = Modifier.height(unitHeightDp - 0.5.dp))
+                                        HorizontalDivider(thickness = 0.5.dp, color = gridLineColor)
+                                    }
+                                }
+
+                                pageCourses.forEach { course ->
+                                    val parsedDate = runCatching { LocalDate.parse(course.date) }.getOrNull() ?: return@forEach
+                                    val dayIndex = parsedDate.dayOfWeek.value - 1
+                                    if (dayIndex !in 0 until dayCount) return@forEach
+
+                                    val startU = course.startUnit.coerceIn(1, unitCount)
+                                    val endU = course.endUnit.coerceIn(startU, unitCount)
+                                    val span = (endU - startU + 1).coerceAtLeast(1)
+
+                                    val colors = opaqueBlockPalette(course.courseName, isDark)
+                                    val blockGap = if (metrics.isTabletLandscape) 4.dp else 3.dp
+                                    val blockHeight = unitHeightDp * span - blockGap
+                                    val topOffset = unitHeightDp * (startU - 1) + blockGap / 2
+                                    val leftOffset = colWidth * dayIndex + blockGap / 2
+
+                                    // Generous line limits so tall blocks never truncate full names/rooms/teachers
+                                    val maxTitleLines = when (span) {
+                                        1 -> 2
+                                        2 -> 6
+                                        3 -> 8
+                                        else -> 11
+                                    }
+
+                                    Column(
+                                        modifier = Modifier
+                                            .offset(x = leftOffset, y = topOffset)
+                                            .width(colWidth - blockGap)
+                                            .height(blockHeight)
+                                            .softBoxShadow(
+                                                shape = RoundedCornerShape(if (metrics.isTabletLandscape) 12.dp else 10.dp),
+                                                blurRadius = 8.dp,
+                                                offsetY = 2.dp,
+                                                color = if (isDark) Color.Black.copy(alpha = 0.25f) else Color(0xFF0F172A).copy(alpha = 0.05f)
+                                            )
+                                            .clip(RoundedCornerShape(if (metrics.isTabletLandscape) 12.dp else 10.dp))
+                                            .background(colors.background)
+                                            .clickable { inspectedCourse = course }
+                                            .padding(
+                                                horizontal = if (metrics.isTabletLandscape) 7.dp else 3.5.dp,
+                                                vertical = if (metrics.isTabletLandscape) 7.dp else 4.dp
+                                            ),
+                                        verticalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(
+                                            text = course.courseName,
+                                            fontSize = if (metrics.isTabletLandscape) 12.sp else 10.sp,
+                                            lineHeight = if (metrics.isTabletLandscape) 15.sp else 11.5.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = headerTextColor,
-                                            shadow = headerShadow
+                                            color = colors.titleColor,
+                                            maxLines = maxTitleLines,
+                                            overflow = TextOverflow.Ellipsis
                                         )
-                                    )
-                                    Spacer(modifier = Modifier.height(1.dp))
-                                    Text(
-                                        text = period.startTime,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        style = TextStyle(
-                                            fontSize = 8.5.sp,
-                                            lineHeight = 10.sp,
-                                            color = axisTextColor,
-                                            shadow = headerShadow
-                                        )
-                                    )
-                                    Text(
-                                        text = period.endTime,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        style = TextStyle(
-                                            fontSize = 8.5.sp,
-                                            lineHeight = 10.sp,
-                                            color = axisTextColor.copy(alpha = axisTextColor.alpha * 0.78f),
-                                            shadow = headerShadow
-                                        )
-                                    )
-                                }
-                            }
-                        }
-
-                        // Columns + Opaque Course Blocks
-                        BoxWithConstraints(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(totalHeight)
-                        ) {
-                            val colWidth = maxWidth / dayCount
-
-                            Column(modifier = Modifier.fillMaxSize()) {
-                                repeat(unitCount) {
-                                    Spacer(modifier = Modifier.height(unitHeightDp - 0.5.dp))
-                                    HorizontalDivider(thickness = 0.5.dp, color = gridLineColor)
-                                }
-                            }
-
-                            pageCourses.forEach { course ->
-                                val parsedDate = runCatching { LocalDate.parse(course.date) }.getOrNull() ?: return@forEach
-                                val dayIndex = parsedDate.dayOfWeek.value - 1
-                                if (dayIndex !in 0 until dayCount) return@forEach
-
-                                val startU = course.startUnit.coerceIn(1, unitCount)
-                                val endU = course.endUnit.coerceIn(startU, unitCount)
-                                val span = (endU - startU + 1).coerceAtLeast(1)
-
-                                val colors = opaqueBlockPalette(course.courseName, isDark)
-                                val blockHeight = unitHeightDp * span - 3.dp
-                                val topOffset = unitHeightDp * (startU - 1) + 1.5.dp
-                                val leftOffset = colWidth * dayIndex + 1.5.dp
-
-                                // Generous line limits so tall blocks never truncate full names/rooms/teachers
-                                val maxTitleLines = when (span) {
-                                    1 -> 2
-                                    2 -> 6
-                                    3 -> 8
-                                    else -> 11
-                                }
-
-                                Column(
-                                    modifier = Modifier
-                                        .offset(x = leftOffset, y = topOffset)
-                                        .width(colWidth - 3.dp)
-                                        .height(blockHeight)
-                                        .softBoxShadow(
-                                            shape = RoundedCornerShape(10.dp),
-                                            blurRadius = 8.dp,
-                                            offsetY = 2.dp,
-                                            color = if (isDark) Color.Black.copy(alpha = 0.25f) else Color(0xFF0F172A).copy(alpha = 0.05f)
-                                        )
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(colors.background)
-                                        .clickable { inspectedCourse = course }
-                                        .padding(horizontal = 3.5.dp, vertical = 4.dp),
-                                    verticalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Text(
-                                        text = course.courseName,
-                                        fontSize = 10.sp,
-                                        lineHeight = 11.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = colors.titleColor,
-                                        maxLines = maxTitleLines,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Column {
-                                        if (course.roomName.isNotBlank()) {
-                                            Text(
-                                                text = "@${course.roomName}",
-                                                fontSize = 8.5.sp,
-                                                lineHeight = 10.sp,
-                                                color = colors.subColor,
-                                                maxLines = if (span >= 2) 2 else 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                        if (course.teacherNames.isNotEmpty() && span >= 2) {
-                                            Text(
-                                                text = course.teacherNames.joinToString("·"),
-                                                fontSize = 8.5.sp,
-                                                lineHeight = 10.sp,
-                                                color = colors.subColor,
-                                                maxLines = if (span >= 3) 2 else 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
+                                        Column(verticalArrangement = Arrangement.spacedBy(if (metrics.isTabletLandscape) 2.dp else 0.dp)) {
+                                            if (course.roomName.isNotBlank()) {
+                                                Text(
+                                                    text = "@${course.roomName}",
+                                                    fontSize = if (metrics.isTabletLandscape) 10.sp else 8.5.sp,
+                                                    lineHeight = if (metrics.isTabletLandscape) 12.5.sp else 10.sp,
+                                                    color = colors.subColor,
+                                                    maxLines = if (span >= 2) 2 else 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                            if (course.teacherNames.isNotEmpty() && span >= 2) {
+                                                Text(
+                                                    text = course.teacherNames.joinToString("·"),
+                                                    fontSize = if (metrics.isTabletLandscape) 10.sp else 8.5.sp,
+                                                    lineHeight = if (metrics.isTabletLandscape) 12.5.sp else 10.sp,
+                                                    color = colors.subColor,
+                                                    maxLines = if (span >= 3) 2 else 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
                                         }
                                     }
                                 }

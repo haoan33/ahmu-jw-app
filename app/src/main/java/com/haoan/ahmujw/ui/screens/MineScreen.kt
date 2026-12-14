@@ -66,6 +66,7 @@ fun MineScreen(
     backdrop: LayerBackdrop?,
     effectiveGlass: GlassLevel,
     useGlassOnPage: Boolean,
+    hasWallpaperOnPage: Boolean = false,
     preferLightHeaderInk: Boolean,
     hiddenSourceRoute: SubRoute? = null,
     onNavigateSubWithBounds: (SubRoute, Rect?, Float, (@Composable () -> Unit)?) -> Unit,
@@ -74,11 +75,22 @@ fun MineScreen(
 ) {
     val isDark = isDarkPalette(preferences.themeMode)
     val metrics = LocalAhmuWindowMetrics.current
-    val headerInk = if (preferLightHeaderInk) Color.White else MaterialTheme.colorScheme.onBackground
-    val subInk = headerInk.copy(alpha = 0.78f)
-    val headerShadow = if (preferLightHeaderInk) {
-        Shadow(Color.Black.copy(alpha = 0.45f), Offset(0f, 1.5f), 6f)
-    } else null
+    val darkInkOverLightWallpaper = !preferLightHeaderInk && hasWallpaperOnPage
+    val headerInk = when {
+        preferLightHeaderInk -> Color.White
+        darkInkOverLightWallpaper -> Color(0xFF0F172A)
+        else -> MaterialTheme.colorScheme.onBackground
+    }
+    val subInk = when {
+        preferLightHeaderInk -> Color.White.copy(alpha = 0.80f)
+        darkInkOverLightWallpaper -> Color(0xFF1E293B)
+        else -> headerInk.copy(alpha = 0.78f)
+    }
+    val headerShadow = when {
+        preferLightHeaderInk -> Shadow(Color.Black.copy(alpha = 0.45f), Offset(0f, 1.5f), 6f)
+        darkInkOverLightWallpaper -> Shadow(Color.White.copy(alpha = 0.72f), Offset(0f, 0.5f), 8f)
+        else -> null
+    }
 
     val loggedIn = preferences.userDisplayName.isNotBlank()
     var showLogoutDialog by remember { mutableStateOf(false) }
@@ -275,7 +287,11 @@ fun MineScreen(
                     Text(
                         text = "我的",
                         style = TextStyle(
-                            fontSize = if (metrics.isPhoneLandscape) 24.sp else 29.sp,
+                            fontSize = when {
+                                metrics.isTabletLandscape -> 34.sp
+                                metrics.isPhoneLandscape -> 26.sp
+                                else -> 29.sp
+                            },
                             fontWeight = FontWeight.Bold,
                             letterSpacing = (-0.5).sp,
                             color = headerInk,
@@ -291,7 +307,7 @@ fun MineScreen(
                     Text(
                         text = subtitleText,
                         style = TextStyle(
-                            fontSize = 13.sp,
+                            fontSize = if (metrics.isTabletLandscape) 14.sp else 13.sp,
                             color = subInk,
                             shadow = headerShadow
                         )

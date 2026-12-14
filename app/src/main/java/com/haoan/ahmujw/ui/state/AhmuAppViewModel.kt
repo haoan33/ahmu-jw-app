@@ -85,7 +85,8 @@ enum class SubRoute {
 data class WallpaperDecoded(
     val uri: String,
     val imageBitmap: ImageBitmap,
-    val averageLuminance: Float
+    val averageLuminance: Float,
+    val topLuminance: Float = averageLuminance
 ) {
     val isPortrait: Boolean
         get() = imageBitmap.height > imageBitmap.width
@@ -664,19 +665,28 @@ class AhmuAppViewModel(application: Application) : AndroidViewModel(application)
         }
         val thumb = Bitmap.createScaledBitmap(bmp, 32, 32, true)
         var lumSum = 0.0
+        var topLumSum = 0.0
+        val topRows = 10
+        val topCount = 32 * topRows
         val pixels = IntArray(32 * 32)
         thumb.getPixels(pixels, 0, 32, 0, 0, 32, 32)
         thumb.recycle()
-        for (px in pixels) {
+        for (i in pixels.indices) {
+            val px = pixels[i]
             val r = ((px shr 16) and 0xFF) / 255.0
             val g = ((px shr 8) and 0xFF) / 255.0
             val b = (px and 0xFF) / 255.0
-            lumSum += 0.2126 * r + 0.7152 * g + 0.0722 * b
+            val lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
+            lumSum += lum
+            if (i < topCount) {
+                topLumSum += lum
+            }
         }
         WallpaperDecoded(
             uri = rawUri,
             imageBitmap = bmp.asImageBitmap(),
-            averageLuminance = (lumSum / pixels.size).toFloat()
+            averageLuminance = (lumSum / pixels.size).toFloat(),
+            topLuminance = (topLumSum / topCount).toFloat()
         )
     }.getOrNull()
 }

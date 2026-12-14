@@ -56,14 +56,14 @@ data class AhmuWindowMetrics(
         get() = isLandscape && heightDp < 520.dp
 
     val navRailWidthDp: Dp
-        get() = if (isPhoneLandscape) 56.dp else 62.dp
+        get() = if (isPhoneLandscape) 42.dp else 46.dp
 
     val navRailMarginEndDp: Dp
         get() = if (isPhoneLandscape) 10.dp else 14.dp
 
     /** Safe end padding for primary screens so content never slides beneath the right vertical glass rail. */
     val navRailReservedEndDp: Dp
-        get() = if (!isLandscape) 0.dp else if (isPhoneLandscape) 76.dp else 88.dp
+        get() = if (!isLandscape) 0.dp else if (isPhoneLandscape) 62.dp else 72.dp
 
     val primaryBottomPaddingDp: Dp
         get() = if (isLandscape) 18.dp else 108.dp

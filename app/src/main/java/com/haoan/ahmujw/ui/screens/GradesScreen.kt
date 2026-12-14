@@ -76,6 +76,7 @@ fun GradesScreen(
     backdrop: LayerBackdrop?,
     effectiveGlass: GlassLevel,
     useGlassOnPage: Boolean,
+    hasWallpaperOnPage: Boolean = false,
     preferLightHeaderInk: Boolean,
     onEnterScreen: () -> Unit,
     onOpenSemesterPopup: (
@@ -87,11 +88,22 @@ fun GradesScreen(
 ) {
     LaunchedEffect(Unit) { onEnterScreen() }
 
-    val headerInk = if (preferLightHeaderInk) Color.White else MaterialTheme.colorScheme.onBackground
-    val subInk = headerInk.copy(alpha = 0.78f)
-    val headerShadow = if (preferLightHeaderInk) {
-        Shadow(Color.Black.copy(alpha = 0.45f), Offset(0f, 1.5f), 6f)
-    } else null
+    val darkInkOverLightWallpaper = !preferLightHeaderInk && hasWallpaperOnPage
+    val headerInk = when {
+        preferLightHeaderInk -> Color.White
+        darkInkOverLightWallpaper -> Color(0xFF0F172A)
+        else -> MaterialTheme.colorScheme.onBackground
+    }
+    val subInk = when {
+        preferLightHeaderInk -> Color.White.copy(alpha = 0.80f)
+        darkInkOverLightWallpaper -> Color(0xFF1E293B)
+        else -> headerInk.copy(alpha = 0.78f)
+    }
+    val headerShadow = when {
+        preferLightHeaderInk -> Shadow(Color.Black.copy(alpha = 0.45f), Offset(0f, 1.5f), 6f)
+        darkInkOverLightWallpaper -> Shadow(Color.White.copy(alpha = 0.72f), Offset(0f, 0.5f), 8f)
+        else -> null
+    }
 
     var selectedSemesterCode by remember { mutableStateOf("ALL") }
     var filter by remember { mutableStateOf(GradeFilter.ALL) }
@@ -142,7 +154,11 @@ fun GradesScreen(
                 Text(
                     text = "成绩",
                     style = TextStyle(
-                        fontSize = if (metrics.isPhoneLandscape) 22.sp else 29.sp,
+                        fontSize = when {
+                            metrics.isTabletLandscape -> 34.sp
+                            metrics.isPhoneLandscape -> 26.sp
+                            else -> 29.sp
+                        },
                         fontWeight = FontWeight.Bold,
                         letterSpacing = (-0.5).sp,
                         color = headerInk,
@@ -153,7 +169,7 @@ fun GradesScreen(
                 Text(
                     text = "累计学分 ${grades?.totalCredits ?: "--"} · 共 ${gradeMetrics.totalPassedCount + gradeMetrics.totalFailedCount} 门",
                     style = TextStyle(
-                        fontSize = 13.sp,
+                        fontSize = if (metrics.isTabletLandscape) 14.sp else 13.sp,
                         color = subInk,
                         shadow = headerShadow
                     )

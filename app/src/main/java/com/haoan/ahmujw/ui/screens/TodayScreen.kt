@@ -161,11 +161,22 @@ fun TodayScreen(
         }
     }
 
-    val headerInk = if (preferLightHeaderInk) Color.White else MaterialTheme.colorScheme.onBackground
-    val headerSubInk = headerInk.copy(alpha = 0.76f)
-    val headerShadow = if (preferLightHeaderInk) {
-        Shadow(Color.Black.copy(alpha = 0.45f), Offset(0f, 1.5f), 6f)
-    } else null
+    val darkInkOverLightWallpaper = !preferLightHeaderInk && hasWallpaperOnPage
+    val headerInk = when {
+        preferLightHeaderInk -> Color.White
+        darkInkOverLightWallpaper -> Color(0xFF0F172A)
+        else -> MaterialTheme.colorScheme.onBackground
+    }
+    val headerSubInk = when {
+        preferLightHeaderInk -> Color.White.copy(alpha = 0.80f)
+        darkInkOverLightWallpaper -> Color(0xFF1E293B)
+        else -> headerInk.copy(alpha = 0.76f)
+    }
+    val headerShadow = when {
+        preferLightHeaderInk -> Shadow(Color.Black.copy(alpha = 0.45f), Offset(0f, 1.5f), 6f)
+        darkInkOverLightWallpaper -> Shadow(Color.White.copy(alpha = 0.72f), Offset(0f, 0.5f), 8f)
+        else -> null
+    }
 
     var calCountdownBounds by remember { mutableStateOf<Rect?>(null) }
     val metrics = LocalAhmuWindowMetrics.current
@@ -198,7 +209,7 @@ fun TodayScreen(
                 Text(
                     text = "$weekdayName · 第 $weekNum 周",
                     style = TextStyle(
-                        fontSize = if (metrics.isPhoneLandscape) 21.sp else 26.sp,
+                        fontSize = if (metrics.isPhoneLandscape) 26.sp else 34.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = (-0.5).sp,
                         color = headerInk,
@@ -224,7 +235,7 @@ fun TodayScreen(
                 Text(
                     text = "$semTitle · $moodSuffix",
                     style = TextStyle(
-                        fontSize = 12.5.sp,
+                        fontSize = if (metrics.isPhoneLandscape) 12.5.sp else 14.sp,
                         color = headerSubInk,
                         shadow = headerShadow
                     ),
@@ -359,7 +370,7 @@ fun TodayScreen(
                                 .border(1.dp, heroBorder, heroShape)
                         } else Modifier
                     )
-                    .padding(if (metrics.isTabletLandscape) 20.dp else if (metrics.isPhoneLandscape) 14.dp else 18.dp)
+                    .padding(if (metrics.isTabletLandscape) 22.dp else if (metrics.isPhoneLandscape) 14.dp else 18.dp)
             ) {
                     if (nextOrCurrent == null) {
                         if (sortedToday.isEmpty()) {
@@ -522,7 +533,7 @@ fun TodayScreen(
                         Spacer(modifier = Modifier.height(10.dp))
                         Text(
                             text = c.courseName,
-                            fontSize = 21.sp,
+                            fontSize = if (metrics.isTabletLandscape) 23.sp else 21.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 2,
@@ -919,7 +930,7 @@ fun TodayScreen(
                                         .background(cellBg)
                                         .then(cellBorder)
                                         .clickable { selectedCalDate = d }
-                                        .padding(vertical = 6.dp),
+                                        .padding(vertical = if (metrics.isTabletLandscape) 10.dp else 6.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     val corner = when {
@@ -1092,11 +1103,86 @@ fun TodayScreen(
 
                     Spacer(modifier = Modifier.height(8.dp))
                     if (activeCountdowns.isEmpty() && upcomingSchedules.isEmpty()) {
-                        Text(
-                            text = "点右上角「管理」加个放假倒计时或自定义日程，都能同步到小组件～",
-                            fontSize = 12.5.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        val upcomingMilestones = remember(bounds, today) {
+                            if (bounds == null) emptyList()
+                            else SchoolCalendarHelper.buildMilestones(bounds)
+                                .filter { !it.date.isBefore(today) }
+                                .take(3)
+                        }
+                        if (metrics.isTabletLandscape && upcomingMilestones.isNotEmpty()) {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                upcomingMilestones.forEach { ms ->
+                                    val days = ChronoUnit.DAYS.between(today, ms.date)
+                                    val daysText = if (days == 0L) "就在今天" else "剩 $days 天"
+                                    val pillBg = if (ms.isHoliday) {
+                                        holidayAccent.copy(alpha = if (isDark) 0.22f else 0.11f)
+                                    } else {
+                                        accentBlue.copy(alpha = if (isDark) 0.22f else 0.11f)
+                                    }
+                                    val pillFg = if (ms.isHoliday) {
+                                        if (isDark) Color(0xFFFDA4AF) else holidayAccent
+                                    } else {
+                                        if (isDark) Color(0xFF93C5FD) else accentBlue
+                                    }
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(
+                                                if (isDark) Color.White.copy(alpha = 0.045f)
+                                                else Color(0xFF0F172A).copy(alpha = 0.03f)
+                                            )
+                                            .clickable {
+                                                onNavigateSubWithBounds(SubRoute.CALENDAR, calCountdownBounds, null)
+                                            }
+                                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = ms.label,
+                                                fontSize = 14.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Spacer(modifier = Modifier.height(2.dp))
+                                            Text(
+                                                text = "${if (ms.isHoliday) "校历假期" else "学期节点"} · ${ms.date}",
+                                                fontSize = 11.5.sp,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.width(10.dp))
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(CircleShape)
+                                                .background(pillBg)
+                                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                                        ) {
+                                            Text(
+                                                text = daysText,
+                                                fontSize = 11.5.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = pillFg
+                                            )
+                                        }
+                                    }
+                                }
+                                Text(
+                                    text = "点右上角「管理」还可添加自定义倒计时或日程，同步到桌面小组件～",
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        } else {
+                            Text(
+                                text = "点右上角「管理」加个放假倒计时或自定义日程，都能同步到小组件～",
+                                fontSize = 12.5.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     } else {
                         Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                             upcomingSchedules.take(1).forEach { sc ->
@@ -1251,8 +1337,8 @@ fun TodayScreen(
     }
 
     if (metrics.isLandscape) {
-        val colGap = if (metrics.isPhoneLandscape) 10.dp else 15.dp
-        val stackGap = if (metrics.isPhoneLandscape) 10.dp else 14.dp
+        val colGap = if (metrics.isPhoneLandscape) 10.dp else 16.dp
+        val stackGap = if (metrics.isPhoneLandscape) 10.dp else 16.dp
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -1507,16 +1593,16 @@ private fun HomeShortcutTile(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(
-                        horizontal = if (spaciousTablet) 17.dp else 14.dp,
-                        vertical = if (spaciousTablet) 17.dp else 14.dp
+                        horizontal = if (spaciousTablet) 18.dp else 14.dp,
+                        vertical = if (spaciousTablet) 22.dp else 14.dp
                     ),
-                verticalArrangement = Arrangement.spacedBy(if (spaciousTablet) 10.dp else 8.dp)
+                verticalArrangement = Arrangement.spacedBy(if (spaciousTablet) 12.dp else 8.dp)
             ) {
                 HomeTileVectorIcon(kind = kind)
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(
                         text = title,
-                        fontSize = if (spaciousTablet) 14.5.sp else 14.sp,
+                        fontSize = if (spaciousTablet) 15.5.sp else 14.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface.copy(
                             alpha = if (onClickWithBounds == null) 0.70f else 1f
@@ -1525,7 +1611,7 @@ private fun HomeShortcutTile(
                     )
                     Text(
                         text = subtitle,
-                        fontSize = if (spaciousTablet) 11.5.sp else 11.sp,
+                        fontSize = if (spaciousTablet) 12.sp else 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis

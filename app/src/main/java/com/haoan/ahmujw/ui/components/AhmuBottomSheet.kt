@@ -61,7 +61,6 @@ import com.haoan.ahmujw.ui.theme.AhmuColors
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-private val SheetOvershootSkirtDp = 72.dp
 // Matches prototype `--spring: cubic-bezier(0.22, 1.24, 0.36, 1)` with a slightly richer ~7.5% elastic overshoot
 private val SheetOpenBounceEasing = CubicBezierEasing(0.22f, 1.28f, 0.36f, 1.0f)
 
@@ -129,18 +128,17 @@ fun AhmuFrostedBottomSheet(
 
         val config = LocalConfiguration.current
         val isLandscape = config.screenWidthDp > config.screenHeightDp && config.screenWidthDp >= 520
-        val skirtPx = with(density) { SheetOvershootSkirtDp.toPx() }
         val fallbackTravelPx = with(density) { 420.dp.toPx() }
+        val cardShape = RoundedCornerShape(26.dp)
         val sheetBg = if (isDark) Color(0xDF131722) else Color(0xDFF4F6FA)
         val borderColor = if (isDark) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.75f)
         val handleColor = if (isDark) Color.White.copy(alpha = 0.24f) else Color(0xFF94A3B8).copy(alpha = 0.45f)
         val scrimMaxAlpha = if (isDark) 0.42f else 0.22f
+        val edgeInsetPx = with(density) { 28.dp.toPx() }
 
         if (isLandscape) {
             // Landscape: Floating rounded frosted-glass card springing smoothly out from the LEFT edge
-            val leftCardShape = RoundedCornerShape(26.dp)
             val maxCardWidth = if (config.screenHeightDp >= 520) 396.dp else 336.dp
-            val edgeInsetPx = with(density) { 28.dp.toPx() }
 
             Box(
                 modifier = Modifier
@@ -180,14 +178,14 @@ fun AhmuFrostedBottomSheet(
                             onClick = {}
                         )
                         .softBoxShadow(
-                            shape = leftCardShape,
+                            shape = cardShape,
                             blurRadius = 32.dp,
                             offsetY = 8.dp,
                             color = if (isDark) Color.Black.copy(alpha = 0.46f) else Color(0xFF0F172A).copy(alpha = 0.14f)
                         )
-                        .clip(leftCardShape)
+                        .clip(cardShape)
                         .background(sheetBg)
-                        .border(1.dp, borderColor, leftCardShape)
+                        .border(1.dp, borderColor, cardShape)
                 ) {
                     Column(
                         modifier = Modifier
@@ -209,7 +207,7 @@ fun AhmuFrostedBottomSheet(
                 }
             }
         } else {
-            val sheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+            // Portrait: Unified floating rounded frosted-glass card springing smoothly up from the bottom
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -223,23 +221,24 @@ fun AhmuFrostedBottomSheet(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                         onClick = ::dismissWithAnimation
-                    ),
+                    )
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .displayCutoutPadding()
+                    .imePadding()
+                    .padding(horizontal = 14.dp, vertical = 14.dp),
                 contentAlignment = Alignment.BottomCenter
             ) {
                 Column(
                     modifier = Modifier
+                        .widthIn(max = 520.dp)
                         .fillMaxWidth()
                         .onSizeChanged { sheetHeightPx = it.height.toFloat() }
                         .graphicsLayer {
                             val p = progress.value
-                            val visibleHeightPx = if (sheetHeightPx > skirtPx + 1f) {
-                                sheetHeightPx - skirtPx
-                            } else {
-                                fallbackTravelPx
-                            }
-                            // Resting position shifts down by skirtPx so the hidden bottom skirt extends
-                            // below the screen edge and stays solid during upward spring overshoot (p > 1f).
-                            translationY = (1f - p) * visibleHeightPx + skirtPx
+                            val travelPx = (if (sheetHeightPx > 1f) sheetHeightPx else fallbackTravelPx) + edgeInsetPx
+                            translationY = (1f - p) * travelPx
+                            alpha = (p * 1.4f).coerceIn(0f, 1f)
                         }
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
@@ -247,17 +246,16 @@ fun AhmuFrostedBottomSheet(
                             onClick = {}
                         )
                         .softBoxShadow(
-                            shape = sheetShape,
+                            shape = cardShape,
                             blurRadius = 32.dp,
-                            offsetY = (-6).dp,
-                            color = if (isDark) Color.Black.copy(alpha = 0.45f) else Color(0xFF0F172A).copy(alpha = 0.12f)
+                            offsetY = 8.dp,
+                            color = if (isDark) Color.Black.copy(alpha = 0.46f) else Color(0xFF0F172A).copy(alpha = 0.14f)
                         )
-                        .clip(sheetShape)
+                        .clip(cardShape)
                         .background(sheetBg)
-                        .border(1.dp, borderColor, sheetShape)
-                        .navigationBarsPadding()
-                        .imePadding()
-                        .padding(start = 22.dp, end = 22.dp, top = 12.dp, bottom = 12.dp + SheetOvershootSkirtDp)
+                        .border(1.dp, borderColor, cardShape)
+                        .verticalScroll(rememberScrollState())
+                        .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 18.dp)
                 ) {
                     Box(
                         modifier = Modifier
@@ -269,7 +267,6 @@ fun AhmuFrostedBottomSheet(
                     )
                     Spacer(modifier = Modifier.height(14.dp))
                     content(::dismissWithAnimation)
-                    Spacer(modifier = Modifier.height(8.dp))
                 }
             }
         }

@@ -85,6 +85,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
@@ -398,9 +399,12 @@ fun AhmuAppRoot(
     val useGlassOnPage = effectiveGlass != GlassLevel.OFF
 
     val baseLum = if (isDark) 0.05f else 0.96f
-    val wallLum = (activeLandscapeWallpaper?.averageLuminance ?: 1f) * preferences.bgBrightness
+    val rawWallLum = activeLandscapeWallpaper?.let {
+        0.65f * it.topLuminance + 0.35f * it.averageLuminance
+    } ?: 1f
+    val wallLum = rawWallLum * preferences.bgBrightness
     val perceivedBgLum = lerp(baseLum, wallLum, preferences.bgOpacity)
-    val preferLightHeaderInk = isDark || (hasWallpaperOnPage && perceivedBgLum < 0.64f)
+    val preferLightHeaderInk = isDark || (hasWallpaperOnPage && perceivedBgLum < 0.50f)
 
     if (!view.isInEditMode) {
         val statusIconLight = subStack.isEmpty() && preferLightHeaderInk
@@ -715,6 +719,7 @@ fun AhmuAppRoot(
                             backdrop = bgBackdrop,
                             effectiveGlass = effectiveGlass,
                             useGlassOnPage = useGlassOnPage,
+                            hasWallpaperOnPage = hasWallpaperOnPage,
                             preferLightHeaderInk = preferLightHeaderInk,
                             onEnterScreen = viewModel::onEnterGradesScreen,
                             onOpenSemesterPopup = { bounds, selCode, opts, onPick ->
@@ -726,6 +731,7 @@ fun AhmuAppRoot(
                             backdrop = bgBackdrop,
                             effectiveGlass = effectiveGlass,
                             useGlassOnPage = useGlassOnPage,
+                            hasWallpaperOnPage = hasWallpaperOnPage,
                             preferLightHeaderInk = preferLightHeaderInk,
                             hiddenSourceRoute = hiddenSourceRoute,
                             onNavigateSubWithBounds = { route, bounds, cornerDp, content -> openSub(route, bounds, cornerDp, content) },
@@ -752,8 +758,9 @@ fun AhmuAppRoot(
                 val selectedIndex = tabItems.indexOfFirst { it.first == activeTab }.coerceAtLeast(0)
 
                 if (windowMetrics.isLandscape) {
-                    val railHeight = if (windowMetrics.isPhoneLandscape) 176.dp else 208.dp
-                    val railFontSize = if (windowMetrics.isPhoneLandscape) 11.5.sp else 12.5.sp
+                    val railHeight = if (windowMetrics.isPhoneLandscape) 236.dp else 272.dp
+                    val railFontSize = if (windowMetrics.isPhoneLandscape) 12.sp else 13.sp
+                    val railLineHeight = if (windowMetrics.isPhoneLandscape) 14.5.sp else 15.5.sp
                     val railMod = Modifier
                         .align(Alignment.CenterEnd)
                         .displayCutoutPadding()
@@ -783,6 +790,7 @@ fun AhmuAppRoot(
                         ) {
                             tabItems.forEachIndexed { idx, (tab, label) ->
                                 val selected = idx == selectedIndex
+                                val verticalLabel = label.toCharArray().joinToString("\n")
                                 LiquidSideTab(
                                     onClick = { activeTab = tab },
                                     onLongClick = if (tab == MainTab.TODAY) {
@@ -793,8 +801,10 @@ fun AhmuAppRoot(
                                     } else null
                                 ) {
                                     Text(
-                                        text = label,
+                                        text = verticalLabel,
                                         fontSize = railFontSize,
+                                        lineHeight = railLineHeight,
+                                        textAlign = TextAlign.Center,
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                         color = if (selected) {
                                             if (isDark) Color.White else Color(0xFF2563EB)
@@ -823,6 +833,7 @@ fun AhmuAppRoot(
                             ) {
                                 tabItems.forEach { (tab, label) ->
                                     val selected = tab == activeTab
+                                    val verticalLabel = label.toCharArray().joinToString("\n")
                                     LiquidSideTab(
                                         onClick = { activeTab = tab },
                                         onLongClick = if (tab == MainTab.TODAY) {
@@ -833,8 +844,10 @@ fun AhmuAppRoot(
                                         } else null
                                     ) {
                                         Text(
-                                            text = label,
+                                            text = verticalLabel,
                                             fontSize = railFontSize,
+                                            lineHeight = railLineHeight,
+                                            textAlign = TextAlign.Center,
                                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                             color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                                         )
