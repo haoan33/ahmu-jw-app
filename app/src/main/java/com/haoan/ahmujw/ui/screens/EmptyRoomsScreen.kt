@@ -1,5 +1,6 @@
 package com.haoan.ahmujw.ui.screens
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -37,8 +38,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontWeight
@@ -64,6 +72,7 @@ import com.haoan.ahmujw.ui.theme.AhmuColors
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import kotlinx.coroutines.delay
 import java.time.LocalDate
 
 internal fun shortCampusName(raw: String): String {
@@ -108,7 +117,10 @@ fun EmptyRoomsScreen(
     ) -> Unit,
     onBack: () -> Unit
 ) {
-    LaunchedEffect(Unit) { onEnterScreen() }
+    LaunchedEffect(Unit) {
+        delay(420L)
+        onEnterScreen()
+    }
 
     var selectedCampusId by remember(campuses, selectedBuildingId) {
         val matched = campuses.firstOrNull { c -> c.buildings.any { it.id == selectedBuildingId } }?.id
@@ -395,43 +407,59 @@ private fun RoomOccupancyCard(
             }
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        val freeFill = AhmuColors.AccentBlue.copy(alpha = 0.12f)
+        val freeStroke = AhmuColors.AccentBlue.copy(alpha = 0.22f)
+        val busyFill = if (isDark) Color(0xFF1F242D) else Color(0xFFF5F6F9)
+        val freeTextArgb = (if (isDark) Color(0xFF93C5FD) else AhmuColors.AccentBlue).toArgb()
+        val busyTextArgb = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f).toArgb()
+        val textPaint = remember {
+            android.graphics.Paint().apply {
+                isAntiAlias = true
+                textAlign = android.graphics.Paint.Align.CENTER
+                typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, 500, false)
+            }
+        }
+
+        // Single Canvas pass renders all 1..units pills without creating 13 Box+Text layout nodes per card
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(22.dp)
         ) {
-            (1..units).forEach { unit ->
+            val gapPx = 4.dp.toPx()
+            val radiusPx = 6.dp.toPx()
+            val strokePx = 1.dp.toPx()
+            val cellW = ((size.width - gapPx * (units - 1)) / units).coerceAtLeast(1f)
+            textPaint.textSize = 11.sp.toPx()
+            val fm = textPaint.fontMetrics
+            val textBaselineOffset = -(fm.ascent + fm.descent) / 2f
+
+            for (unit in 1..units) {
+                val left = (unit - 1) * (cellW + gapPx)
                 val isFree = room.isFreeAt(unit)
-                val chipShape = RoundedCornerShape(6.dp)
-                val chipMod = if (isFree) {
-                    Modifier
-                        .background(AhmuColors.AccentBlue.copy(alpha = 0.12f), chipShape)
-                        .border(1.dp, AhmuColors.AccentBlue.copy(alpha = 0.22f), chipShape)
-                } else {
-                    Modifier.background(
-                        if (isDark) Color(0xFF1F242D) else Color(0xFFF5F6F9),
-                        chipShape
+                drawRoundRect(
+                    color = if (isFree) freeFill else busyFill,
+                    topLeft = Offset(left, 0f),
+                    size = Size(cellW, size.height),
+                    cornerRadius = CornerRadius(radiusPx, radiusPx)
+                )
+                if (isFree) {
+                    drawRoundRect(
+                        color = freeStroke,
+                        topLeft = Offset(left + strokePx / 2f, strokePx / 2f),
+                        size = Size(cellW - strokePx, size.height - strokePx),
+                        cornerRadius = CornerRadius(radiusPx, radiusPx),
+                        style = Stroke(width = strokePx)
                     )
                 }
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(22.dp)
-                        .then(chipMod),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "$unit",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = if (isFree) {
-                            if (isDark) Color(0xFF93C5FD) else AhmuColors.AccentBlue
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                        },
-                        textDecoration = if (isFree) TextDecoration.None else TextDecoration.LineThrough,
-                        textAlign = TextAlign.Center,
-                        maxLines = 1,
-                        softWrap = false
+                textPaint.color = if (isFree) freeTextArgb else busyTextArgb
+                textPaint.isStrikeThruText = !isFree
+                drawIntoCanvas { canvas ->
+                    canvas.nativeCanvas.drawText(
+                        unit.toString(),
+                        left + cellW / 2f,
+                        size.height / 2f + textBaselineOffset,
+                        textPaint
                     )
                 }
             }

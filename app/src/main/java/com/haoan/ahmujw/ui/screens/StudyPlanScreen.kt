@@ -1,6 +1,7 @@
 package com.haoan.ahmujw.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,7 +20,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
@@ -54,6 +55,7 @@ import com.haoan.ahmujw.ui.theme.AhmuColors
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import kotlinx.coroutines.delay
 
 private fun formatSuggestedTerm(termIndex: Int): String {
     val gradeNames = listOf("大一", "大二", "大三", "大四", "大五")
@@ -72,7 +74,10 @@ fun StudyPlanScreen(
     onOpenLogin: () -> Unit,
     onBack: () -> Unit
 ) {
-    LaunchedEffect(Unit) { onEnterScreen() }
+    LaunchedEffect(Unit) {
+        delay(420L)
+        onEnterScreen()
+    }
 
     var showCompletionTab by remember { mutableStateOf(false) }
     var selectedExamFilter by remember { mutableStateOf("全部") }
@@ -222,14 +227,14 @@ fun StudyPlanScreen(
                         }
                     }
 
-                    // Each category merged inside ONE rounded card with thin hairline dividers
-                    items(filteredGroups, key = { it.category }) { group ->
-                        Column(
-                            modifier = Modifier.padding(horizontal = 16.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
+                    // Flatten each group's courses into virtualized LazyColumn items so opening
+                    // a 60+ course study plan never blocks the first animation frame.
+                    filteredGroups.forEach { group ->
+                        item(key = "hdr_${group.category}") {
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 20.dp, end = 20.dp, top = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
@@ -247,21 +252,31 @@ fun StudyPlanScreen(
                                     )
                                 }
                             }
+                        }
+                        val courses = group.courses
+                        val surfaceBg = if (isDark) Color(0xFF141821) else Color.White
+                        val borderCol = if (isDark) Color.White.copy(alpha = 0.07f) else Color(0xFF0F172A).copy(alpha = 0.06f)
+                        itemsIndexed(
+                            items = courses,
+                            key = { idx, c -> "c_${group.category}_${c.courseCode}_$idx" }
+                        ) { idx, course ->
+                            val isFirst = idx == 0
+                            val isLast = idx == courses.lastIndex
+                            val rowShape = when {
+                                isFirst && isLast -> RoundedCornerShape(22.dp)
+                                isFirst -> RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
+                                isLast -> RoundedCornerShape(bottomStart = 22.dp, bottomEnd = 22.dp)
+                                else -> RoundedCornerShape(0.dp)
+                            }
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .softCardSurface(cornerRadius = 22.dp, isDark = isDark)
+                                    .padding(horizontal = 16.dp)
+                                    .clip(rowShape)
+                                    .background(surfaceBg)
+                                    .border(0.6.dp, borderCol, rowShape)
                             ) {
-                                group.courses.forEachIndexed { idx, course ->
-                                    if (idx > 0) {
-                                        HorizontalDivider(
-                                            thickness = 0.6.dp,
-                                            color = MaterialTheme.colorScheme.outline,
-                                            modifier = Modifier.padding(horizontal = 16.dp)
-                                        )
-                                    }
-                                    StudyPlanCourseRow(course = course)
-                                }
+                                StudyPlanCourseRow(course = course)
                             }
                         }
                     }

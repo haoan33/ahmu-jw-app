@@ -155,11 +155,10 @@ private sealed interface AnchoredPopupState {
     ) : AnchoredPopupState
 }
 
-// Silky launcher-style fast-out, slow-in (先快后慢) curve, 1.25x slower with clear directional travel
-private val ContainerMorphEasing = CubicBezierEasing(0.22f, 0.72f, 0.18f, 1.0f)
-private const val ContainerOpenDurationMs = 460
-private const val ContainerCloseDurationMs = 410
-private const val ScreenCornerRadiusDp = 36f
+// Silky launcher-style fast-out, slow-in (先快后慢) curve without an overly long tail
+private val ContainerMorphEasing = CubicBezierEasing(0.20f, 0.82f, 0.25f, 1.0f)
+private const val ContainerOpenDurationMs = 390
+private const val ContainerCloseDurationMs = 350
 
 private fun computeMorphProgress(t: Float, isClosing: Boolean): Float =
     if (isClosing) (1f - ContainerMorphEasing.transform(1f - t)).coerceIn(0f, 1f)
@@ -356,12 +355,15 @@ fun AhmuAppRoot(
     val firstSub = subStack.firstOrNull()
     val hiddenSourceRoute by remember {
         derivedStateOf {
-            val first = subStack.firstOrNull()
-            if (first?.sourceBounds != null &&
-                (first.sourceContent != null || computeMorphProgress(morphTime.value.coerceIn(0f, 1f), isSubClosing) > 0.06f)
-            ) {
-                first.route
-            } else null
+            val first = subStack.firstOrNull() ?: return@derivedStateOf null
+            if (first.sourceBounds == null) return@derivedStateOf null
+            val pNow = computeMorphProgress(morphTime.value.coerceIn(0f, 1f), isSubClosing)
+            if (isSubClosing) {
+                // Reveal real GlassCard/GlassCircleButton smoothly during the final 10% of close
+                if (pNow > 0.10f) first.route else null
+            } else {
+                if (first.sourceContent != null || pNow > 0.06f) first.route else null
+            }
         }
     }
     val showNavTabs by remember {
@@ -370,6 +372,11 @@ fun AhmuAppRoot(
                 subStack.isEmpty() ||
                     computeMorphProgress(morphTime.value.coerceIn(0f, 1f), isSubClosing) < 0.99f
                 )
+        }
+    }
+    val keepNavBackdropAttached by remember {
+        derivedStateOf {
+            subStack.isEmpty() || morphTime.isRunning || isSubClosing
         }
     }
     val showScrim by remember {
@@ -432,7 +439,7 @@ fun AhmuAppRoot(
                             renderEffect = null
                         }
                     }
-                    .then(if (showNavTabs) Modifier.layerBackdrop(navBackdrop) else Modifier)
+                    .then(if (keepNavBackdropAttached) Modifier.layerBackdrop(navBackdrop) else Modifier)
             ) {
                 // 1a. Full-bleed Default Sky-Blue Gradient + Optional Custom Wallpaper (kept stationary so bgBackdrop stays cached)
                 val defaultBgBrush = remember(isDark) {
@@ -492,7 +499,7 @@ fun AhmuAppRoot(
                             if (isNativeSlide) {
                                 translationX = -rootSize.width * 0.08f * pNow
                             } else {
-                                val fgScale = lerp(1f, 0.94f, pNow)
+                                val fgScale = lerp(1f, 0.975f, pNow)
                                 scaleX = fgScale
                                 scaleY = fgScale
                             }
@@ -697,9 +704,8 @@ fun AhmuAppRoot(
                 val rootWDp = with(density) { rootW.toDp() }
                 val rootHDp = with(density) { rootH.toDp() }
 
-                // Type 2: High-radius milky translucent frosted backdrop over the 30dp GPU-blurred primary layer
-                val subBgColor = if (isDark) Color(0xC40E1118) else Color(0xB8F6F8FC)
-                val flightShadowColor = if (isDark) Color.Black.copy(alpha = 0.42f) else Color(0xFF0F172A).copy(alpha = 0.18f)
+                // Type 2: High-radius milky translucent frosted backdrop over the GPU-blurred primary layer
+                val subBgColor = if (isDark) Color(0xCC0E1118) else Color(0xCCF6F8FC)
 
                 val subpageContent: @Composable () -> Unit = {
                     AnimatedContent(
@@ -846,17 +852,16 @@ fun AhmuAppRoot(
                     val startCy = (startRect.top + startRect.bottom) / 2f
                     val hasSourceProxy = rootEntry.sourceContent != null
                     val startCornerDp = rootEntry.cornerRadiusDp
-
-                    val dynamicCardShape = remember(rootEntry) {
-                        DynamicRoundedRectShape {
-                            val pNow = currentP()
-                            with(density) { lerp(startCornerDp, ScreenCornerRadiusDp, pNow).dp.toPx() }
-                        }
-                    }
+                    val isCircleSource = rootEntry.route == SubRoute.SETTINGS
 
                     val subBgBaseAlpha = subBgColor.alpha
                     val sourceSurfaceColor = if (isDark) Color(0xFF14171D) else Color.White
-                    val sourceBaseSurfaceAlpha = if (effectiveGlass == GlassLevel.OFF) 1f else if (isDark) 0.52f else 0.64f
+                    val sourceBaseSurfaceAlpha = when {
+                        effectiveGlass == GlassLevel.OFF -> 1f
+                        isCircleSource -> if (isDark) 0.14f else 0.08f
+                        isDark -> 0.38f
+                        else -> 0.34f
+                    }
 
                     Box(
                         modifier = Modifier
@@ -879,25 +884,18 @@ fun AhmuAppRoot(
                                     placeable.place(curL.roundToInt(), curT.roundToInt())
                                 }
                             }
-                            .graphicsLayer {
-                                val pNow = currentP()
-                                val elev = (if (isDark) 10f else 8f) * sin(pNow * PI).toFloat().coerceIn(0f, 1f)
-                                shadowElevation = elev.dp.toPx()
-                                ambientShadowColor = flightShadowColor
-                                spotShadowColor = flightShadowColor
-                                shape = dynamicCardShape
-                                clip = false
-                            }
                     ) {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .graphicsLayer {
-                                    val tNow = currentT()
                                     val pNow = currentP()
-                                    alpha = if (hasSourceProxy) 1f else (pNow / 0.08f).coerceIn(0f, 1f)
-                                    if (pNow < 0.999f) {
-                                        shape = dynamicCardShape
+                                    val closeFadeOut = if (isSubClosing) (pNow / 0.10f).coerceIn(0f, 1f) else 1f
+                                    alpha = if (hasSourceProxy) closeFadeOut else (pNow / 0.08f).coerceIn(0f, 1f) * closeFadeOut
+                                    val cornerProgress = (1f - pNow / 0.85f).coerceIn(0f, 1f)
+                                    val cornerPx = (startCornerDp * cornerProgress).dp.toPx()
+                                    if (cornerPx > 0.5f) {
+                                        shape = RoundedCornerShape(cornerPx)
                                         clip = true
                                     } else {
                                         clip = false
