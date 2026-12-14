@@ -157,6 +157,7 @@ fun EmptyRoomsScreen(
     val activeCampus = campuses.firstOrNull { it.id == selectedCampusId } ?: campuses.firstOrNull()
     val buildings = activeCampus?.buildings.orEmpty()
     val activeBuilding = buildings.firstOrNull { it.id == selectedBuildingId } ?: buildings.firstOrNull()
+    val metrics = LocalAhmuWindowMetrics.current
 
     val shortLocationLabel = remember(activeCampus, activeBuilding) {
         val cName = activeCampus?.name?.let(::shortCampusName).orEmpty()
@@ -357,7 +358,6 @@ fun EmptyRoomsScreen(
                     }
                 }
             } else {
-                val metrics = LocalAhmuWindowMetrics.current
                 val displayedRooms = if (fullListReady) filteredRooms else filteredRooms.take(6)
                 if (metrics.isLandscape) {
                     val roomRows = displayedRooms.chunked(2)
