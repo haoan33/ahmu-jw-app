@@ -58,6 +58,8 @@ import com.haoan.ahmujw.domain.schedule.SchoolCalendarHelper
 import com.haoan.ahmujw.domain.schedule.SemesterCalendarBounds
 import com.haoan.ahmujw.ui.components.AhmuIcons
 import com.haoan.ahmujw.ui.components.GlassCard
+import com.haoan.ahmujw.ui.components.GlassCircleButton
+import com.haoan.ahmujw.ui.components.WebVpnRefreshNoticeBottomSheet
 import com.haoan.ahmujw.ui.components.isDarkPalette
 import com.haoan.ahmujw.ui.components.softCardSurface
 import com.haoan.ahmujw.ui.theme.AhmuColors
@@ -283,12 +285,29 @@ fun SchoolCalendarScreen(
 
     val today = remember { LocalDate.now() }
     val isDark = isDarkPalette(preferences.themeMode)
+    var showRefreshNoticeSheet by remember { mutableStateOf(false) }
 
     SubpageScaffold(
         title = "学期校历",
         preferences = preferences,
         effectiveGlass = effectiveGlass,
-        onBack = onBack
+        onBack = onBack,
+        trailing = { sb ->
+            GlassCircleButton(
+                onClick = { showRefreshNoticeSheet = true },
+                backdrop = sb,
+                glassLevel = effectiveGlass,
+                themeMode = preferences.themeMode,
+                size = 40.dp
+            ) {
+                Icon(
+                    imageVector = AhmuIcons.Refresh,
+                    contentDescription = "刷新学期校历",
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(19.dp)
+                )
+            }
+        }
     ) { topInset ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -313,11 +332,20 @@ fun SchoolCalendarScreen(
                         isDark = isDark,
                         onSelectCalendarMonth = onSelectCalendarMonth,
                         onSaveCustomSchedules = onSaveCustomSchedules,
-                        onOpenLogin = onOpenLogin
+                        onOpenLogin = { showRefreshNoticeSheet = true }
                     )
                 }
             }
         }
+    }
+
+    if (showRefreshNoticeSheet) {
+        WebVpnRefreshNoticeBottomSheet(
+            pageTitle = "学期校历",
+            isDark = isDark,
+            onDismiss = { showRefreshNoticeSheet = false },
+            onConfirmReloginAndRefresh = onOpenLogin
+        )
     }
 }
 
@@ -774,30 +802,17 @@ private fun ClassicMonthlySchoolCalendar(
                 modifier = Modifier
                     .fillMaxWidth()
                     .softCardSurface(cornerRadius = 18.dp, isDark = isDark)
+                    .clickable { onOpenLogin() }
                     .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "当前已按本学期自动生成月历，登录后可同步学校官方放假标注",
+                    text = "当前已按本学期自动生成月历，点右上角刷新按钮可同步学校官方放假标注",
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f)
                 )
-                Box(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(accentBlue.copy(alpha = if (isDark) 0.22f else 0.12f))
-                        .clickable { onOpenLogin() }
-                        .padding(horizontal = 11.dp, vertical = 6.dp)
-                ) {
-                    Text(
-                        text = "同步校历",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (isDark) Color(0xFF93C5FD) else accentBlue
-                    )
-                }
             }
         }
     }

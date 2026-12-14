@@ -109,6 +109,28 @@ object AhmuIcons {
             }
         }.build()
     }
+
+    /** Classic circular refresh stroke icon (for Type 1 GlassCircleButton). */
+    val Refresh: ImageVector by lazy {
+        ImageVector.Builder("Refresh", 24.dp, 24.dp, 24f, 24f).apply {
+            path(
+                stroke = androidx.compose.ui.graphics.SolidColor(Color.Black),
+                strokeLineWidth = 2.0f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round
+            ) {
+                moveTo(20f, 11f)
+                arcTo(8f, 8f, 0f, false, false, 6.34f, 6.34f)
+                lineTo(4f, 8.6f)
+                moveTo(4f, 4.5f)
+                lineTo(4f, 8.6f)
+                lineTo(8.1f, 8.6f)
+                moveTo(4f, 13f)
+                arcTo(8f, 8f, 0f, false, false, 17.66f, 17.66f)
+                lineTo(20f, 15.4f)
+            }
+        }.build()
+    }
 }
 
 @Composable

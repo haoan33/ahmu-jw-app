@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.statusBars
@@ -22,6 +23,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,7 +44,10 @@ import com.haoan.ahmujw.core.storage.AppPreferences
 import com.haoan.ahmujw.data.repository.StudyPlanBundle
 import com.haoan.ahmujw.domain.model.GlassLevel
 import com.haoan.ahmujw.domain.model.StudyPlanCourse
+import com.haoan.ahmujw.ui.components.AhmuIcons
 import com.haoan.ahmujw.ui.components.GlassCard
+import com.haoan.ahmujw.ui.components.GlassCircleButton
+import com.haoan.ahmujw.ui.components.WebVpnRefreshNoticeBottomSheet
 import com.haoan.ahmujw.ui.components.isDarkPalette
 import com.haoan.ahmujw.ui.components.softCardSurface
 import com.haoan.ahmujw.ui.theme.AhmuColors
@@ -72,6 +77,7 @@ fun StudyPlanScreen(
     var showCompletionTab by remember { mutableStateOf(false) }
     var selectedExamFilter by remember { mutableStateOf("全部") }
     var selectedTermFilter by remember { mutableStateOf<Int?>(null) }
+    var showRefreshNoticeSheet by remember { mutableStateOf(false) }
 
     val availableTerms = remember(bundle) {
         bundle?.groups
@@ -104,7 +110,23 @@ fun StudyPlanScreen(
         title = "培养计划",
         preferences = preferences,
         effectiveGlass = effectiveGlass,
-        onBack = onBack
+        onBack = onBack,
+        trailing = { sb ->
+            GlassCircleButton(
+                onClick = { showRefreshNoticeSheet = true },
+                backdrop = sb,
+                glassLevel = effectiveGlass,
+                themeMode = preferences.themeMode,
+                size = 40.dp
+            ) {
+                Icon(
+                    imageVector = AhmuIcons.Refresh,
+                    contentDescription = "刷新培养计划",
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(19.dp)
+                )
+            }
+        }
     ) { topInset ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -126,46 +148,18 @@ fun StudyPlanScreen(
                                 verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
                                 Text(
-                                    text = "连接电脑版教务后即可同步培养计划，离毕业还差多少学分一目了然 ✨（不影响平时课表和成绩）",
+                                    text = "连接电脑版教务后即可同步培养计划，离毕业还差多少学分一目了然 ✨（本机缓存后平时无需反复刷新）",
                                     fontSize = 14.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-                                Button(onClick = onOpenLogin) {
-                                    Text("连接电脑版教务")
+                                Button(onClick = { showRefreshNoticeSheet = true }) {
+                                    Text("连接并同步培养计划")
                                 }
                             }
                         }
                     }
                 }
             } else {
-                if (preferences.jwglSessionExpired) {
-                    item {
-                        Box(modifier = Modifier.padding(horizontal = 16.dp)) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .softCardSurface(cornerRadius = 18.dp, isDark = isDark)
-                                    .clickable(onClick = onOpenLogin)
-                                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Text(
-                                    text = "电脑版教务连接已断开（不影响课表和成绩），如需更新培养计划请点此重新验证",
-                                    fontSize = 12.5.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Text(
-                                    text = "重新连接",
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = AhmuColors.AccentBlue
-                                )
-                            }
-                        }
-                    }
-                }
                 // Plan vs Completion switch
                 item {
                     Row(
@@ -346,6 +340,15 @@ fun StudyPlanScreen(
                 }
             }
         }
+    }
+
+    if (showRefreshNoticeSheet) {
+        WebVpnRefreshNoticeBottomSheet(
+            pageTitle = "培养计划",
+            isDark = isDark,
+            onDismiss = { showRefreshNoticeSheet = false },
+            onConfirmReloginAndRefresh = onOpenLogin
+        )
     }
 }
 

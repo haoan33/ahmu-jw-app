@@ -39,6 +39,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
@@ -105,27 +106,15 @@ fun AhmuFrostedBottomSheet(
             decorFitsSystemWindows = false
         )
     ) {
-        val p = progress.value
-        val scrimAlpha = p.coerceIn(0f, 1f)
-        val targetBlurRadius = (64f * scrimAlpha).roundToInt().coerceIn(0, 64)
-        var lastBlurRadius by remember { mutableIntStateOf(-1) }
-        var windowInitialized by remember { mutableStateOf(false) }
-
         val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
-        SideEffect {
+        LaunchedEffect(dialogWindow) {
             dialogWindow?.let { w ->
-                if (!windowInitialized) {
-                    windowInitialized = true
-                    w.setDimAmount(0f)
-                    w.setWindowAnimations(0)
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        w.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                    }
-                }
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && lastBlurRadius != targetBlurRadius) {
-                    lastBlurRadius = targetBlurRadius
+                w.setDimAmount(0f)
+                w.setWindowAnimations(0)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    w.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
                     w.attributes = w.attributes.apply {
-                        blurBehindRadius = targetBlurRadius
+                        blurBehindRadius = 48
                     }
                 }
             }
@@ -137,11 +126,17 @@ fun AhmuFrostedBottomSheet(
         val sheetBg = if (isDark) Color(0xDF131722) else Color(0xDFF4F6FA)
         val borderColor = if (isDark) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.75f)
         val handleColor = if (isDark) Color.White.copy(alpha = 0.24f) else Color(0xFF94A3B8).copy(alpha = 0.45f)
+        val scrimMaxAlpha = if (isDark) 0.42f else 0.22f
 
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = (if (isDark) 0.42f else 0.22f) * scrimAlpha))
+                .drawBehind {
+                    val a = scrimMaxAlpha * progress.value.coerceIn(0f, 1f)
+                    if (a > 0.001f) {
+                        drawRect(Color.Black.copy(alpha = a))
+                    }
+                }
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -154,6 +149,7 @@ fun AhmuFrostedBottomSheet(
                     .fillMaxWidth()
                     .onSizeChanged { sheetHeightPx = it.height.toFloat() }
                     .graphicsLayer {
+                        val p = progress.value
                         val visibleHeightPx = if (sheetHeightPx > skirtPx + 1f) {
                             sheetHeightPx - skirtPx
                         } else {
@@ -252,6 +248,50 @@ fun SheetPrimaryActionButton(
             fontSize = 15.sp,
             fontWeight = FontWeight.SemiBold,
             color = textColor
+        )
+    }
+}
+
+/**
+ * Shared Type 3 notice bottom sheet explaining WebVPN temporary credential behavior
+ * before launching WebVPN re-authentication for Study Plan / School Calendar.
+ */
+@Composable
+fun WebVpnRefreshNoticeBottomSheet(
+    pageTitle: String,
+    isDark: Boolean,
+    onDismiss: () -> Unit,
+    onConfirmReloginAndRefresh: () -> Unit
+) {
+    AhmuFrostedBottomSheet(
+        isDark = isDark,
+        onDismiss = onDismiss
+    ) { dismissAnimated ->
+        SheetHighlightPill(text = "数据更新说明", isDark = isDark)
+        Spacer(modifier = Modifier.height(10.dp))
+        Text(
+            text = "刷新$pageTitle",
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        Text(
+            text = "由于学校 WebVPN 的登录凭证仅在当前会话有效、无法在本地长期保留，每次重新打开软件后都需重新验证一次身份，才能连接电脑版教务拉取最新数据。\n\n" +
+                "不过请放心，本软件中仅「培养计划」与「学期校历」（及选课状态）受此影响；课表、成绩、考试安排、空教室等其他服务均无需重新登录，可长期自动同步最新数据。\n\n" +
+                "此外，校历和培养计划等数据通常在学期内不会频繁变动，本机已为您妥善缓存，平时无需经常刷新，仅在确有需要时点击下方按钮更新即可。",
+            fontSize = 13.5.sp,
+            lineHeight = 20.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.height(18.dp))
+        SheetPrimaryActionButton(
+            text = "重新登录并刷新",
+            isDark = isDark,
+            onClick = {
+                dismissAnimated()
+                onConfirmReloginAndRefresh()
+            }
         )
     }
 }
