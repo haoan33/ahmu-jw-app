@@ -40,6 +40,7 @@ import com.haoan.ahmujw.domain.model.ThemeMode
 import com.haoan.ahmujw.domain.schedule.ScheduleCalculator
 import com.haoan.ahmujw.ui.auth.SilentAuthRefresher
 import com.haoan.ahmujw.ui.notification.LiveClassNotificationManager
+import com.haoan.ahmujw.ui.notification.LiveNotificationDiagnostic
 import com.haoan.ahmujw.ui.widget.WidgetUpdater
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -464,6 +465,32 @@ class AhmuAppViewModel(application: Application) : AndroidViewModel(application)
     fun updateLiveClassNotification() {
         val next = ScheduleCalculator.findCurrentOrNextCourse(todayCourses.value, LocalDateTime.now())
         LiveClassNotificationManager.updateClassReminder(getApplication(), next)
+    }
+
+    fun inspectLiveNotificationStatus(): LiveNotificationDiagnostic =
+        LiveClassNotificationManager.inspectDiagnostic(getApplication())
+
+    fun triggerTestLiveNotification(isOngoing: Boolean): LiveNotificationDiagnostic {
+        val diag = LiveClassNotificationManager.triggerTestReminder(getApplication(), isOngoing)
+        _toastMessage.value = if (!diag.hasNotificationPermission) {
+            "请先打开系统通知权限后再试"
+        } else if (isOngoing) {
+            "已发送「正在上课」实况测试提醒，下拉通知栏或看顶部胶囊"
+        } else {
+            "已发送「即将上课」实况测试提醒，下拉通知栏或看顶部胶囊"
+        }
+        return diag
+    }
+
+    fun clearTestLiveNotification(): LiveNotificationDiagnostic {
+        val next = ScheduleCalculator.findCurrentOrNextCourse(todayCourses.value, LocalDateTime.now())
+        val diag = LiveClassNotificationManager.clearTestPreviewAndRestore(getApplication(), next)
+        _toastMessage.value = "已清除模拟上课提醒"
+        return diag
+    }
+
+    fun openLiveNotificationSystemSettings() {
+        LiveClassNotificationManager.openPromotionOrNotificationSettings(getApplication())
     }
 
     private fun decodeWallpaper(context: Context, rawUri: String): WallpaperDecoded? = runCatching {

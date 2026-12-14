@@ -32,6 +32,10 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,6 +55,7 @@ import com.haoan.ahmujw.ui.components.isDarkPalette
 import com.haoan.ahmujw.ui.components.kyant.LiquidSlider
 import com.haoan.ahmujw.ui.components.softBoxShadow
 import com.haoan.ahmujw.ui.components.softCardSurface
+import com.haoan.ahmujw.ui.notification.LiveNotificationDiagnostic
 import com.haoan.ahmujw.ui.state.SubRoute
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -67,9 +72,14 @@ fun SettingsHomeScreen(
     onSetMenuGlassBlur: (Float) -> Unit,
     onSetThemeMode: (ThemeMode) -> Unit,
     onNavigateSub: (SubRoute) -> Unit,
+    onInspectLiveNotification: () -> LiveNotificationDiagnostic,
+    onTriggerTestLiveNotification: (Boolean) -> LiveNotificationDiagnostic,
+    onClearTestLiveNotification: () -> LiveNotificationDiagnostic,
+    onOpenLiveNotificationSettings: () -> Unit,
     onBack: () -> Unit
 ) {
     val isDark = isDarkPalette(preferences.themeMode)
+    var liveDiag by remember { mutableStateOf(onInspectLiveNotification()) }
     SubpageScaffold(
         title = "设置",
         preferences = preferences,
@@ -255,6 +265,85 @@ fun SettingsHomeScreen(
                                 onClick = { onSetThemeMode(mode) }
                             )
                         }
+                    }
+                }
+            }
+
+            // Temporary test trigger for Android 16+ Live Updates / ColorOS Fluid Cloud preview
+            item {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .softCardSurface(cornerRadius = 18.dp, isDark = isDark)
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "上课实况通知测试",
+                        fontSize = 14.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    val statusSummary = buildString {
+                        append(if (liveDiag.hasNotificationPermission) "通知权限：已允许" else "通知权限：未开启")
+                        when (liveDiag.canPostPromoted) {
+                            true -> append(" · 实况胶囊：已允许")
+                            false -> append(" · 实况胶囊：未开启")
+                            null -> if (!liveDiag.isAndroid16OrAbove) append(" · 仅安卓16+支持胶囊")
+                        }
+                        if (liveDiag.promotableBySystem == true) {
+                            append(" · 样式已通过系统识别")
+                        } else if (liveDiag.promotableBySystem == false) {
+                            append(" · 系统未放行上岛")
+                        }
+                    }
+                    Text(
+                        text = "$statusSummary（没课时可一键发一条模拟上课提醒，看看通知栏和顶栏会不会出胶囊）",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        lineHeight = 17.sp
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterPillChip(
+                            label = "模拟即将上课",
+                            selected = false,
+                            onClick = { liveDiag = onTriggerTestLiveNotification(false) }
+                        )
+                        FilterPillChip(
+                            label = "模拟正在上课",
+                            selected = liveDiag.isTestPreviewActive,
+                            onClick = { liveDiag = onTriggerTestLiveNotification(true) }
+                        )
+                        FilterPillChip(
+                            label = "清除提醒",
+                            selected = false,
+                            onClick = { liveDiag = onClearTestLiveNotification() }
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.55f else 0.72f))
+                            .clickable {
+                                onOpenLiveNotificationSettings()
+                                liveDiag = onInspectLiveNotification()
+                            }
+                            .padding(horizontal = 12.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "去手机设置检查「实况通知 / 流体云」开关",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Icon(
+                            imageVector = AhmuIcons.ChevronRight,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
                     }
                 }
             }

@@ -689,6 +689,10 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                                 onSetMenuGlassBlur = viewModel::setMenuGlassBlur,
                                 onSetThemeMode = viewModel::setThemeMode,
                                 onNavigateSub = { nested -> openSub(nested, null, 20f) },
+                                onInspectLiveNotification = viewModel::inspectLiveNotificationStatus,
+                                onTriggerTestLiveNotification = viewModel::triggerTestLiveNotification,
+                                onClearTestLiveNotification = viewModel::clearTestLiveNotification,
+                                onOpenLiveNotificationSettings = viewModel::openLiveNotificationSystemSettings,
                                 onBack = closeTopSub
                             )
                             SubRoute.SETTINGS_BELLS -> SettingsBellsScreen(
