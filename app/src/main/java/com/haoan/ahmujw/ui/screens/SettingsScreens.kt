@@ -76,6 +76,8 @@ fun SettingsHomeScreen(
     onTriggerTestLiveNotification: (Boolean) -> LiveNotificationDiagnostic,
     onClearTestLiveNotification: () -> LiveNotificationDiagnostic,
     onOpenLiveNotificationSettings: () -> Unit,
+    onOpenExactAlarmSettings: () -> Unit,
+    onOpenBatteryKeepAliveSettings: () -> Unit,
     onBack: () -> Unit
 ) {
     val isDark = isDarkPalette(preferences.themeMode)
@@ -291,14 +293,11 @@ fun SettingsHomeScreen(
                             false -> append(" · 实况胶囊：未开启")
                             null -> if (!liveDiag.isAndroid16OrAbove) append(" · 仅安卓16+支持胶囊")
                         }
-                        if (liveDiag.promotableBySystem == true) {
-                            append(" · 样式已通过系统识别")
-                        } else if (liveDiag.promotableBySystem == false) {
-                            append(" · 系统未放行上岛")
-                        }
+                        append(if (liveDiag.canScheduleExactAlarms) " · 准时刷新：已就绪" else " · 准时刷新：未开启")
+                        append(if (liveDiag.isIgnoringBatteryOptimizations) " · 后台防杀：已放行" else " · 后台防杀：未放行")
                     }
                     Text(
-                        text = "$statusSummary（没课时可一键发一条模拟上课提醒，看看通知栏和顶栏会不会出胶囊）",
+                        text = "$statusSummary（测试时哪怕把软件划掉，倒计时也会每分钟自动刷新）",
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         lineHeight = 17.sp
@@ -320,34 +319,63 @@ fun SettingsHomeScreen(
                             onClick = { liveDiag = onClearTestLiveNotification() }
                         )
                     }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.55f else 0.72f))
-                            .clickable {
-                                onOpenLiveNotificationSettings()
-                                liveDiag = onInspectLiveNotification()
-                            }
-                            .padding(horizontal = 12.dp, vertical = 9.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "去手机设置检查「实况通知 / 流体云」开关",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Icon(
-                            imageVector = AhmuIcons.ChevronRight,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
+                    SettingsQuickLinkRow(
+                        text = "检查「实况通知 / 流体云」开关",
+                        isDark = isDark,
+                        onClick = {
+                            onOpenLiveNotificationSettings()
+                            liveDiag = onInspectLiveNotification()
+                        }
+                    )
+                    SettingsQuickLinkRow(
+                        text = if (liveDiag.canScheduleExactAlarms) "「准时刷新闹钟」权限已开启 ›" else "开启「准时刷新闹钟」（保证倒计时每分钟更新）",
+                        isDark = isDark,
+                        onClick = {
+                            onOpenExactAlarmSettings()
+                            liveDiag = onInspectLiveNotification()
+                        }
+                    )
+                    SettingsQuickLinkRow(
+                        text = if (liveDiag.isIgnoringBatteryOptimizations) "「后台唤醒 / 自启动」设置" else "放行「后台自启动」（软件不在后台也能按时弹出）",
+                        isDark = isDark,
+                        onClick = {
+                            onOpenBatteryKeepAliveSettings()
+                            liveDiag = onInspectLiveNotification()
+                        }
+                    )
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SettingsQuickLinkRow(
+    text: String,
+    isDark: Boolean,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.55f else 0.72f))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = text,
+            fontSize = 12.5.sp,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.weight(1f)
+        )
+        Icon(
+            imageVector = AhmuIcons.ChevronRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary
+        )
     }
 }
 

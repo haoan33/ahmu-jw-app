@@ -39,6 +39,7 @@ import com.haoan.ahmujw.domain.model.SemesterInfo
 import com.haoan.ahmujw.domain.model.ThemeMode
 import com.haoan.ahmujw.domain.schedule.ScheduleCalculator
 import com.haoan.ahmujw.ui.auth.SilentAuthRefresher
+import com.haoan.ahmujw.ui.notification.ClassReminderScheduler
 import com.haoan.ahmujw.ui.notification.LiveClassNotificationManager
 import com.haoan.ahmujw.ui.notification.LiveNotificationDiagnostic
 import com.haoan.ahmujw.ui.widget.WidgetUpdater
@@ -463,8 +464,9 @@ class AhmuAppViewModel(application: Application) : AndroidViewModel(application)
     fun clearToast() { _toastMessage.value = null }
 
     fun updateLiveClassNotification() {
-        val next = ScheduleCalculator.findCurrentOrNextCourse(todayCourses.value, LocalDateTime.now())
-        LiveClassNotificationManager.updateClassReminder(getApplication(), next)
+        viewModelScope.launch(Dispatchers.IO) {
+            ClassReminderScheduler.refreshFromDatabaseAndSchedule(getApplication())
+        }
     }
 
     fun inspectLiveNotificationStatus(): LiveNotificationDiagnostic =
@@ -475,22 +477,35 @@ class AhmuAppViewModel(application: Application) : AndroidViewModel(application)
         _toastMessage.value = if (!diag.hasNotificationPermission) {
             "请先打开系统通知权限后再试"
         } else if (isOngoing) {
-            "已发送「正在上课」实况测试提醒，下拉通知栏或看顶部胶囊"
+            "已发送「正在上课」实况测试提醒，倒计时每分钟会自动刷新"
         } else {
-            "已发送「即将上课」实况测试提醒，下拉通知栏或看顶部胶囊"
+            "已发送「即将上课」实况测试提醒，倒计时每分钟会自动刷新"
         }
         return diag
     }
 
     fun clearTestLiveNotification(): LiveNotificationDiagnostic {
-        val next = ScheduleCalculator.findCurrentOrNextCourse(todayCourses.value, LocalDateTime.now())
-        val diag = LiveClassNotificationManager.clearTestPreviewAndRestore(getApplication(), next)
+        val diag = LiveClassNotificationManager.clearTestPreviewAndRestore(
+            getApplication(),
+            todayCourses.value
+        )
+        viewModelScope.launch(Dispatchers.IO) {
+            ClassReminderScheduler.refreshFromDatabaseAndSchedule(getApplication())
+        }
         _toastMessage.value = "已清除模拟上课提醒"
         return diag
     }
 
     fun openLiveNotificationSystemSettings() {
         LiveClassNotificationManager.openPromotionOrNotificationSettings(getApplication())
+    }
+
+    fun openExactAlarmSystemSettings() {
+        LiveClassNotificationManager.openExactAlarmSettings(getApplication())
+    }
+
+    fun openBatteryKeepAliveSystemSettings() {
+        LiveClassNotificationManager.openBatteryKeepAliveSettings(getApplication())
     }
 
     private fun decodeWallpaper(context: Context, rawUri: String): WallpaperDecoded? = runCatching {

@@ -693,6 +693,8 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                                 onTriggerTestLiveNotification = viewModel::triggerTestLiveNotification,
                                 onClearTestLiveNotification = viewModel::clearTestLiveNotification,
                                 onOpenLiveNotificationSettings = viewModel::openLiveNotificationSystemSettings,
+                                onOpenExactAlarmSettings = viewModel::openExactAlarmSystemSettings,
+                                onOpenBatteryKeepAliveSettings = viewModel::openBatteryKeepAliveSystemSettings,
                                 onBack = closeTopSub
                             )
                             SubRoute.SETTINGS_BELLS -> SettingsBellsScreen(
