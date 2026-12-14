@@ -76,7 +76,6 @@ import androidx.core.view.WindowCompat
 import com.haoan.ahmujw.domain.model.CampusInfo
 import com.haoan.ahmujw.domain.model.GlassLevel
 import com.haoan.ahmujw.domain.schedule.ScheduleCalculator
-import com.haoan.ahmujw.ui.auth.LoginChannel
 import com.haoan.ahmujw.ui.auth.UnifiedLoginWebView
 import com.haoan.ahmujw.ui.components.ahmuLiquidGlass
 import com.haoan.ahmujw.ui.components.isDarkPalette
@@ -170,7 +169,7 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
     val electiveStatus by viewModel.electiveStatus.collectAsState()
     val isStaleOver24h by viewModel.isStaleOver24h.collectAsState()
     val toastMessage by viewModel.toastMessage.collectAsState()
-    val activeLoginChannel by viewModel.activeLoginChannel.collectAsState()
+    val showUnifiedLogin by viewModel.showUnifiedLogin.collectAsState()
 
     var activeTab by remember { mutableStateOf(MainTab.TODAY) }
     val subStack = remember { mutableStateListOf<SubNavEntry>() }
@@ -431,7 +430,7 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                             onEnsureCalendarLoaded = viewModel::onEnterSchoolCalendar,
                             onNavigateTab = { activeTab = it },
                             onNavigateSubWithBounds = { route, bounds, content -> openSub(route, bounds, 22f, content) },
-                            onReloginClick = { viewModel.openLogin(LoginChannel.JWWX_MOBILE) }
+                            onReloginClick = viewModel::openLogin
                         )
                         MainTab.SCHEDULE -> ScheduleScreen(
                             preferences = preferences,
@@ -479,7 +478,7 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
             }
 
             // 2. 1:1 Kyant0 LiquidBottomTabs — naturally slides downward, shrinks slightly, and fades back on subpage open
-            if (activeLoginChannel == null && p < 0.99f) {
+            if (!showUnifiedLogin && p < 0.99f) {
                 val tabItems = remember {
                     listOf(
                         MainTab.TODAY to "今日",
@@ -936,12 +935,13 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
             )
         }
 
-        // 6. Unified Identity Authentication WebView Overlay
-        activeLoginChannel?.let { channel ->
+        // 6. Unified Identity Authentication WebView Overlay (single one-stop entry)
+        if (showUnifiedLogin) {
+            BackHandler { viewModel.closeLogin() }
             UnifiedLoginWebView(
-                channel = channel,
                 onJwwxSecretKeyCaptured = viewModel::handleJwwxSecretKey,
                 onJwglCookiesCaptured = viewModel::handleJwglCookies,
+                onAllCompleted = viewModel::handleUnifiedLoginCompleted,
                 onDismiss = viewModel::closeLogin
             )
         }

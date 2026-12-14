@@ -53,7 +53,6 @@ import com.haoan.ahmujw.domain.schedule.CalendarDayKind
 import com.haoan.ahmujw.domain.schedule.CalendarDaySummary
 import com.haoan.ahmujw.domain.schedule.SchoolCalendarHelper
 import com.haoan.ahmujw.domain.schedule.SemesterCalendarBounds
-import com.haoan.ahmujw.ui.auth.LoginChannel
 import com.haoan.ahmujw.ui.components.GlassCard
 import com.haoan.ahmujw.ui.components.isDarkPalette
 import com.haoan.ahmujw.ui.components.softCardSurface
@@ -78,7 +77,7 @@ fun ExamsAndCalendarScreen(
     backdrop: LayerBackdrop?,
     effectiveGlass: GlassLevel,
     onEnterScreen: () -> Unit,
-    onOpenLogin: (LoginChannel) -> Unit,
+    onOpenLogin: () -> Unit,
     onBack: () -> Unit
 ) {
     LaunchedEffect(Unit) { onEnterScreen() }
@@ -187,12 +186,12 @@ fun ExamsAndCalendarScreen(
                                     verticalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
                                     Text(
-                                        text = "还没拉到四六级和考证记录，授权电脑版教务后马上同步给你看。",
+                                        text = "还没拉到四六级和考证记录，登录后马上同步给你看。",
                                         fontSize = 14.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
-                                    Button(onClick = { onOpenLogin(LoginChannel.JWGL_WEBVPN) }) {
-                                        Text("WebVPN 授权")
+                                    Button(onClick = onOpenLogin) {
+                                        Text("统一身份认证登录")
                                     }
                                 }
                             }
@@ -272,7 +271,7 @@ fun SchoolCalendarScreen(
     effectiveGlass: GlassLevel,
     onEnterScreen: () -> Unit,
     onSelectCalendarMonth: (YearMonth) -> Unit,
-    onOpenLogin: (LoginChannel) -> Unit,
+    onOpenLogin: () -> Unit,
     onBack: () -> Unit
 ) {
     LaunchedEffect(Unit) { onEnterScreen() }
@@ -325,7 +324,7 @@ private fun ClassicMonthlySchoolCalendar(
     today: LocalDate,
     isDark: Boolean,
     onSelectCalendarMonth: (YearMonth) -> Unit,
-    onOpenLogin: (LoginChannel) -> Unit
+    onOpenLogin: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
     val initialMonth = remember(bounds) { SchoolCalendarHelper.initialMonthFor(bounds, today) }
@@ -739,7 +738,7 @@ private fun ClassicMonthlySchoolCalendar(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "当前已按本学期自动生成月历，授权电脑版教务可同步学校官方放假标注",
+                    text = "当前已按本学期自动生成月历，登录后可同步学校官方放假标注",
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f)
@@ -748,7 +747,7 @@ private fun ClassicMonthlySchoolCalendar(
                     modifier = Modifier
                         .clip(CircleShape)
                         .background(accentBlue.copy(alpha = if (isDark) 0.22f else 0.12f))
-                        .clickable { onOpenLogin(LoginChannel.JWGL_WEBVPN) }
+                        .clickable { onOpenLogin() }
                         .padding(horizontal = 11.dp, vertical = 6.dp)
                 ) {
                     Text(

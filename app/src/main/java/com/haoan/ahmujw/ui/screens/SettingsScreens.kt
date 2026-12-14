@@ -46,7 +46,6 @@ import com.haoan.ahmujw.domain.model.ElectiveCourseStatus
 import com.haoan.ahmujw.domain.model.GlassLevel
 import com.haoan.ahmujw.domain.model.ThemeMode
 import com.haoan.ahmujw.domain.schedule.BellScheduleDefaults
-import com.haoan.ahmujw.ui.auth.LoginChannel
 import com.haoan.ahmujw.ui.components.AhmuIcons
 import com.haoan.ahmujw.ui.components.isDarkPalette
 import com.haoan.ahmujw.ui.components.kyant.LiquidSlider
@@ -675,7 +674,7 @@ fun ElectiveStatusScreen(
     backdrop: LayerBackdrop?,
     effectiveGlass: GlassLevel,
     onEnterScreen: () -> Unit,
-    onOpenLogin: (LoginChannel) -> Unit,
+    onOpenLogin: () -> Unit,
     onBack: () -> Unit
 ) {
     LaunchedEffect(Unit) { onEnterScreen() }
@@ -696,12 +695,12 @@ fun ElectiveStatusScreen(
             ) {
                 if (status == null) {
                     Text(
-                        text = "请先授权电脑版教务后查询当前选课轮次状态。",
+                        text = "请先登录后查询当前选课轮次状态。",
                         fontSize = 14.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Button(onClick = { onOpenLogin(LoginChannel.JWGL_WEBVPN) }) {
-                        Text("WebVPN 授权")
+                    Button(onClick = onOpenLogin) {
+                        Text("统一身份认证登录")
                     }
                 } else {
                     Text(

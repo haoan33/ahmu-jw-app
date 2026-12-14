@@ -18,6 +18,7 @@ import com.haoan.ahmujw.data.remote.jwgl.JwglWebService
 import com.haoan.ahmujw.data.remote.jwwx.JwwxApiService
 import com.haoan.ahmujw.data.repository.AcademicRepository
 import com.haoan.ahmujw.data.repository.SyncOutcome
+import com.haoan.ahmujw.ui.auth.SilentAuthRefresher
 import com.haoan.ahmujw.ui.widget.WidgetUpdater
 import java.util.concurrent.TimeUnit
 
@@ -34,11 +35,19 @@ class AcademicSyncWorker(
         val store = EncryptedSessionStore(applicationContext)
         val httpClient = AhmuHttpClient(store)
         val db = AhmuDatabase.getInstance(applicationContext)
+        val jwwxApi = JwwxApiService(httpClient)
+        val refresher = SilentAuthRefresher(
+            context = applicationContext,
+            sessionStore = store,
+            httpClient = httpClient,
+            jwwxApi = jwwxApi
+        )
         val repository = AcademicRepository(
             dao = db.academicDao(),
             sessionStore = store,
-            jwwxApi = JwwxApiService(httpClient),
-            jwglWeb = JwglWebService(httpClient)
+            jwwxApi = jwwxApi,
+            jwglWeb = JwglWebService(httpClient),
+            silentReauth = refresher::refresh
         )
 
         return when (repository.syncJwwxAll()) {

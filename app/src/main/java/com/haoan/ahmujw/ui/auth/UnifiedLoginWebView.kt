@@ -1,21 +1,31 @@
 package com.haoan.ahmujw.ui.auth
 
 import android.annotation.SuppressLint
-import android.net.Uri
 import android.webkit.CookieManager
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -23,47 +33,97 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import com.haoan.ahmujw.core.network.WebVpnCodec
+import com.haoan.ahmujw.core.auth.AuthFlowRules
 import com.haoan.ahmujw.core.storage.StoredCookie
 import com.haoan.ahmujw.ui.components.AhmuIcons
+import kotlinx.coroutines.delay
 
-enum class LoginChannel {
-    JWWX_MOBILE,
-    JWGL_WEBVPN,
-    JWGL_DIRECT
+private enum class UnifiedLoginStage {
+    WAITING_CAS_LOGIN,
+    RELAY_JWGL,
+    RELAY_JWWX,
+    FALLBACK_DIRECT_JWWX
 }
 
 /**
- * In-app WebView bridge for AHMU Unified Identity Authentication (with user-entered
- * password and graphical captcha). Automatically captures either the `jwwx` `secretKey`
- * redirect or `jwgl`/`webvpn` session cookies upon login success.
+ * Single-entry Unified Identity Authentication WebView.
+ *
+ * The user signs into AHMU Unified Identity Authentication (`webvpn.ahmu.edu.cn` -> proxied CAS)
+ * only ONCE. Immediately upon success, the same WebView seamlessly relays through:
+ * 1) Desktop `jwgl` (always via WebVPN) to capture cookies for study plan, school calendar & elective.
+ * 2) Mobile `jwwx` OIDC (unwrapped to direct `http://jwwx.ahmu.edu.cn/...`, never via VPN) to capture
+ *    `secretKey` for timetable, grades, exams & empty rooms.
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun UnifiedLoginWebView(
-    channel: LoginChannel,
     onJwwxSecretKeyCaptured: (String) -> Unit,
-    onJwglCookiesCaptured: (List<StoredCookie>, Boolean) -> Unit,
+    onJwglCookiesCaptured: (List<StoredCookie>) -> Unit,
+    onAllCompleted: () -> Unit,
     onDismiss: () -> Unit
 ) {
     var pageTitle by remember { mutableStateOf("统一身份认证登录") }
     var isLoading by remember { mutableStateOf(true) }
-    var capturedOnce by remember { mutableStateOf(false) }
+    var stage by remember { mutableStateOf(UnifiedLoginStage.WAITING_CAS_LOGIN) }
+    var jwglCaptured by remember { mutableStateOf(false) }
+    var jwwxCaptured by remember { mutableStateOf(false) }
+    var allowSkip by remember { mutableStateOf(false) }
+    var webViewRef by remember { mutableStateOf<WebView?>(null) }
 
-    val startUrl = when (channel) {
-        LoginChannel.JWWX_MOBILE -> "https://x.ahmu.edu.cn/"
-        LoginChannel.JWGL_WEBVPN -> "https://webvpn.ahmu.edu.cn/"
-        LoginChannel.JWGL_DIRECT -> "https://jwgl.ahmu.edu.cn/eams/homeExt.action"
+    // Safety timer during automatic relay so the user is never stuck if school servers stall
+    LaunchedEffect(stage) {
+        if (stage == UnifiedLoginStage.RELAY_JWGL) {
+            allowSkip = false
+            delay(10_000L)
+            if (stage == UnifiedLoginStage.RELAY_JWGL && !jwglCaptured) {
+                stage = UnifiedLoginStage.RELAY_JWWX
+                webViewRef?.apply {
+                    settings.userAgentString = AuthFlowRules.MOBILE_SAFARI_UA
+                    loadUrl(AuthFlowRules.JWWX_OIDC_WEBVPN_URL)
+                }
+            }
+        } else if (stage == UnifiedLoginStage.RELAY_JWWX) {
+            delay(6_000L)
+            allowSkip = true
+            delay(5_000L)
+            if (stage == UnifiedLoginStage.RELAY_JWWX && !jwwxCaptured) {
+                stage = UnifiedLoginStage.FALLBACK_DIRECT_JWWX
+                webViewRef?.apply {
+                    settings.userAgentString = AuthFlowRules.MOBILE_SAFARI_UA
+                    loadUrl(AuthFlowRules.JWWX_OIDC_DIRECT_URL)
+                }
+            }
+        } else {
+            allowSkip = false
+        }
     }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            runCatching { CookieManager.getInstance().flush() }
+            webViewRef?.apply {
+                stopLoading()
+                destroy()
+            }
+            webViewRef = null
+        }
+    }
+
+    val isRelaying = stage == UnifiedLoginStage.RELAY_JWGL || stage == UnifiedLoginStage.RELAY_JWWX
 
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -84,8 +144,21 @@ fun UnifiedLoginWebView(
                     text = pageTitle,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
-                    maxLines = 1
+                    maxLines = 1,
+                    modifier = Modifier.weight(1f)
                 )
+                if (allowSkip && (jwglCaptured || jwwxCaptured)) {
+                    Text(
+                        text = "先进入首页",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .clickable { onAllCompleted() }
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                    )
+                }
             }
 
             if (isLoading) {
@@ -97,32 +170,56 @@ fun UnifiedLoginWebView(
                     modifier = Modifier.fillMaxSize(),
                     factory = { ctx ->
                         WebView(ctx).apply {
+                            webViewRef = this
                             settings.javaScriptEnabled = true
                             settings.domStorageEnabled = true
                             settings.useWideViewPort = true
                             settings.loadWithOverviewMode = true
                             settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
-                            if (channel == LoginChannel.JWWX_MOBILE) {
-                                settings.userAgentString =
-                                    "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"
-                            }
+                            settings.userAgentString = AuthFlowRules.MOBILE_SAFARI_UA
                             CookieManager.getInstance().setAcceptCookie(true)
                             CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+
+                            fun handleCapturedSecretKey(secretKey: String) {
+                                if (jwwxCaptured) return
+                                jwwxCaptured = true
+                                CookieManager.getInstance().flush()
+                                onJwwxSecretKeyCaptured(secretKey)
+                                onAllCompleted()
+                            }
+
+                            fun startJwwxRelay(view: WebView) {
+                                stage = UnifiedLoginStage.RELAY_JWWX
+                                view.settings.userAgentString = AuthFlowRules.MOBILE_SAFARI_UA
+                                view.loadUrl(AuthFlowRules.JWWX_OIDC_WEBVPN_URL)
+                            }
+
+                            fun startJwglRelay(view: WebView) {
+                                stage = UnifiedLoginStage.RELAY_JWGL
+                                view.settings.userAgentString = AuthFlowRules.DESKTOP_CHROME_UA
+                                view.loadUrl(AuthFlowRules.JWGL_HOME_WEBVPN_URL)
+                            }
 
                             webViewClient = object : WebViewClient() {
                                 override fun shouldOverrideUrlLoading(
                                     view: WebView?,
                                     request: WebResourceRequest?
                                 ): Boolean {
+                                    val w = view ?: return false
                                     val url = request?.url?.toString().orEmpty()
-                                    if (!capturedOnce && url.contains("secretKey=")) {
-                                        val secretKey = extractSecretKey(url)
-                                        if (!secretKey.isNullOrBlank()) {
-                                            capturedOnce = true
-                                            onJwwxSecretKeyCaptured(secretKey)
-                                            return true
-                                        }
+
+                                    AuthFlowRules.extractSecretKey(url)?.let { secretKey ->
+                                        handleCapturedSecretKey(secretKey)
+                                        return true
                                     }
+
+                                    // Unwrap WebVPN-proxied jwwx OIDC callback so mobile jwwx connects directly
+                                    val unwrapped = AuthFlowRules.unwrapJwwxCallbackIfNeeded(url)
+                                    if (unwrapped != null) {
+                                        w.loadUrl(unwrapped)
+                                        return true
+                                    }
+
                                     return false
                                 }
 
@@ -133,102 +230,182 @@ fun UnifiedLoginWebView(
                                 ) {
                                     super.doUpdateVisitedHistory(view, url, isReload)
                                     val currentUrl = url.orEmpty()
-                                    if (!capturedOnce && channel == LoginChannel.JWWX_MOBILE && currentUrl.contains("secretKey=")) {
-                                        val secretKey = extractSecretKey(currentUrl)
-                                        if (!secretKey.isNullOrBlank()) {
-                                            capturedOnce = true
-                                            onJwwxSecretKeyCaptured(secretKey)
-                                        }
+                                    AuthFlowRules.extractSecretKey(currentUrl)?.let { secretKey ->
+                                        handleCapturedSecretKey(secretKey)
                                     }
                                 }
 
                                 override fun onPageFinished(view: WebView?, url: String?) {
                                     isLoading = false
+                                    val w = view ?: return
                                     val currentUrl = url.orEmpty()
-                                    val title = view?.title
-                                    if (!title.isNullOrBlank()) {
+                                    val title = w.title
+                                    if (!title.isNullOrBlank() && !isRelaying) {
                                         pageTitle = title
                                     }
 
-                                    // Check hash fragment secretKey (e.g. #/oidc-app-login?secretKey=...)
-                                    if (!capturedOnce && channel == LoginChannel.JWWX_MOBILE && currentUrl.contains("secretKey=")) {
-                                        val secretKey = extractSecretKey(currentUrl)
-                                        if (!secretKey.isNullOrBlank()) {
-                                            capturedOnce = true
-                                            onJwwxSecretKeyCaptured(secretKey)
-                                            return
-                                        }
-                                    }
-
-                                    // When logged into WebVPN portal home, automatically jump to jwgl entry
-                                    if (channel == LoginChannel.JWGL_WEBVPN &&
-                                        currentUrl.trimEnd('/') == WebVpnCodec.WEBVPN_ORIGIN
-                                    ) {
-                                        view?.loadUrl(WebVpnCodec.encodeUrl("https://jwgl.ahmu.edu.cn/eams/homeExt.action"))
+                                    // 1. Check secretKey anywhere (including hash fragment)
+                                    AuthFlowRules.extractSecretKey(currentUrl)?.let { secretKey ->
+                                        handleCapturedSecretKey(secretKey)
                                         return
                                     }
 
-                                    // Auto-trigger "从教学平台登录" -> "统一认证平台登录" on jwgl login wall
-                                    if (currentUrl.contains("NWJENWJNJC.action") || currentUrl.contains("/eams/login")) {
-                                        view?.evaluateJavascript(
-                                            "(function(){var a=document.querySelector('a[href*=\"localLogin.action\"]');if(a)a.click();})();",
-                                            null
-                                        )
-                                    } else if (currentUrl.contains("/openid-connect/auth")) {
-                                        view?.evaluateJavascript(
-                                            "(function(){var a=document.querySelector('a[href*=\"cas-client/login\"]');if(a)a.click();})();",
-                                            null
-                                        )
+                                    // 2. Unwrap WebVPN-proxied jwwx callback if landed directly
+                                    val unwrapped = AuthFlowRules.unwrapJwwxCallbackIfNeeded(currentUrl)
+                                    if (unwrapped != null) {
+                                        w.loadUrl(unwrapped)
+                                        return
                                     }
 
-                                    // Capture cookies once inside jwgl homeExt.action
-                                    if (!capturedOnce && currentUrl.contains("/eams/homeExt.action")) {
-                                        val useWebVpn = currentUrl.contains(WebVpnCodec.WEBVPN_HOST)
-                                        val cookies = collectCookiesForHosts(
-                                            listOf(
-                                                "https://webvpn.ahmu.edu.cn/",
-                                                "https://jwgl.ahmu.edu.cn/"
-                                            )
-                                        )
+                                    // 3. Auto-skip x.ahmu.edu.cn portal if ever reached
+                                    if (AuthFlowRules.isXAhmuPortalUrl(currentUrl)) {
+                                        w.loadUrl(AuthFlowRules.JWWX_OIDC_DIRECT_URL)
+                                        return
+                                    }
+
+                                    // 4. Landed on WebVPN portal home -> start automatic dual-system relay
+                                    if (AuthFlowRules.isWebVpnPortalHomeUrl(currentUrl)) {
+                                        if (!jwglCaptured) {
+                                            startJwglRelay(w)
+                                        } else if (!jwwxCaptured) {
+                                            startJwwxRelay(w)
+                                        }
+                                        return
+                                    }
+
+                                    // 5. Auto-trigger "从教学平台登录" -> "统一认证平台登录"
+                                    if (AuthFlowRules.isJwglLoginWallUrl(currentUrl)) {
+                                        w.evaluateJavascript(AuthFlowRules.JS_CLICK_LOCAL_LOGIN, null)
+                                        return
+                                    }
+                                    if (AuthFlowRules.isKeycloakPickerUrl(currentUrl)) {
+                                        w.evaluateJavascript(AuthFlowRules.JS_CLICK_CAS_CLIENT, null)
+                                        return
+                                    }
+
+                                    // 6. Desktop jwgl home reached -> capture cookies & immediately relay to jwwx
+                                    if (!jwglCaptured && AuthFlowRules.isJwglHomeUrl(currentUrl)) {
+                                        val cookies = collectAuthCookies()
                                         if (cookies.isNotEmpty()) {
-                                            capturedOnce = true
-                                            onJwglCookiesCaptured(cookies, useWebVpn)
+                                            jwglCaptured = true
+                                            onJwglCookiesCaptured(cookies)
+                                            if (!jwwxCaptured) {
+                                                startJwwxRelay(w)
+                                            } else {
+                                                onAllCompleted()
+                                            }
+                                        }
+                                        return
+                                    }
+
+                                    // 7. If automatic relay unexpectedly hits a CAS password wall, lift the overlay
+                                    if (stage == UnifiedLoginStage.RELAY_JWWX && AuthFlowRules.isCasLoginWallUrl(currentUrl)) {
+                                        w.evaluateJavascript(AuthFlowRules.JS_IS_CAS_PASSWORD_WALL) { raw ->
+                                            if (raw?.trim() == "true") {
+                                                stage = UnifiedLoginStage.FALLBACK_DIRECT_JWWX
+                                                pageTitle = "请再确认一次登录"
+                                                allowSkip = true
+                                            }
                                         }
                                     }
                                 }
                             }
-                            loadUrl(startUrl)
+                            loadUrl(AuthFlowRules.WEBVPN_ENTRY_URL)
                         }
                     }
                 )
-            }
-        }
-    }
-}
 
-private fun extractSecretKey(url: String): String? {
-    val parsed = Uri.parse(url)
-    parsed.getQueryParameter("secretKey")?.takeIf { it.isNotBlank() }?.let { return it }
-    val match = Regex("""secretKey=([^&#]+)""").find(url)
-    return match?.groupValues?.getOrNull(1)
-}
-
-private fun collectCookiesForHosts(urls: List<String>): List<StoredCookie> {
-    val cm = CookieManager.getInstance()
-    val out = mutableListOf<StoredCookie>()
-    for (u in urls) {
-        val host = Uri.parse(u).host ?: continue
-        val raw = cm.getCookie(u) ?: continue
-        raw.split(';').forEach { pair ->
-            val idx = pair.indexOf('=')
-            if (idx > 0) {
-                val name = pair.substring(0, idx).trim()
-                val value = pair.substring(idx + 1).trim()
-                if (name.isNotEmpty()) {
-                    out.add(StoredCookie(name = name, value = value, domain = host))
+                // Sleek translucent overlay during automatic post-login relay (steps 1 & 2)
+                AnimatedVisibility(
+                    visible = isRelaying,
+                    enter = fadeIn(),
+                    exit = fadeOut()
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(MaterialTheme.colorScheme.background.copy(alpha = 0.88f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 28.dp)
+                                .clip(RoundedCornerShape(24.dp))
+                                .background(MaterialTheme.colorScheme.surface)
+                                .padding(22.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Text(
+                                text = "正在完成教务连接",
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            RelayProgressRow(
+                                label = if (jwglCaptured) "电脑版教务已就绪" else "正在自动连接电脑版教务…",
+                                done = jwglCaptured,
+                                active = stage == UnifiedLoginStage.RELAY_JWGL
+                            )
+                            RelayProgressRow(
+                                label = if (jwwxCaptured) "手机版教务已就绪" else "正在自动连接手机版教务…",
+                                done = jwwxCaptured,
+                                active = stage == UnifiedLoginStage.RELAY_JWWX
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = "全程自动完成，无需再次输入密码",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                 }
             }
         }
     }
-    return out
+}
+
+@Composable
+private fun RelayProgressRow(
+    label: String,
+    done: Boolean,
+    active: Boolean
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Box(
+            modifier = Modifier.size(18.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            when {
+                done -> Text(
+                    text = "✓",
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp
+                )
+                active -> CircularProgressIndicator(
+                    modifier = Modifier.size(15.dp),
+                    strokeWidth = 2.dp
+                )
+                else -> Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.outlineVariant)
+                )
+            }
+        }
+        Text(
+            text = label,
+            fontSize = 13.5.sp,
+            fontWeight = if (active || done) FontWeight.Medium else FontWeight.Normal,
+            color = if (active) MaterialTheme.colorScheme.primary
+            else if (done) MaterialTheme.colorScheme.onSurface
+            else MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
 }

@@ -72,7 +72,14 @@ class PersistentSessionCookieJar(
         }
         loadedFromStore = true
         runBlocking {
-            sessionStore.saveJwglSession(JwglSession(cookies = rawCookies, useWebVpn = useWebVpn))
+            sessionStore.saveJwglSession(JwglSession(cookies = rawCookies, useWebVpn = true))
+        }
+    }
+
+    fun clearAll() {
+        synchronized(this) {
+            cookieStore.clear()
+            loadedFromStore = false
         }
     }
 
@@ -160,10 +167,11 @@ class AhmuHttpClient(
         }
     }
 
-    fun getJwglHtml(eamsPath: String, useWebVpn: Boolean): String {
+    fun getJwglHtml(eamsPath: String, useWebVpn: Boolean = true): String {
         val cleanPath = if (eamsPath.startsWith("/")) eamsPath else "/$eamsPath"
         val directUrl = "$JWGL_ORIGIN$cleanPath"
-        val targetUrl = if (useWebVpn) WebVpnCodec.encodeUrl(directUrl) else directUrl
+        // Fixed network policy: desktop `jwgl` always routes through WebVPN across all networks.
+        val targetUrl = WebVpnCodec.encodeUrl(directUrl)
 
         val request = Request.Builder()
             .url(targetUrl)
@@ -188,8 +196,10 @@ class AhmuHttpClient(
     private fun isJwglLoginRedirect(finalUrl: String, html: String): Boolean {
         if (finalUrl.contains("/sso/login", ignoreCase = true) ||
             finalUrl.contains("NWJENWJNJC.action", ignoreCase = true) ||
+            finalUrl.contains("/eams/login", ignoreCase = true) ||
             finalUrl.contains("/localLogin.action", ignoreCase = true) ||
-            finalUrl.contains("/openid-connect/auth", ignoreCase = true)
+            finalUrl.contains("/openid-connect/auth", ignoreCase = true) ||
+            finalUrl.contains("${WebVpnCodec.WEBVPN_HOST}/login", ignoreCase = true)
         ) {
             return true
         }

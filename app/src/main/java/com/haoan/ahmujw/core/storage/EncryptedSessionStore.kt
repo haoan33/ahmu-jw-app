@@ -156,10 +156,11 @@ class EncryptedSessionStore(
     }
 
     suspend fun saveJwglSession(session: JwglSession) {
-        val encrypted = crypto.encrypt(json.encodeToString(session))
+        val normalized = session.copy(useWebVpn = true)
+        val encrypted = crypto.encrypt(json.encodeToString(normalized))
         context.ahmuPrefsDataStore.edit { prefs ->
             prefs[KEY_JWGL_SESSION_ENC] = encrypted
-            prefs[KEY_USE_WEBVPN] = session.useWebVpn
+            prefs[KEY_USE_WEBVPN] = true
             prefs[KEY_SESSION_EXPIRED] = false
         }
     }

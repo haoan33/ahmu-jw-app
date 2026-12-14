@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -45,7 +46,6 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.haoan.ahmujw.core.storage.AppPreferences
 import com.haoan.ahmujw.domain.model.GlassLevel
-import com.haoan.ahmujw.ui.auth.LoginChannel
 import com.haoan.ahmujw.ui.components.AhmuIcons
 import com.haoan.ahmujw.ui.components.GlassCard
 import com.haoan.ahmujw.ui.components.GlassCircleButton
@@ -73,26 +73,24 @@ fun MineScreen(
     preferLightHeaderInk: Boolean,
     hiddenSourceRoute: SubRoute? = null,
     onNavigateSubWithBounds: (SubRoute, Rect?, Float, (@Composable () -> Unit)?) -> Unit,
-    onOpenLogin: (LoginChannel) -> Unit,
+    onOpenLogin: () -> Unit,
     onLogout: (Boolean) -> Unit
 ) {
     val isDark = isDarkPalette(preferences.themeMode)
     val headerInk = if (preferLightHeaderInk) Color.White else MaterialTheme.colorScheme.onBackground
     val subInk = headerInk.copy(alpha = 0.78f)
-    val sectionLabelInk = if (preferLightHeaderInk) Color.White.copy(alpha = 0.86f) else MaterialTheme.colorScheme.onSurfaceVariant
     val headerShadow = if (preferLightHeaderInk) {
         Shadow(Color.Black.copy(alpha = 0.45f), Offset(0f, 1.5f), 6f)
     } else null
 
+    val loggedIn = preferences.userDisplayName.isNotBlank()
     var showLogoutDialog by remember { mutableStateOf(false) }
-    var showAuthSelectorDialog by remember { mutableStateOf(false) }
 
     var gearBounds by remember { mutableStateOf<Rect?>(null) }
     var electiveBounds by remember { mutableStateOf<Rect?>(null) }
 
-    // Safe sibling scroll backdrop: captures cards scrolling UNDERNEATH Gear & Logout buttons without cycling!
+    // Safe sibling scroll backdrop: captures cards scrolling UNDERNEATH Gear & Logout buttons without cycling
     val mineScrollBackdrop = rememberLayerBackdrop()
-    // Glass buttons refract BOTH the page canvas/wallpaper and the cards scrolling underneath
     val mineButtonBackdrop: com.kyant.backdrop.Backdrop = if (backdrop != null) {
         com.kyant.backdrop.backdrops.rememberCombinedBackdrop(backdrop, mineScrollBackdrop)
     } else {
@@ -121,8 +119,13 @@ fun MineScreen(
                         )
                     )
                     Spacer(modifier = Modifier.height(7.dp))
+                    val subtitleText = when {
+                        !loggedIn -> "登录一次，课表、成绩与培养计划全部自动同步"
+                        preferences.sessionExpired -> "登录已过期，重新验证后即可恢复同步"
+                        else -> "已连上安医教务，课表成绩随时查 ✨"
+                    }
                     Text(
-                        text = if (preferences.userDisplayName.isNotBlank()) "已连上安医教务，课表成绩随时查 ✨" else "登录一下，课表和成绩马上同步过来～",
+                        text = subtitleText,
                         style = TextStyle(
                             fontSize = 13.sp,
                             color = subInk,
@@ -132,70 +135,121 @@ fun MineScreen(
                 }
             }
 
-            // Student identity card
+            // Minimalist student identity card (zero extra status prompts unless re-login is actually needed)
             item {
-                val loggedIn = preferences.userDisplayName.isNotBlank()
                 GlassCard(
                     backdrop = backdrop,
                     glassLevel = effectiveGlass,
                     themeMode = preferences.themeMode,
                     useGlassOnCard = useGlassOnPage,
                     cornerRadius = 24.dp,
-                    onClick = if (!loggedIn || preferences.sessionExpired) {
-                        { onOpenLogin(LoginChannel.JWWX_MOBILE) }
-                    } else null
+                    onClick = if (!loggedIn || preferences.sessionExpired) onOpenLogin else null
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(18.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(18.dp)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(54.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
-                            contentAlignment = Alignment.Center
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            val monogram = preferences.userDisplayName.firstOrNull()?.toString() ?: "安"
-                            Text(
-                                text = monogram,
-                                fontSize = 22.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(14.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = if (loggedIn) preferences.userDisplayName else "点击登录教务账号",
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Spacer(modifier = Modifier.height(3.dp))
-                            val subInfo = if (loggedIn) {
-                                listOf(preferences.userCode, preferences.userDepart)
-                                    .filter { it.isNotBlank() }
-                                    .joinToString(" · ")
-                            } else {
-                                "使用统一身份认证授权同步"
-                            }
-                            Text(
-                                text = subInfo,
-                                fontSize = 13.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            if (preferences.lastSyncEpochMs > 0L) {
-                                val syncTimeText = remember(preferences.lastSyncEpochMs) {
-                                    Instant.ofEpochMilli(preferences.lastSyncEpochMs)
-                                        .atZone(ZoneId.systemDefault())
-                                        .format(DateTimeFormatter.ofPattern("MM-dd HH:mm"))
-                                }
-                                Spacer(modifier = Modifier.height(2.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(54.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                val monogram = preferences.userDisplayName.firstOrNull()?.toString() ?: "安"
                                 Text(
-                                    text = "最近同步 $syncTimeText",
-                                    fontSize = 11.sp,
+                                    text = monogram,
+                                    fontSize = 22.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(14.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = if (loggedIn) preferences.userDisplayName else "点击登录教务账号",
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Spacer(modifier = Modifier.height(3.dp))
+                                val subInfo = if (loggedIn) {
+                                    listOf(preferences.userCode, preferences.userDepart)
+                                        .filter { it.isNotBlank() }
+                                        .joinToString(" · ")
+                                } else {
+                                    "通过学校统一身份认证一次登录，自动同步全部数据"
+                                }
+                                Text(
+                                    text = subInfo,
+                                    fontSize = 13.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                if (loggedIn && preferences.lastSyncEpochMs > 0L) {
+                                    val syncTimeText = remember(preferences.lastSyncEpochMs) {
+                                        Instant.ofEpochMilli(preferences.lastSyncEpochMs)
+                                            .atZone(ZoneId.systemDefault())
+                                            .format(DateTimeFormatter.ofPattern("MM-dd HH:mm"))
+                                    }
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = "最近同步 $syncTimeText",
+                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+
+                        if (!loggedIn) {
+                            Spacer(modifier = Modifier.height(16.dp))
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primary)
+                                    .clickable(onClick = onOpenLogin)
+                                    .padding(vertical = 11.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "统一身份认证登录",
+                                    color = Color.White,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        } else if (preferences.sessionExpired) {
+                            Spacer(modifier = Modifier.height(13.dp))
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(7.dp)
+                                        .clip(CircleShape)
+                                        .background(AhmuColors.AccentBlue)
+                                )
+                                Spacer(modifier = Modifier.width(9.dp))
+                                Text(
+                                    text = "登录已过期，点此重新登录",
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Icon(
+                                    imageVector = AhmuIcons.ChevronRight,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
@@ -238,57 +292,9 @@ fun MineScreen(
                     electiveBody()
                 }
             }
-
-            // Merged Service Authorization section
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "服务授权",
-                        style = TextStyle(
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = sectionLabelInk,
-                            shadow = headerShadow
-                        ),
-                        modifier = Modifier.padding(start = 6.dp, top = 2.dp)
-                    )
-                    GlassCard(
-                        backdrop = backdrop,
-                        glassLevel = effectiveGlass,
-                        themeMode = preferences.themeMode,
-                        useGlassOnCard = useGlassOnPage,
-                        cornerRadius = 22.dp,
-                        onClick = { showAuthSelectorDialog = true }
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "教务服务授权",
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = "手机版课表同步 · 电脑版 WebVPN / 校园网直连",
-                                    fontSize = 12.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Icon(
-                                imageVector = AhmuIcons.ChevronRight,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-            }
         }
 
-        // Top-right Gear floating Liquid Glass button (sibling of LazyColumn -> NEVER cycles!)
+        // Top-right Gear floating Liquid Glass button
         val gearBody: @Composable () -> Unit = {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Icon(
@@ -315,97 +321,25 @@ fun MineScreen(
             gearBody()
         }
 
-        // Bottom-right Logout floating Liquid Glass button above bottom tabs
-        GlassCircleButton(
-            onClick = { showLogoutDialog = true },
-            backdrop = mineButtonBackdrop,
-            glassLevel = effectiveGlass,
-            themeMode = preferences.themeMode,
-            size = 46.dp,
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .navigationBarsPadding()
-                .padding(end = 20.dp, bottom = 92.dp)
-        ) {
-            Icon(
-                imageVector = AhmuIcons.Logout,
-                contentDescription = "退出登录",
-                tint = AhmuColors.DangerRed,
-                modifier = Modifier.size(20.dp)
-            )
-        }
-    }
-
-    if (showAuthSelectorDialog) {
-        Dialog(
-            onDismissRequest = { showAuthSelectorDialog = false },
-            properties = DialogProperties(usePlatformDefaultWidth = false)
-        ) {
-            val dialogShape = RoundedCornerShape(28.dp)
-            val dialogShadowColor = if (isDark) Color.Black.copy(alpha = 0.42f) else Color(0xFF0F172A).copy(alpha = 0.14f)
-            Box(
+        // Bottom-right Logout floating Liquid Glass button (shown when logged in)
+        if (loggedIn) {
+            GlassCircleButton(
+                onClick = { showLogoutDialog = true },
+                backdrop = mineButtonBackdrop,
+                glassLevel = effectiveGlass,
+                themeMode = preferences.themeMode,
+                size = 46.dp,
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 28.dp)
+                    .align(Alignment.BottomEnd)
+                    .navigationBarsPadding()
+                    .padding(end = 20.dp, bottom = 92.dp)
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .softBoxShadow(
-                            shape = dialogShape,
-                            blurRadius = 24.dp,
-                            offsetY = 8.dp,
-                            color = dialogShadowColor
-                        )
-                        .drawBackdrop(
-                            backdrop = mineScrollBackdrop,
-                            shape = { dialogShape },
-                            effects = {
-                                colorControls(brightness = if (isDark) -0.04f else 0.14f, saturation = 1.45f)
-                                val mb = com.haoan.ahmujw.ui.components.GlassStyle.menuBlur * 32f.dp.toPx()
-                                if (mb > 0.5f) blur(mb)
-                                lens(16f.dp.toPx(), 32f.dp.toPx(), depthEffect = true)
-                            },
-                            highlight = null,
-                            shadow = null,
-                            onDrawSurface = {
-                                drawRect(if (isDark) Color(0xFF14171D).copy(0.76f) else Color.White.copy(0.84f))
-                            }
-                        )
-                        .padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text(
-                        text = "服务授权",
-                        fontSize = 19.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    AuthOptionRow(
-                        title = "手机版教务登录",
-                        subtitle = "同步课表、成绩、空教室与校内考试",
-                        onClick = {
-                            showAuthSelectorDialog = false
-                            onOpenLogin(LoginChannel.JWWX_MOBILE)
-                        }
-                    )
-                    AuthOptionRow(
-                        title = "电脑版教务授权（校外 WebVPN）",
-                        subtitle = "同步培养计划、校外考试与校历",
-                        onClick = {
-                            showAuthSelectorDialog = false
-                            onOpenLogin(LoginChannel.JWGL_WEBVPN)
-                        }
-                    )
-                    AuthOptionRow(
-                        title = "电脑版教务授权（校园网直连）",
-                        subtitle = "校内网络快速直连登录",
-                        onClick = {
-                            showAuthSelectorDialog = false
-                            onOpenLogin(LoginChannel.JWGL_DIRECT)
-                        }
-                    )
-                }
+                Icon(
+                    imageVector = AhmuIcons.Logout,
+                    contentDescription = "退出登录",
+                    tint = AhmuColors.DangerRed,
+                    modifier = Modifier.size(20.dp)
+                )
             }
         }
     }
@@ -456,7 +390,7 @@ fun MineScreen(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "可选择保留本地离线课表或清空全部缓存。",
+                        text = "退出后会清除本机登录凭据与网页登录痕迹，可选择保留离线课表或清空全部缓存。",
                         fontSize = 13.5.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -509,42 +443,5 @@ fun MineScreen(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun AuthOptionRow(
-    title: String,
-    subtitle: String,
-    onClick: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 11.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = subtitle,
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        Icon(
-            imageVector = AhmuIcons.ChevronRight,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant
-        )
     }
 }

@@ -1,7 +1,10 @@
 package com.haoan.ahmujw.data.repository
 
+import com.haoan.ahmujw.core.auth.RefreshTarget
+import com.haoan.ahmujw.core.auth.SilentRefreshOutcome
 import com.haoan.ahmujw.core.network.SessionExpiredException
 import com.haoan.ahmujw.core.storage.EncryptedSessionStore
+import com.haoan.ahmujw.core.storage.JwwxSession
 import com.haoan.ahmujw.data.local.db.AcademicDao
 import com.haoan.ahmujw.data.local.db.CachedDocumentEntity
 import com.haoan.ahmujw.data.local.db.CourseScheduleEntity
@@ -69,7 +72,9 @@ class AcademicRepository(
     private val dao: AcademicDao,
     private val sessionStore: EncryptedSessionStore,
     private val jwwxApi: JwwxApiService,
-    private val jwglWeb: JwglWebService
+    private val jwglWeb: JwglWebService,
+    private val silentReauth: (suspend (RefreshTarget) -> SilentRefreshOutcome)? = null,
+    private val onClearExternalSessions: (suspend () -> Unit)? = null
 ) {
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -202,144 +207,218 @@ class AcademicRepository(
     fun observeSchoolCalendar(semesterId: String): Flow<SchoolCalendarInfo?> =
         observeJsonDocumentNullable("school_calendar_$semesterId")
 
-    suspend fun syncJwwxAll(today: LocalDate = LocalDate.now()): SyncOutcome {
-        val session = sessionStore.loadJwwxSession()
-            ?: return SyncOutcome.AuthExpired("尚未登录手机版教务")
-        val prefs = sessionStore.preferencesFlow.first()
+    private suspend fun withJwwxAutoReauth(
+        block: suspend (JwwxSession) -> SyncOutcome
+    ): SyncOutcome {
+        val initialSession = sessionStore.loadJwwxSession()
+            ?: return SyncOutcome.AuthExpired("尚未登录")
 
         return try {
-            val semesters = jwwxApi.getSemesters(session)
-            dao.replaceSemesters(
-                semesters.map {
-                    SemesterEntity(
-                        id = it.id,
-                        code = it.code,
-                        year = it.year,
-                        termNumber = it.termNumber,
-                        season = it.season,
-                        startDate = it.startDate,
-                        endDate = it.endDate,
-                        weekStartDay = it.weekStartDay,
-                        isCurrent = it.isCurrent
-                    )
-                }
-            )
-
-            val currentSem = semesters.firstOrNull { it.isCurrent } ?: semesters.firstOrNull()
-            if (currentSem != null) {
-                val weekRangeStart = today.minusDays((today.dayOfWeek.value - 1).toLong())
-                val weekRangeEnd = weekRangeStart.plusDays(13)
-                // Always query jwwx in safe 7-day chunks (the mobile endpoint can truncate/drop longer spans)
-                syncCoursesInWeeklyChunks(
-                    session = session,
-                    semester = currentSem,
-                    startDate = weekRangeStart,
-                    endDate = weekRangeEnd,
-                    customBellPeriods = prefs.customBellPeriods
-                )
-                refreshExamTasksSilent(currentSem.id)
-            }
-
-            refreshGradesSilent()
-            refreshOtherExamsSilent()
-
-            val nowMs = System.currentTimeMillis()
-            sessionStore.markSessionExpired(false)
-            sessionStore.updateLastSyncTime(nowMs)
-            SyncOutcome.Success(nowMs)
+            block(initialSession)
         } catch (e: JwwxApiException) {
-            if (e.isAuthExpired()) {
-                sessionStore.markSessionExpired(true)
-                SyncOutcome.AuthExpired(e.errMsg.ifBlank { "登录已过期" })
-            } else {
-                SyncOutcome.NetworkFailure(e.message ?: "教务接口返回异常")
+            if (!e.isAuthExpired()) {
+                return SyncOutcome.NetworkFailure(e.errMsg.ifBlank { "教务接口返回异常" })
             }
+            handleJwwxAuthExpired(e, block)
         } catch (e: Exception) {
             SyncOutcome.NetworkFailure(e.message ?: "网络连接失败")
         }
     }
 
-    suspend fun refreshGradesSilent(): SyncOutcome {
-        val session = sessionStore.loadJwwxSession() ?: return SyncOutcome.AuthExpired("尚未登录")
-        return try {
-            val grades = jwwxApi.getGrades(session)
-            val gradeRows = grades.semesters.flatMap { sem ->
-                sem.lessons.map { lesson ->
-                    GradeEntity(
-                        cacheKey = "${sem.semesterId}_${lesson.id}_${lesson.courseCode}",
-                        semesterId = sem.semesterId,
-                        semesterCode = sem.semesterCode,
-                        semesterCredits = sem.semesterCredits,
-                        semesterGpa = sem.semesterGpa,
-                        totalCredits = grades.totalCredits,
-                        totalGpa = grades.totalGpa,
-                        lessonId = lesson.id,
-                        code = lesson.code,
-                        courseCode = lesson.courseCode,
-                        courseName = lesson.courseName,
-                        credit = lesson.credit,
-                        gpa = lesson.gpa,
-                        scoreText = lesson.scoreText,
-                        passed = lesson.passed,
-                        isDelay = lesson.isDelay,
-                        detailsJson = json.encodeToString(
-                            lesson.details.map { StoredExamDetail(it.type, it.scoreText, it.passed) }
-                        )
-                    )
+    private suspend fun handleJwwxAuthExpired(
+        originalError: JwwxApiException,
+        retryBlock: suspend (JwwxSession) -> SyncOutcome
+    ): SyncOutcome {
+        val refresher = silentReauth
+        if (refresher == null) {
+            sessionStore.markSessionExpired(true)
+            return SyncOutcome.AuthExpired(originalError.errMsg.ifBlank { "登录已过期" })
+        }
+        return when (refresher(RefreshTarget.JWWX)) {
+            SilentRefreshOutcome.REFRESHED -> {
+                val freshSession = sessionStore.loadJwwxSession()
+                    ?: return SyncOutcome.AuthExpired("登录已过期，请重新登录")
+                try {
+                    retryBlock(freshSession)
+                } catch (retryErr: JwwxApiException) {
+                    if (retryErr.isAuthExpired()) {
+                        sessionStore.markSessionExpired(true)
+                        SyncOutcome.AuthExpired("登录已过期，请重新登录")
+                    } else {
+                        SyncOutcome.NetworkFailure(retryErr.errMsg.ifBlank { "教务接口返回异常" })
+                    }
+                } catch (retryErr: Exception) {
+                    SyncOutcome.NetworkFailure(retryErr.message ?: "网络连接失败")
                 }
             }
-            dao.replaceGrades(gradeRows)
-            SyncOutcome.Success(System.currentTimeMillis())
-        } catch (e: JwwxApiException) {
-            if (e.isAuthExpired()) {
+            SilentRefreshOutcome.NEEDS_USER_LOGIN -> {
                 sessionStore.markSessionExpired(true)
-                SyncOutcome.AuthExpired("登录已过期")
-            } else {
-                SyncOutcome.NetworkFailure(e.errMsg)
+                SyncOutcome.AuthExpired("登录已过期，请重新登录")
+            }
+            SilentRefreshOutcome.FAILED -> {
+                SyncOutcome.NetworkFailure("网络连接不佳，已保留离线缓存")
+            }
+        }
+    }
+
+    private suspend fun withJwglAutoReauth(
+        block: suspend () -> SyncOutcome
+    ): SyncOutcome {
+        val hasAnyLogin = sessionStore.loadJwwxSession() != null || sessionStore.loadJwglSession() != null
+        if (!hasAnyLogin) {
+            return SyncOutcome.AuthExpired("尚未登录")
+        }
+
+        if (sessionStore.loadJwglSession() == null) {
+            val refresher = silentReauth
+            if (refresher == null) {
+                return SyncOutcome.AuthExpired("请先登录统一身份认证")
+            }
+            when (refresher(RefreshTarget.JWGL)) {
+                SilentRefreshOutcome.REFRESHED -> Unit
+                SilentRefreshOutcome.NEEDS_USER_LOGIN -> {
+                    sessionStore.markSessionExpired(true)
+                    return SyncOutcome.AuthExpired("登录已过期，请重新登录")
+                }
+                SilentRefreshOutcome.FAILED -> {
+                    return SyncOutcome.NetworkFailure("网络连接不佳，稍后会自动重试")
+                }
+            }
+        }
+
+        return try {
+            block()
+        } catch (e: SessionExpiredException) {
+            val refresher = silentReauth
+            if (refresher == null) {
+                sessionStore.markSessionExpired(true)
+                return SyncOutcome.AuthExpired(e.message ?: "登录已过期")
+            }
+            when (refresher(RefreshTarget.JWGL)) {
+                SilentRefreshOutcome.REFRESHED -> {
+                    try {
+                        block()
+                    } catch (retryErr: SessionExpiredException) {
+                        sessionStore.markSessionExpired(true)
+                        SyncOutcome.AuthExpired("登录已过期，请重新登录")
+                    } catch (retryErr: Exception) {
+                        SyncOutcome.NetworkFailure(retryErr.message ?: "网络异常")
+                    }
+                }
+                SilentRefreshOutcome.NEEDS_USER_LOGIN -> {
+                    sessionStore.markSessionExpired(true)
+                    SyncOutcome.AuthExpired("登录已过期，请重新登录")
+                }
+                SilentRefreshOutcome.FAILED -> {
+                    SyncOutcome.NetworkFailure("网络连接不佳，稍后会自动重试")
+                }
             }
         } catch (e: Exception) {
             SyncOutcome.NetworkFailure(e.message ?: "网络异常")
         }
     }
 
-    suspend fun refreshExamTasksSilent(semesterId: String): SyncOutcome {
-        val session = sessionStore.loadJwwxSession() ?: return SyncOutcome.AuthExpired("尚未登录")
-        return try {
-            val exams = jwwxApi.getExamTasks(session, semesterId)
-            dao.replaceExamTasks(
-                semesterId = semesterId,
-                items = exams.map { e ->
-                    ExamTaskEntity(
-                        examTaskId = e.examTaskId,
-                        semesterId = semesterId,
-                        lessonId = e.lessonId,
-                        lessonNo = e.lessonNo,
-                        courseCode = e.courseCode,
-                        courseName = e.courseName,
-                        date = e.date,
-                        timeStart = e.timeStart,
-                        timeEnd = e.timeEnd,
-                        placeName = e.placeName,
-                        examType = e.examType,
-                        examTypeName = e.examTypeName,
-                        finished = e.finished
-                    )
-                }
+    suspend fun syncJwwxAll(today: LocalDate = LocalDate.now()): SyncOutcome = withJwwxAutoReauth { session ->
+        val prefs = sessionStore.preferencesFlow.first()
+        val semesters = jwwxApi.getSemesters(session)
+        dao.replaceSemesters(
+            semesters.map {
+                SemesterEntity(
+                    id = it.id,
+                    code = it.code,
+                    year = it.year,
+                    termNumber = it.termNumber,
+                    season = it.season,
+                    startDate = it.startDate,
+                    endDate = it.endDate,
+                    weekStartDay = it.weekStartDay,
+                    isCurrent = it.isCurrent
+                )
+            }
+        )
+
+        val currentSem = semesters.firstOrNull { it.isCurrent } ?: semesters.firstOrNull()
+        if (currentSem != null) {
+            val weekRangeStart = today.minusDays((today.dayOfWeek.value - 1).toLong())
+            val weekRangeEnd = weekRangeStart.plusDays(13)
+            // Always query jwwx in safe 7-day chunks (the mobile endpoint can truncate/drop longer spans)
+            syncCoursesInWeeklyChunks(
+                session = session,
+                semester = currentSem,
+                startDate = weekRangeStart,
+                endDate = weekRangeEnd,
+                customBellPeriods = prefs.customBellPeriods
             )
-            SyncOutcome.Success(System.currentTimeMillis())
-        } catch (e: JwwxApiException) {
-            if (e.isAuthExpired()) {
-                sessionStore.markSessionExpired(true)
-                SyncOutcome.AuthExpired("登录已过期")
-            } else SyncOutcome.NetworkFailure(e.errMsg)
-        } catch (e: Exception) {
-            SyncOutcome.NetworkFailure(e.message ?: "网络异常")
+            refreshExamTasksSilent(currentSem.id)
         }
+
+        refreshGradesSilent()
+        refreshOtherExamsSilent()
+
+        val nowMs = System.currentTimeMillis()
+        sessionStore.markSessionExpired(false)
+        sessionStore.updateLastSyncTime(nowMs)
+        SyncOutcome.Success(nowMs)
     }
 
-    suspend fun refreshCampusesAndOccupancySilent(buildingId: String, date: String): SyncOutcome {
-        val session = sessionStore.loadJwwxSession() ?: return SyncOutcome.AuthExpired("尚未登录")
-        return try {
+    suspend fun refreshGradesSilent(): SyncOutcome = withJwwxAutoReauth { session ->
+        val grades = jwwxApi.getGrades(session)
+        val gradeRows = grades.semesters.flatMap { sem ->
+            sem.lessons.map { lesson ->
+                GradeEntity(
+                    cacheKey = "${sem.semesterId}_${lesson.id}_${lesson.courseCode}",
+                    semesterId = sem.semesterId,
+                    semesterCode = sem.semesterCode,
+                    semesterCredits = sem.semesterCredits,
+                    semesterGpa = sem.semesterGpa,
+                    totalCredits = grades.totalCredits,
+                    totalGpa = grades.totalGpa,
+                    lessonId = lesson.id,
+                    code = lesson.code,
+                    courseCode = lesson.courseCode,
+                    courseName = lesson.courseName,
+                    credit = lesson.credit,
+                    gpa = lesson.gpa,
+                    scoreText = lesson.scoreText,
+                    passed = lesson.passed,
+                    isDelay = lesson.isDelay,
+                    detailsJson = json.encodeToString(
+                        lesson.details.map { StoredExamDetail(it.type, it.scoreText, it.passed) }
+                    )
+                )
+            }
+        }
+        dao.replaceGrades(gradeRows)
+        SyncOutcome.Success(System.currentTimeMillis())
+    }
+
+    suspend fun refreshExamTasksSilent(semesterId: String): SyncOutcome = withJwwxAutoReauth { session ->
+        val exams = jwwxApi.getExamTasks(session, semesterId)
+        dao.replaceExamTasks(
+            semesterId = semesterId,
+            items = exams.map { e ->
+                ExamTaskEntity(
+                    examTaskId = e.examTaskId,
+                    semesterId = semesterId,
+                    lessonId = e.lessonId,
+                    lessonNo = e.lessonNo,
+                    courseCode = e.courseCode,
+                    courseName = e.courseName,
+                    date = e.date,
+                    timeStart = e.timeStart,
+                    timeEnd = e.timeEnd,
+                    placeName = e.placeName,
+                    examType = e.examType,
+                    examTypeName = e.examTypeName,
+                    finished = e.finished
+                )
+            }
+        )
+        SyncOutcome.Success(System.currentTimeMillis())
+    }
+
+    suspend fun refreshCampusesAndOccupancySilent(buildingId: String, date: String): SyncOutcome =
+        withJwwxAutoReauth { session ->
             val campuses = jwwxApi.getCampusesAndBuildings(session)
             saveJsonDocument("campuses_buildings", campuses)
             if (buildingId.isNotBlank()) {
@@ -347,63 +426,38 @@ class AcademicRepository(
                 saveJsonDocument("occupancy_${buildingId}_$date", occ[date].orEmpty())
             }
             SyncOutcome.Success(System.currentTimeMillis())
-        } catch (e: JwwxApiException) {
-            if (e.isAuthExpired()) {
-                sessionStore.markSessionExpired(true)
-                SyncOutcome.AuthExpired("登录已过期")
-            } else SyncOutcome.NetworkFailure(e.errMsg)
-        } catch (e: Exception) {
-            SyncOutcome.NetworkFailure(e.message ?: "网络异常")
         }
+
+    suspend fun refreshOtherExamsSilent(): SyncOutcome = withJwwxAutoReauth { session ->
+        val signed = jwwxApi.getOtherExamSignedUp(session)
+        val grades = jwwxApi.getOtherExamGrades(session)
+        saveJsonDocument("other_exams_bundle", OtherExamsBundle(signed, grades))
+        SyncOutcome.Success(System.currentTimeMillis())
     }
 
-    suspend fun refreshOtherExamsSilent(): SyncOutcome {
-        val session = sessionStore.loadJwwxSession() ?: return SyncOutcome.AuthExpired("尚未登录")
-        return try {
-            val signed = jwwxApi.getOtherExamSignedUp(session)
-            val grades = jwwxApi.getOtherExamGrades(session)
-            saveJsonDocument("other_exams_bundle", OtherExamsBundle(signed, grades))
-            SyncOutcome.Success(System.currentTimeMillis())
-        } catch (e: Exception) {
-            SyncOutcome.NetworkFailure(e.message ?: "网络异常")
-        }
+    suspend fun refreshStudyPlanSilent(): SyncOutcome = withJwglAutoReauth {
+        val groups = jwglWeb.fetchStudyPlan(useWebVpn = true)
+        val compl = runCatching { jwglWeb.fetchPlanCompletion(useWebVpn = true) }.getOrNull()
+        saveJsonDocument("study_plan_bundle", StudyPlanBundle(groups, compl))
+        SyncOutcome.Success(System.currentTimeMillis())
     }
 
-    suspend fun refreshStudyPlanSilent(): SyncOutcome {
-        val jwglSession = sessionStore.loadJwglSession()
-            ?: return SyncOutcome.AuthExpired("尚未登录电脑版教务")
-        return try {
-            val groups = jwglWeb.fetchStudyPlan(jwglSession.useWebVpn)
-            val compl = runCatching { jwglWeb.fetchPlanCompletion(jwglSession.useWebVpn) }.getOrNull()
-            saveJsonDocument("study_plan_bundle", StudyPlanBundle(groups, compl))
-            SyncOutcome.Success(System.currentTimeMillis())
-        } catch (e: SessionExpiredException) {
-            sessionStore.markSessionExpired(true)
-            SyncOutcome.AuthExpired(e.message ?: "登录已过期")
-        } catch (e: Exception) {
-            SyncOutcome.NetworkFailure(e.message ?: "网络异常")
-        }
-    }
-
-    suspend fun refreshSchoolCalendarSilent(semesterId: String): SyncOutcome {
-        val jwglSession = sessionStore.loadJwglSession()
-            ?: return SyncOutcome.AuthExpired("尚未登录电脑版教务")
-        return try {
-            val calendar = jwglWeb.fetchSchoolCalendar(semesterId, jwglSession.useWebVpn)
-            saveJsonDocument("school_calendar_$semesterId", calendar)
-            SyncOutcome.Success(System.currentTimeMillis())
-        } catch (e: SessionExpiredException) {
-            sessionStore.markSessionExpired(true)
-            SyncOutcome.AuthExpired(e.message ?: "登录已过期")
-        } catch (e: Exception) {
-            SyncOutcome.NetworkFailure(e.message ?: "网络异常")
-        }
+    suspend fun refreshSchoolCalendarSilent(semesterId: String): SyncOutcome = withJwglAutoReauth {
+        val calendar = jwglWeb.fetchSchoolCalendar(semesterId, useWebVpn = true)
+        saveJsonDocument("school_calendar_$semesterId", calendar)
+        SyncOutcome.Success(System.currentTimeMillis())
     }
 
     suspend fun fetchElectiveStatus(): Result<ElectiveCourseStatus> {
-        val jwglSession = sessionStore.loadJwglSession()
-            ?: return Result.failure(SessionExpiredException("尚未登录电脑版教务"))
-        return runCatching { jwglWeb.fetchElectiveStatus(jwglSession.useWebVpn) }
+        var fetched: ElectiveCourseStatus? = null
+        return when (val outcome = withJwglAutoReauth {
+            fetched = jwglWeb.fetchElectiveStatus(useWebVpn = true)
+            SyncOutcome.Success(System.currentTimeMillis())
+        }) {
+            is SyncOutcome.Success -> Result.success(fetched!!)
+            is SyncOutcome.AuthExpired -> Result.failure(SessionExpiredException(outcome.reason))
+            is SyncOutcome.NetworkFailure -> Result.failure(IllegalStateException(outcome.message))
+        }
     }
 
     suspend fun syncCoursesForDateRange(
@@ -411,9 +465,8 @@ class AcademicRepository(
         startDate: LocalDate,
         endDate: LocalDate
     ): Boolean {
-        val session = sessionStore.loadJwwxSession() ?: return false
         val prefs = sessionStore.preferencesFlow.first()
-        return runCatching {
+        val outcome = withJwwxAutoReauth { session ->
             syncCoursesInWeeklyChunks(
                 session = session,
                 semester = semester,
@@ -421,8 +474,9 @@ class AcademicRepository(
                 endDate = endDate,
                 customBellPeriods = prefs.customBellPeriods
             )
-            true
-        }.getOrDefault(false)
+            SyncOutcome.Success(System.currentTimeMillis())
+        }
+        return outcome is SyncOutcome.Success
     }
 
     /**
@@ -476,47 +530,52 @@ class AcademicRepository(
     }
 
     suspend fun syncWeekCourses(semester: SemesterInfo, weekNumber: Int): List<CourseScheduleItem> {
-        val session = sessionStore.loadJwwxSession() ?: return emptyList()
         val prefs = sessionStore.preferencesFlow.first()
         val range = ScheduleCalculator.weekDateRange(semester.startDate, weekNumber) ?: return emptyList()
-        val courses = jwwxApi.getCourseTables(
-            session = session,
-            semesterId = semester.id,
-            startDate = range.first.toString(),
-            endDate = range.second.toString(),
-            customBellPeriods = prefs.customBellPeriods
-        )
-        dao.replaceCoursesInRange(
-            semesterId = semester.id,
-            startDate = range.first.toString(),
-            endDate = range.second.toString(),
-            items = courses.map { c ->
-                CourseScheduleEntity(
-                    cacheKey = "${semester.id}_${c.lessonId}_${c.date}_${c.startUnit}",
-                    semesterId = semester.id,
-                    lessonId = c.lessonId,
-                    lessonNo = c.lessonNo,
-                    courseCode = c.courseCode,
-                    courseName = c.courseName,
-                    date = c.date,
-                    startUnit = c.startUnit,
-                    endUnit = c.endUnit,
-                    startTime = c.startTime,
-                    endTime = c.endTime,
-                    roomName = c.roomName,
-                    buildingName = c.buildingName,
-                    fullAddress = c.fullAddress,
-                    teacherNamesJoined = c.teacherNames.joinToString("|"),
-                    weeksText = c.weeksText,
-                    weekState = c.weekState
-                )
-            }
-        )
-        return courses
+        var loaded: List<CourseScheduleItem> = emptyList()
+        withJwwxAutoReauth { session ->
+            val courses = jwwxApi.getCourseTables(
+                session = session,
+                semesterId = semester.id,
+                startDate = range.first.toString(),
+                endDate = range.second.toString(),
+                customBellPeriods = prefs.customBellPeriods
+            )
+            dao.replaceCoursesInRange(
+                semesterId = semester.id,
+                startDate = range.first.toString(),
+                endDate = range.second.toString(),
+                items = courses.map { c ->
+                    CourseScheduleEntity(
+                        cacheKey = "${semester.id}_${c.lessonId}_${c.date}_${c.startUnit}",
+                        semesterId = semester.id,
+                        lessonId = c.lessonId,
+                        lessonNo = c.lessonNo,
+                        courseCode = c.courseCode,
+                        courseName = c.courseName,
+                        date = c.date,
+                        startUnit = c.startUnit,
+                        endUnit = c.endUnit,
+                        startTime = c.startTime,
+                        endTime = c.endTime,
+                        roomName = c.roomName,
+                        buildingName = c.buildingName,
+                        fullAddress = c.fullAddress,
+                        teacherNamesJoined = c.teacherNames.joinToString("|"),
+                        weeksText = c.weeksText,
+                        weekState = c.weekState
+                    )
+                }
+            )
+            loaded = courses
+            SyncOutcome.Success(System.currentTimeMillis())
+        }
+        return loaded
     }
 
     suspend fun logout(clearOfflineCache: Boolean) {
         sessionStore.clearAllSessions()
+        onClearExternalSessions?.invoke()
         if (clearOfflineCache) {
             dao.clearSemesters()
             dao.clearGrades()

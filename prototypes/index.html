@@ -1130,6 +1130,175 @@
     z-index: 100;
   }
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* Mine page minimal floating glass buttons & unified login modal */
+  .mine-head-wrap { position: relative; padding-right: 52px; margin-bottom: 12px; }
+  .mine-fab-gear {
+    position: absolute;
+    top: 2px;
+    right: 0;
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    border: 1px solid var(--glass-border);
+    background: var(--glass-bg);
+    backdrop-filter: blur(var(--blur)) saturate(var(--saturate));
+    -webkit-backdrop-filter: blur(var(--blur)) saturate(var(--saturate));
+    box-shadow: var(--card-shadow);
+    color: var(--ink);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    transition: transform 0.25s var(--spring);
+  }
+  .mine-fab-gear:active { transform: scale(0.92); }
+
+  .mine-fab-logout {
+    position: absolute;
+    right: 18px;
+    bottom: 84px;
+    z-index: 22;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: 1px solid var(--glass-border);
+    background: var(--glass-bg);
+    backdrop-filter: blur(var(--blur)) saturate(var(--saturate));
+    -webkit-backdrop-filter: blur(var(--blur)) saturate(var(--saturate));
+    box-shadow: var(--glass-shadow);
+    color: #DC2626;
+    display: none;
+    place-items: center;
+    cursor: pointer;
+    transition: transform 0.25s var(--spring), opacity 0.2s ease;
+  }
+  .mine-fab-logout.show { display: grid; }
+  .mine-fab-logout:active { transform: scale(0.92); }
+
+  .mine-avatar {
+    width: 54px;
+    height: 54px;
+    border-radius: 50%;
+    background: var(--accent-soft);
+    color: var(--accent);
+    display: grid;
+    place-items: center;
+    font-size: 21px;
+    font-weight: 750;
+    flex-shrink: 0;
+  }
+  .mine-relogin-bar {
+    margin-top: 13px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    cursor: pointer;
+  }
+  .mine-relogin-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+    flex-shrink: 0;
+  }
+
+  /* In-phone Unified Identity Auth Modal */
+  .auth-modal {
+    position: absolute;
+    inset: 0;
+    z-index: 40;
+    background: var(--phone-bg);
+    display: flex;
+    flex-direction: column;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(24px);
+    transition: opacity 0.26s ease, transform 0.34s var(--ease-ios);
+  }
+  .auth-modal.open {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateY(0);
+  }
+  .auth-topbar {
+    padding: 10px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--line);
+    background: var(--surface);
+  }
+  .auth-body {
+    flex: 1;
+    position: relative;
+    padding: 18px 16px;
+    overflow-y: auto;
+  }
+  .auth-input {
+    width: 100%;
+    padding: 11px 13px;
+    border-radius: 13px;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--ink);
+    font-size: 13.5px;
+    font-family: inherit;
+    outline: none;
+  }
+  .auth-relay-mask {
+    position: absolute;
+    inset: 0;
+    background: rgba(243, 245, 249, 0.72);
+    backdrop-filter: blur(18px) saturate(150%);
+    -webkit-backdrop-filter: blur(18px) saturate(150%);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+  [data-theme="dark"] .auth-relay-mask { background: rgba(11, 13, 18, 0.78); }
+  .auth-relay-mask.show { display: flex; }
+  .auth-relay-card {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 24px;
+    padding: 20px 18px;
+    box-shadow: var(--glass-shadow);
+  }
+  .auth-step-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    color: var(--ink-2);
+    padding: 7px 0;
+  }
+  .auth-step-row.done { color: var(--ink); font-weight: 600; }
+  .auth-step-row.active { color: var(--accent); font-weight: 650; }
+  .auth-spinner {
+    width: 15px;
+    height: 15px;
+    border: 2px solid var(--accent-soft);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin360 0.75s linear infinite;
+    flex-shrink: 0;
+  }
+  @keyframes spin360 { to { transform: rotate(360deg); } }
+
+  .silent-log-note {
+    margin-top: 10px;
+    padding: 9px 12px;
+    border-radius: 12px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    font-size: 12px;
+    color: var(--ink-2);
+    line-height: 1.5;
+  }
 </style>
 </head>
 <body data-theme="light" data-glass="full">
@@ -1177,14 +1346,22 @@
         <div class="punch-hole"></div>
         <div class="status-bar"><span>09:41</span><span>5G · 92%</span></div>
         <div class="refresh-line" id="refresh-line"></div>
-        <div class="notice-pill" id="expired-pill" onclick="showToast('点击后弹出统一认证重新登录')">
+        <div class="notice-pill" id="expired-pill" onclick="openUnifiedLogin()">
           <span>登录已过期，当前显示离线课表</span>
-          <strong>重登 ›</strong>
+          <strong>重新登录 ›</strong>
         </div>
 
         <div class="screen-viewport" id="screen-viewport">
           <div class="screen-layer" id="app-primary"></div>
           <div class="sub-overlay" id="sub-overlay"></div>
+
+          <button class="mine-fab-logout" id="mine-fab-logout" title="退出登录" aria-label="退出登录" onclick="confirmLogout()">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+              <polyline points="16 17 21 12 16 7"/>
+              <line x1="21" y1="12" x2="9" y2="12"/>
+            </svg>
+          </button>
 
           <div class="float-nav-wrap" id="float-nav-wrap">
             <nav class="float-nav" id="float-nav">
@@ -1202,10 +1379,36 @@
           <div class="sheet-mask" id="sheet-mask" onclick="closeSheet()">
             <div class="glass-sheet" id="glass-sheet" onclick="event.stopPropagation()"></div>
           </div>
+
+          <div class="auth-modal" id="auth-modal"></div>
         </div>
       </div>
 
       <div class="guide-col">
+        <div class="guide-card">
+          <h3>新版「我的」页与统一一次登录预览</h3>
+          <p style="font-size:12px;color:var(--ink-2);margin:4px 0 0;line-height:1.55;">
+            去掉原来的「服务授权」三选一弹窗，固定<strong>手机版直连、电脑版走 WebVPN</strong>；除了真正需要重新登录外，界面保持零多余提示：
+          </p>
+
+          <div style="margin-top:11px;font-size:11.5px;font-weight:700;color:var(--ink);">1. 切换「我的」页 3 种状态</div>
+          <div class="mini-seg-row">
+            <button class="mini-seg-btn active" id="btn-auth-normal" onclick="setAuthPreviewState('normal')">正常已登录（零提示）</button>
+            <button class="mini-seg-btn" id="btn-auth-expired" onclick="setAuthPreviewState('expired')">需要重新登录</button>
+            <button class="mini-seg-btn" id="btn-auth-logged_out" onclick="setAuthPreviewState('logged_out')">未登录初始态</button>
+          </div>
+
+          <div style="margin-top:12px;font-size:11.5px;font-weight:700;color:var(--ink);">2. 体验核心场景</div>
+          <div class="jump-grid" style="margin-top:8px;">
+            <button class="jump-btn" onclick="simulateSilentReauth()">模拟小门票失效（后台无感续连）</button>
+            <button class="jump-btn" onclick="openUnifiedLogin()">体验「统一一次登录」流程 ›</button>
+          </div>
+
+          <div class="silent-log-note" id="silent-log-note">
+            当前状态：已正常登录。手机版直连同步课表成绩，电脑版通过 WebVPN 同步培养计划与校历，平时界面不出现任何连接提示。
+          </div>
+        </div>
+
         <div class="guide-card">
           <h3>本轮按你的意见新做的 5 处改进</h3>
           <ul>
@@ -1530,6 +1733,8 @@
     planTermFilter: "all",
     stale: false,
     loggedIn: true,
+    authState: "normal", // "normal" | "expired" | "logged_out"
+    lastSyncText: "09:41",
     selectedIcon: 2,
     bgId: "none",
     customBgUrl: "",
@@ -1575,14 +1780,16 @@
     }
   }
 
+  function syncMineFloatingButtons() {
+    const logoutBtn = document.getElementById("mine-fab-logout");
+    if (!logoutBtn) return;
+    const shouldShow = appState.tab === "mine" && !appState.subpage && appState.authState !== "logged_out";
+    logoutBtn.classList.toggle("show", shouldShow);
+  }
+
   function renderPrimary(animateTab = false) {
     const primary = document.getElementById("app-primary");
     applyWallpaperForCurrentView();
-
-    if (!appState.loggedIn && appState.tab === "mine") {
-      primary.innerHTML = renderLoggedOutView();
-      return;
-    }
 
     let html = "";
     if (appState.tab === "today") html = renderTodayHtml();
@@ -1591,6 +1798,7 @@
     else if (appState.tab === "mine") html = renderMineHtml();
 
     primary.innerHTML = html;
+    syncMineFloatingButtons();
     if (animateTab) {
       primary.classList.remove("tab-switch-anim");
       void primary.offsetWidth;
@@ -1893,59 +2101,237 @@
   }
 
   function renderMineHtml() {
+    const state = appState.authState;
+    const gearSvg = `<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`;
+
+    const subText = state === "logged_out"
+      ? "登录一次，课表、成绩与培养计划全部自动同步"
+      : state === "expired"
+        ? "登录已过期，重新验证后即可恢复同步"
+        : "已连上安医教务，课表成绩随时查 ✨";
+
+    let mainCardHtml = "";
+    if (state === "logged_out") {
+      mainCardHtml = `
+        <div class="card" style="padding:20px 18px;">
+          <div style="display:flex;align-items:center;gap:14px;">
+            <div class="mine-avatar">安</div>
+            <div style="flex:1;min-width:0;">
+              <strong style="font-size:17.5px;display:block;">点击登录教务账号</strong>
+              <div style="font-size:12.5px;color:var(--ink-2);margin-top:3px;line-height:1.45;">通过学校统一身份认证一次登录，即可自动同步全部教务数据</div>
+            </div>
+          </div>
+          <button class="primary-btn" style="width:100%;margin-top:16px;border-radius:999px;padding:11px 16px;" onclick="openUnifiedLogin()">
+            统一身份认证登录
+          </button>
+        </div>
+      `;
+    } else {
+      const reloginRow = state === "expired"
+        ? `
+          <div class="mine-relogin-bar">
+            <span class="mine-relogin-dot"></span>
+            <span style="flex:1;font-size:13px;font-weight:600;color:var(--ink);">登录已过期，点此重新登录</span>
+            <span style="font-size:14px;color:var(--ink-3);font-weight:600;">›</span>
+          </div>
+        `
+        : "";
+
+      mainCardHtml = `
+        <div class="card ${state === "expired" ? "card-pressable" : ""}" style="padding:18px;${state === "expired" ? "cursor:pointer;" : ""}" ${state === "expired" ? 'onclick="openUnifiedLogin()"' : ""}>
+          <div style="display:flex;align-items:center;gap:14px;">
+            <div class="mine-avatar">陈</div>
+            <div style="flex:1;min-width:0;">
+              <strong style="font-size:18px;display:block;letter-spacing:-0.01em;">陈同学</strong>
+              <div style="font-size:12.5px;color:var(--ink-2);margin-top:3px;">2025000001 · 药学科学学院</div>
+              <div style="font-size:11px;color:var(--ink-3);margin-top:3px;">最近同步 ${appState.lastSyncText}</div>
+            </div>
+          </div>
+          ${reloginRow}
+        </div>
+      `;
+    }
+
     return `
-      <div class="page-head">
-        <div class="page-head-row">
-          <div class="page-h1">我的</div>
-          <button class="back-btn" style="padding:7px 12px;" onclick="openSubpage('settings', this)">⚙ 设置</button>
-        </div>
+      <div class="mine-head-wrap">
+        <div class="page-h1">我的</div>
+        <div class="page-sub">${subText}</div>
+        <button class="mine-fab-gear" title="设置" aria-label="设置" onclick="openSubpage('settings', this)">
+          ${gearSvg}
+        </button>
       </div>
 
-      <div class="card" style="display:flex;align-items:center;gap:14px;">
-        <div style="width:58px;height:58px;border-radius:20px;background:linear-gradient(135deg,#2563EB,#4F46E5);display:grid;place-items:center;color:#fff;font-size:22px;font-weight:750;flex-shrink:0;">陈</div>
-        <div style="flex:1;min-width:0;">
-          <strong style="font-size:17px;">陈同学</strong>
-          <div style="font-size:12px;color:var(--ink-2);margin-top:3px;">学号：2025000001</div>
-          <div style="font-size:11.5px;color:var(--ink-3);margin-top:1px;">药学科学学院 · 临床药学</div>
-        </div>
-      </div>
+      ${mainCardHtml}
 
-      <div class="card">
-        <div class="row-item card-pressable" onclick="openSubpage('elective', this)">
-          <strong>选课开放状态</strong><span>›</span>
-        </div>
-        <div class="row-item card-pressable" onclick="openSubpage('settings', this)">
-          <strong>设置</strong><span>›</span>
-        </div>
-      </div>
-
-      <div class="card" style="margin-top:14px;">
-        <div class="row-item card-pressable" style="justify-content:center;color:#DC2626;font-weight:650;" onclick="confirmLogout()">
-          退出登录
+      <div class="card" style="padding:4px 16px;">
+        <div class="row-item card-pressable" style="border-bottom:none;padding:12px 0;" onclick="openSubpage('elective', this)">
+          <strong style="font-size:14.5px;font-weight:600;">选课开放状态</strong>
+          <span style="color:var(--ink-3);font-size:16px;">›</span>
         </div>
       </div>
     `;
   }
 
-  function renderLoggedOutView() {
-    return `
-      <div style="padding:60px 16px;text-align:center;">
-        <div class="card">
-          <div style="font-size:18px;font-weight:750;">已退出登录</div>
-          <button class="primary-btn" style="margin-top:16px;" onclick="appState.loggedIn=true;renderPrimary(true);showToast('已模拟重新登录')">统一身份认证登录</button>
+  function setAuthPreviewState(state, skipSwitchTab = false) {
+    appState.authState = state;
+    appState.loggedIn = state !== "logged_out";
+
+    ["normal", "expired", "logged_out"].forEach(k => {
+      document.getElementById(`btn-auth-${k}`)?.classList.toggle("active", k === state);
+    });
+
+    const expPill = document.getElementById("expired-pill");
+    if (expPill) expPill.classList.toggle("show", state === "expired");
+    const topExpBtn = document.querySelector('[onclick*="toggleExpired"]');
+    if (topExpBtn) topExpBtn.classList.toggle("active", state === "expired");
+
+    const logEl = document.getElementById("silent-log-note");
+    if (logEl) {
+      if (state === "normal") {
+        logEl.textContent = "当前状态：已正常登录。手机版直连同步课表成绩，电脑版通过 WebVPN 同步培养计划与校历，平时界面不出现任何连接提示。";
+      } else if (state === "expired") {
+        logEl.textContent = "当前状态：统一认证总通行证已过期（后台自动续连确认失败）。仅此时在学籍卡片底部与顶部显示温和的「重新登录」提示，离线课表仍可正常查看。";
+      } else {
+        logEl.textContent = "当前状态：未登录初始态。只有一个「统一身份认证登录」入口，不再拆分成手机版 / 电脑版多个选项。";
+      }
+    }
+
+    if (!skipSwitchTab && appState.tab !== "mine") {
+      tapNav("mine", document.getElementById("nav-mine"));
+    } else {
+      renderPrimary(false);
+    }
+  }
+
+  function simulateSilentReauth() {
+    if (appState.authState === "logged_out") {
+      setAuthPreviewState("normal", false);
+    }
+    const line = document.getElementById("refresh-line");
+    const logEl = document.getElementById("silent-log-note");
+    if (logEl) {
+      logEl.innerHTML = "<strong>后台静默演示中：</strong>检测到手机版小门票过期 → 正在后台隐藏网页自动点击「登录 → 统一认证登录」换新票（注意手机画面全程不弹任何提示）…";
+    }
+    line.classList.add("active");
+    setTimeout(() => {
+      line.classList.remove("active");
+      appState.authState = "normal";
+      appState.loggedIn = true;
+      appState.lastSyncText = "刚刚";
+      document.getElementById("expired-pill")?.classList.remove("show");
+      document.querySelector('[onclick*="toggleExpired"]')?.classList.remove("active");
+      ["normal", "expired", "logged_out"].forEach(k => {
+        document.getElementById(`btn-auth-${k}`)?.classList.toggle("active", k === "normal");
+      });
+      renderPrimary(false);
+      if (logEl) {
+        logEl.innerHTML = "<strong>✓ 后台无感续连完成：</strong>已悄悄借用还在有效期的统一认证拿到新凭证并刷完数据，时间已更新为「刚刚」，手机界面全程零打扰！";
+      }
+    }, 1100);
+  }
+
+  function openUnifiedLogin() {
+    const modal = document.getElementById("auth-modal");
+    modal.innerHTML = `
+      <div class="auth-topbar">
+        <button class="back-btn" style="padding:6px 10px;" onclick="closeUnifiedLogin()">‹ 返回</button>
+        <strong style="font-size:14.5px;">统一身份认证登录</strong>
+        <span style="width:46px;"></span>
+      </div>
+      <div class="auth-body">
+        <div style="text-align:center;margin:10px 0 18px;">
+          <div class="mine-avatar" style="margin:0 auto 10px;width:50px;height:50px;font-size:19px;">安</div>
+          <div style="font-size:16.5px;font-weight:750;">安徽医科大学统一身份认证</div>
+          <div style="font-size:11.5px;color:var(--ink-3);margin-top:4px;">已自动跳过教学平台右上角手动点登录，输一次即可全自动同步</div>
+        </div>
+
+        <div class="card" style="display:flex;flex-direction:column;gap:10px;">
+          <div>
+            <div style="font-size:11.5px;color:var(--ink-2);margin-bottom:5px;">学号 / 工号</div>
+            <input class="auth-input" value="2025000001" readonly />
+          </div>
+          <div>
+            <div style="font-size:11.5px;color:var(--ink-2);margin-bottom:5px;">统一认证密码</div>
+            <input class="auth-input" type="password" value="••••••••••" readonly />
+          </div>
+          <div>
+            <div style="font-size:11.5px;color:var(--ink-2);margin-bottom:5px;">图形验证码</div>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <input class="auth-input" value="7K4M" readonly style="flex:1;" />
+              <div style="padding:10px 14px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line);font-weight:800;letter-spacing:3px;font-size:13px;color:var(--accent);user-select:none;">7K4M</div>
+            </div>
+          </div>
+          <button class="primary-btn" style="width:100%;margin-top:6px;border-radius:999px;padding:11px;" onclick="submitUnifiedLoginDemo()">
+            登录
+          </button>
+        </div>
+
+        <div class="auth-relay-mask" id="auth-relay-mask">
+          <div class="auth-relay-card">
+            <div style="font-size:15.5px;font-weight:750;margin-bottom:10px;">正在完成一站式连接</div>
+            <div class="auth-step-row active" id="relay-step-1">
+              <span class="auth-spinner"></span>
+              <span>连接手机版教务（直连 · 课表、成绩、空教室）</span>
+            </div>
+            <div class="auth-step-row" id="relay-step-2">
+              <span style="width:15px;text-align:center;">○</span>
+              <span>自动通过 WebVPN 连接电脑版（培养计划、校历、选课）</span>
+            </div>
+          </div>
         </div>
       </div>
     `;
+    modal.classList.add("open");
+  }
+
+  function closeUnifiedLogin() {
+    document.getElementById("auth-modal")?.classList.remove("open");
+  }
+
+  function submitUnifiedLoginDemo() {
+    const mask = document.getElementById("auth-relay-mask");
+    const s1 = document.getElementById("relay-step-1");
+    const s2 = document.getElementById("relay-step-2");
+    if (!mask) return;
+    mask.classList.add("show");
+
+    setTimeout(() => {
+      if (s1) {
+        s1.className = "auth-step-row done";
+        s1.innerHTML = `<span style="width:15px;text-align:center;color:var(--accent);font-weight:800;">✓</span><span>手机版教务已就绪（直连）</span>`;
+      }
+      if (s2) {
+        s2.className = "auth-step-row active";
+        s2.innerHTML = `<span class="auth-spinner"></span><span>正在通过 WebVPN 自动连接电脑版（无需再输密码）…</span>`;
+      }
+    }, 650);
+
+    setTimeout(() => {
+      if (s2) {
+        s2.className = "auth-step-row done";
+        s2.innerHTML = `<span style="width:15px;text-align:center;color:var(--accent);font-weight:800;">✓</span><span>电脑版教务已就绪（WebVPN）</span>`;
+      }
+    }, 1450);
+
+    setTimeout(() => {
+      closeUnifiedLogin();
+      appState.lastSyncText = "刚刚";
+      setAuthPreviewState("normal", true);
+      showToast("登录成功，课表与培养计划已同步 ✨");
+    }, 1950);
   }
 
   function confirmLogout() {
     document.getElementById("glass-sheet").innerHTML = `
       <div class="sheet-handle"></div>
-      <div style="font-size:17px;font-weight:750;">退出登录</div>
-      <div style="font-size:13px;color:var(--ink-2);margin-top:6px;">退出后将清除本机登录凭据，离线缓存课表可选择保留或清空。</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px;">
-        <button class="back-btn" style="justify-content:center;padding:11px;" onclick="closeSheet()">取消</button>
-        <button class="primary-btn" style="background:#DC2626;" onclick="appState.loggedIn=false;closeSheet();renderPrimary(true);showToast('已退出登录')">确认退出</button>
+      <div style="font-size:17px;font-weight:750;">退出当前账号</div>
+      <div style="font-size:13px;color:var(--ink-2);margin-top:6px;line-height:1.5;">退出后将清除本机登录凭据与网页登录痕迹，可选择保留离线课表或清空全部缓存。</div>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:16px;">
+        <button class="primary-btn" style="background:#DC2626;border-radius:999px;padding:11px;" onclick="closeSheet();setAuthPreviewState('logged_out', true);showToast('已退出并清空缓存')">退出并清空缓存</button>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <button class="back-btn" style="justify-content:center;padding:10px;border-radius:999px;" onclick="closeSheet()">取消</button>
+          <button class="back-btn" style="justify-content:center;padding:10px;border-radius:999px;background:var(--accent-soft);color:var(--accent);border-color:transparent;font-weight:650;" onclick="closeSheet();setAuthPreviewState('logged_out', true);showToast('已退出，离线课表已保留')">保留离线数据</button>
+        </div>
       </div>
     `;
     document.getElementById("sheet-mask").classList.add("open");
@@ -1990,6 +2376,7 @@
 
     primary.classList.add("receded");
     document.getElementById("float-nav-wrap").style.display = "none";
+    syncMineFloatingButtons();
     applyWallpaperForCurrentView();
   }
 
@@ -2010,6 +2397,7 @@
     appState.subpage = null;
     appState.subClipStart = null;
     document.getElementById("float-nav-wrap").style.display = "flex";
+    syncMineFloatingButtons();
     applyWallpaperForCurrentView();
 
     setTimeout(() => {
@@ -2855,8 +3243,8 @@
     else renderPrimary(false);
   }
   function toggleExpired(btn) {
-    btn.classList.toggle("active");
-    document.getElementById("expired-pill").classList.toggle("show");
+    const nextState = appState.authState === "expired" ? "normal" : "expired";
+    setAuthPreviewState(nextState, true);
   }
   function switchSection(id, btn) {
     document.querySelectorAll(".section-tab").forEach(b => b.classList.remove("active"));

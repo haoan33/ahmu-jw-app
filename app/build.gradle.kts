@@ -16,8 +16,8 @@ android {
         applicationId = "com.haoan.ahmujw"
         minSdk = 33
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.1.3-alpha"
+        versionCode = 5
+        versionName = "0.1.9-alpha"
 
         ndk {
             abiFilters += "arm64-v8a"

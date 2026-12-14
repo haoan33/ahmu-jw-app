@@ -38,7 +38,7 @@ import com.haoan.ahmujw.domain.model.SchoolCalendarInfo
 import com.haoan.ahmujw.domain.model.SemesterInfo
 import com.haoan.ahmujw.domain.model.ThemeMode
 import com.haoan.ahmujw.domain.schedule.ScheduleCalculator
-import com.haoan.ahmujw.ui.auth.LoginChannel
+import com.haoan.ahmujw.ui.auth.SilentAuthRefresher
 import com.haoan.ahmujw.ui.notification.LiveClassNotificationManager
 import com.haoan.ahmujw.ui.widget.WidgetUpdater
 import kotlinx.coroutines.Dispatchers
@@ -80,8 +80,24 @@ class AhmuAppViewModel(application: Application) : AndroidViewModel(application)
     private val httpClient = AhmuHttpClient(sessionStore)
     private val jwwxApi = JwwxApiService(httpClient)
     private val jwglWeb = JwglWebService(httpClient)
+    private val silentAuthRefresher = SilentAuthRefresher(
+        context = application,
+        sessionStore = sessionStore,
+        httpClient = httpClient,
+        jwwxApi = jwwxApi
+    )
     private val db = AhmuDatabase.getInstance(application)
-    private val repository = AcademicRepository(db.academicDao(), sessionStore, jwwxApi, jwglWeb)
+    private val repository = AcademicRepository(
+        dao = db.academicDao(),
+        sessionStore = sessionStore,
+        jwwxApi = jwwxApi,
+        jwglWeb = jwglWeb,
+        silentReauth = silentAuthRefresher::refresh,
+        onClearExternalSessions = {
+            httpClient.cookieJar.clearAll()
+            silentAuthRefresher.clearWebViewSessionData()
+        }
+    )
 
     private val _preferences = MutableStateFlow(AppPreferences())
     val preferences: StateFlow<AppPreferences> = _preferences.asStateFlow()
@@ -183,8 +199,8 @@ class AhmuAppViewModel(application: Application) : AndroidViewModel(application)
     private val _toastMessage = MutableStateFlow<String?>(null)
     val toastMessage: StateFlow<String?> = _toastMessage.asStateFlow()
 
-    private val _activeLoginChannel = MutableStateFlow<LoginChannel?>(null)
-    val activeLoginChannel: StateFlow<LoginChannel?> = _activeLoginChannel.asStateFlow()
+    private val _showUnifiedLogin = MutableStateFlow(false)
+    val showUnifiedLogin: StateFlow<Boolean> = _showUnifiedLogin.asStateFlow()
 
     val isStaleOver24h: StateFlow<Boolean> = preferences.map { prefs ->
         prefs.lastSyncEpochMs > 0L && (System.currentTimeMillis() - prefs.lastSyncEpochMs) > 24L * 3600_000L
@@ -368,7 +384,7 @@ class AhmuAppViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             val outcome = repository.refreshStudyPlanSilent()
             if (outcome is SyncOutcome.AuthExpired && studyPlanBundle.value == null) {
-                _toastMessage.value = "请登录电脑版教务以同步培养计划"
+                _toastMessage.value = "请先登录统一身份认证以同步培养计划"
             }
         }
     }
@@ -377,25 +393,28 @@ class AhmuAppViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             repository.fetchElectiveStatus()
                 .onSuccess { _electiveStatus.value = it }
-                .onFailure { _toastMessage.value = "请先登录电脑版教务" }
+                .onFailure { err ->
+                    if (err is com.haoan.ahmujw.core.network.SessionExpiredException) {
+                        _toastMessage.value = "请先登录统一身份认证"
+                    }
+                }
         }
     }
 
-    fun openLogin(channel: LoginChannel) {
-        _activeLoginChannel.value = channel
+    fun openLogin() {
+        _showUnifiedLogin.value = true
     }
 
     fun closeLogin() {
-        _activeLoginChannel.value = null
+        _showUnifiedLogin.value = false
     }
 
     fun handleJwwxSecretKey(secretKey: String) {
         viewModelScope.launch {
-            _activeLoginChannel.value = null
             runCatching {
                 val session = jwwxApi.exchangeOidcSecretKey(secretKey)
                 sessionStore.saveJwwxSession(session)
-                _toastMessage.value = "登录成功，正在同步课表…"
+                silentAuthRefresher.resetNeedsLoginCooldown()
                 syncAllNow(silent = true)
             }.onFailure {
                 _toastMessage.value = "登录凭证换取失败，请重试"
@@ -403,15 +422,19 @@ class AhmuAppViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    fun handleJwglCookies(cookies: List<StoredCookie>, useWebVpn: Boolean) {
+    fun handleJwglCookies(cookies: List<StoredCookie>) {
         viewModelScope.launch {
-            _activeLoginChannel.value = null
-            httpClient.cookieJar.replaceAllFromWebView(cookies, useWebVpn)
-            sessionStore.saveJwglSession(JwglSession(cookies = cookies, useWebVpn = useWebVpn))
-            _toastMessage.value = "电脑版教务已授权"
+            httpClient.cookieJar.replaceAllFromWebView(cookies, useWebVpn = true)
+            sessionStore.saveJwglSession(JwglSession(cookies = cookies, useWebVpn = true))
+            silentAuthRefresher.resetNeedsLoginCooldown()
             onEnterStudyPlan()
             currentSemester.value?.id?.let { repository.refreshSchoolCalendarSilent(it) }
         }
+    }
+
+    fun handleUnifiedLoginCompleted() {
+        _showUnifiedLogin.value = false
+        _toastMessage.value = "登录成功，正在同步全部教务数据…"
     }
 
     fun setThemeMode(mode: ThemeMode) { viewModelScope.launch { sessionStore.setThemeMode(mode) } }

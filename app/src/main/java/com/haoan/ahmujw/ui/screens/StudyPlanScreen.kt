@@ -42,7 +42,6 @@ import com.haoan.ahmujw.core.storage.AppPreferences
 import com.haoan.ahmujw.data.repository.StudyPlanBundle
 import com.haoan.ahmujw.domain.model.GlassLevel
 import com.haoan.ahmujw.domain.model.StudyPlanCourse
-import com.haoan.ahmujw.ui.auth.LoginChannel
 import com.haoan.ahmujw.ui.components.GlassCard
 import com.haoan.ahmujw.ui.components.isDarkPalette
 import com.haoan.ahmujw.ui.components.softCardSurface
@@ -65,7 +64,7 @@ fun StudyPlanScreen(
     backdrop: LayerBackdrop?,
     effectiveGlass: GlassLevel,
     onEnterScreen: () -> Unit,
-    onOpenLogin: (LoginChannel) -> Unit,
+    onOpenLogin: () -> Unit,
     onBack: () -> Unit
 ) {
     LaunchedEffect(Unit) { onEnterScreen() }
@@ -127,17 +126,12 @@ fun StudyPlanScreen(
                                 verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
                                 Text(
-                                    text = "培养计划需先授权电脑版教务，拉取后离毕业还差多少学分一目了然 ✨",
+                                    text = "登录后即可同步培养计划，离毕业还差多少学分一目了然 ✨",
                                     fontSize = 14.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Button(onClick = { onOpenLogin(LoginChannel.JWGL_WEBVPN) }) {
-                                        Text("WebVPN 授权")
-                                    }
-                                    Button(onClick = { onOpenLogin(LoginChannel.JWGL_DIRECT) }) {
-                                        Text("校园网直连")
-                                    }
+                                Button(onClick = onOpenLogin) {
+                                    Text("统一身份认证登录")
                                 }
                             }
                         }
