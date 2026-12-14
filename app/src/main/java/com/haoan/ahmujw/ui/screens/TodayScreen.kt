@@ -442,7 +442,7 @@ fun TodayScreen(
                                     .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
                                     .padding(horizontal = 10.dp, vertical = 4.dp)
                             ) {
-                                val mins = nextOrCurrent.minutesUntilBoundary.coerceAtLeast(1)
+                                val mins = nextOrCurrent.minutesUntilBoundary.toInt().coerceAtLeast(1)
                                 val timeSpan = if (mins >= 60) {
                                     val h = mins / 60
                                     val m = mins % 60
