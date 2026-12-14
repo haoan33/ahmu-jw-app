@@ -316,7 +316,7 @@ fun UnifiedLoginWebView(
                 )
 
                 // Sleek translucent overlay during automatic post-login relay (steps 1 & 2)
-                AnimatedVisibility(
+                androidx.compose.animation.AnimatedVisibility(
                     visible = isRelaying,
                     enter = fadeIn(),
                     exit = fadeOut()
