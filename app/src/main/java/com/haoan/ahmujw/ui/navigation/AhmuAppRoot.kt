@@ -1,6 +1,7 @@
 package com.haoan.ahmujw.ui.navigation
 
 import android.app.Activity
+import android.view.RoundedCorner
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
@@ -287,6 +288,18 @@ fun AhmuAppRoot(
     val density = LocalDensity.current
     val haptics = LocalHapticFeedback.current
     val view = LocalView.current
+    val screenCornerDp = remember(view, density, rootSize) {
+        val px = view.rootWindowInsets
+            ?.getRoundedCorner(RoundedCorner.POSITION_TOP_LEFT)
+            ?.radius
+            ?.toFloat()
+            ?: 0f
+        if (px > 0f) {
+            with(density) { px.toDp().value }.coerceIn(18f, 48f)
+        } else {
+            32f
+        }
+    }
 
     val wallpaperDecoded by viewModel.wallpaperDecoded.collectAsState()
 
@@ -895,7 +908,7 @@ fun AhmuAppRoot(
                                         backdrop = bgBackdrop,
                                         shape = {
                                             val pNow = currentP()
-                                            val cornerDp = startCornerDp * (1f - pNow / 0.92f).coerceIn(0f, 1f)
+                                            val cornerDp = lerp(startCornerDp, screenCornerDp, pNow)
                                             RoundedCornerShape(cornerDp.dp)
                                         },
                                         effects = {
@@ -934,8 +947,8 @@ fun AhmuAppRoot(
                                     .fillMaxSize()
                                     .graphicsLayer {
                                         val pNow = currentP()
-                                        val cornerPx = (startCornerDp * (1f - pNow / 0.92f).coerceIn(0f, 1f)).dp.toPx()
-                                        if (cornerPx > 0.5f) {
+                                        val cornerPx = lerp(startCornerDp, screenCornerDp, pNow).dp.toPx()
+                                        if (pNow < 0.998f && cornerPx > 0.5f) {
                                             shape = RoundedCornerShape(cornerPx)
                                             clip = true
                                         } else {
@@ -956,8 +969,8 @@ fun AhmuAppRoot(
                                 .graphicsLayer {
                                     val pNow = currentP()
                                     alpha = if (hasSourceProxy) 1f else (pNow / 0.08f).coerceIn(0f, 1f)
-                                    val cornerPx = (startCornerDp * (1f - pNow / 0.92f).coerceIn(0f, 1f)).dp.toPx()
-                                    if (cornerPx > 0.5f) {
+                                    val cornerPx = lerp(startCornerDp, screenCornerDp, pNow).dp.toPx()
+                                    if (pNow < 0.998f && cornerPx > 0.5f) {
                                         shape = RoundedCornerShape(cornerPx)
                                         clip = true
                                     } else {
