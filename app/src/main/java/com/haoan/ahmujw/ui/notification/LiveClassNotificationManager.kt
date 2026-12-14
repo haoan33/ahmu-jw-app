@@ -59,7 +59,7 @@ object LiveClassNotificationManager {
             val end = now.plusMinutes(20)
             NextOrCurrentCourse(
                 course = CourseScheduleItem(
-                    lessonId = "test_live_ongoing",
+                    lessonId = -1L,
                     lessonNo = "DEMO-01",
                     courseCode = "DEMO01",
                     courseName = "药理学（测试演示）",
@@ -73,7 +73,7 @@ object LiveClassNotificationManager {
                     fullAddress = "知源楼南 C301",
                     teacherNames = listOf("王老师"),
                     weeksText = "演示",
-                    weekState = 0
+                    weekState = ""
                 ),
                 isOngoing = true,
                 minutesUntilBoundary = 20
@@ -83,7 +83,7 @@ object LiveClassNotificationManager {
             val end = now.plusMinutes(102)
             NextOrCurrentCourse(
                 course = CourseScheduleItem(
-                    lessonId = "test_live_upcoming",
+                    lessonId = -2L,
                     lessonNo = "DEMO-02",
                     courseCode = "DEMO02",
                     courseName = "内科学（测试演示）",
@@ -97,7 +97,7 @@ object LiveClassNotificationManager {
                     fullAddress = "实验教学中心2区 302",
                     teacherNames = listOf("李老师"),
                     weeksText = "演示",
-                    weekState = 0
+                    weekState = ""
                 ),
                 isOngoing = false,
                 minutesUntilBoundary = 12
