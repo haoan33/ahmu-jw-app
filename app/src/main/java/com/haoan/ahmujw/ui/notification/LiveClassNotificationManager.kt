@@ -8,11 +8,16 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Path
+import android.graphics.RectF
 import android.os.Build
 import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.drawable.IconCompat
 import com.haoan.ahmujw.MainActivity
 import com.haoan.ahmujw.R
 import com.haoan.ahmujw.domain.model.CourseScheduleItem
@@ -46,6 +51,9 @@ object LiveClassNotificationManager {
     @Volatile
     var isTestPreviewActive: Boolean = false
         private set
+
+    @Volatile
+    private var cachedAppBadgeBitmap: Bitmap? = null
 
     fun updateClassReminder(context: Context, nextOrCurrent: NextOrCurrentCourse?) {
         if (isTestPreviewActive) return
@@ -105,7 +113,7 @@ object LiveClassNotificationManager {
         }
 
         isTestPreviewActive = true
-        val built = postReminderInternal(context, sample, forceElapsedPercent = if (isOngoing) 56 else 12)
+        val built = postReminderInternal(context, sample, forceElapsedPercent = if (isOngoing) 56 else 22)
         return inspectDiagnostic(context, built)
     }
 
@@ -205,14 +213,15 @@ object LiveClassNotificationManager {
             "即将上课 · ${item.courseName}"
         }
 
+        // Classroom first so students see where to go immediately on glance
         val detailLine = buildString {
+            if (item.roomName.isNotBlank()) {
+                append(item.roomName)
+                append(" · ")
+            }
             append(item.startTime)
             append("–")
             append(item.endTime)
-            if (item.roomName.isNotBlank()) {
-                append(" · ")
-                append(item.roomName)
-            }
             if (item.teacherNames.isNotEmpty()) {
                 append(" · ")
                 append(item.teacherNames.joinToString("/"))
@@ -235,31 +244,46 @@ object LiveClassNotificationManager {
         )
 
         val progressPercent = forceElapsedPercent ?: computeProgressPercent(nextOrCurrent)
+        val activeColor = when {
+            nextOrCurrent.isOngoing && nextOrCurrent.minutesUntilBoundary <= 10 -> Color.parseColor("#10B981")
+            nextOrCurrent.isOngoing -> Color.parseColor("#2563EB")
+            else -> Color.parseColor("#38BDF8")
+        }
+        val trackColor = Color.parseColor("#64748B")
 
         val progressStyle = NotificationCompat.ProgressStyle()
             .setStyledByProgress(true)
             .setProgress(progressPercent)
+            .setProgressTrackerIcon(
+                IconCompat.createWithResource(context, R.drawable.ic_notification_tracker)
+            )
             .setProgressSegments(
                 listOf(
                     NotificationCompat.ProgressStyle.Segment(progressPercent.coerceAtLeast(1))
-                        .setColor(Color.parseColor("#2563EB")),
+                        .setColor(activeColor),
                     NotificationCompat.ProgressStyle.Segment((100 - progressPercent).coerceAtLeast(1))
-                        .setColor(Color.parseColor("#CBD5E1"))
+                        .setColor(trackColor)
                 )
             )
 
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification_class)
+            .setColor(activeColor)
             .setContentTitle(title)
             .setContentText(detailLine)
             .setContentIntent(contentIntent)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
+            .setShowWhen(true)
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setRequestPromotedOngoing(true)
             .setShortCriticalText(shortText)
             .setStyle(progressStyle)
+
+        getAppBadgeBitmap(context)?.let { badge ->
+            builder.setLargeIcon(badge)
+        }
 
         builder.extras.putBoolean("android.requestPromotedOngoing", true)
 
@@ -268,8 +292,40 @@ object LiveClassNotificationManager {
         return built
     }
 
+    private fun getAppBadgeBitmap(context: Context): Bitmap? {
+        cachedAppBadgeBitmap?.let { return it }
+        val bmp = runCatching {
+            val sizePx = 128
+            val out = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(out)
+            val corner = sizePx * 0.24f
+            val clipPath = Path().apply {
+                addRoundRect(RectF(0f, 0f, sizePx.toFloat(), sizePx.toFloat()), corner, corner, Path.Direction.CW)
+            }
+            canvas.clipPath(clipPath)
+
+            ContextCompat.getDrawable(context, R.drawable.ic_launcher_background)?.let { bg ->
+                bg.setBounds(0, 0, sizePx, sizePx)
+                bg.draw(canvas)
+            }
+            ContextCompat.getDrawable(context, R.drawable.ic_launcher_foreground)?.let { fg ->
+                // Expand adaptive safe-zone foreground slightly so the dual-card emblem fills the badge crisply
+                val inset = -(sizePx * 0.16f).toInt()
+                fg.setBounds(inset, inset, sizePx - inset, sizePx - inset)
+                fg.draw(canvas)
+            }
+            out
+        }.getOrNull()
+        if (bmp != null) {
+            cachedAppBadgeBitmap = bmp
+        }
+        return bmp
+    }
+
     private fun computeProgressPercent(target: NextOrCurrentCourse): Int {
-        if (!target.isOngoing) return 5
+        if (!target.isOngoing) {
+            return if (target.minutesUntilBoundary <= 15) 22 else 14
+        }
         val now = LocalDateTime.now()
         val start = runCatching { LocalTime.parse(target.course.startTime.trim()) }.getOrNull() ?: return 50
         val end = runCatching { LocalTime.parse(target.course.endTime.trim()) }.getOrNull() ?: return 50
