@@ -79,6 +79,7 @@ fun CountdownsScreen(
     onBack: () -> Unit
 ) {
     var activeTab by remember { mutableStateOf(CountdownTab.ALL) }
+    var showCreateTypeChooser by remember { mutableStateOf(false) }
     var editingItem by remember { mutableStateOf<CountdownItem?>(null) }
     var isCreatingCountdown by remember { mutableStateOf(false) }
     var editingSchedule by remember { mutableStateOf<CustomScheduleItem?>(null) }
@@ -109,28 +110,7 @@ fun CountdownsScreen(
         onBack = onBack,
         trailing = { sb ->
             GlassCircleButton(
-                onClick = {
-                    if (activeTab == CountdownTab.SCHEDULES) {
-                        isCreatingSchedule = true
-                        editingSchedule = CustomScheduleItem(
-                            id = System.currentTimeMillis(),
-                            title = "",
-                            date = today.toString(),
-                            allDay = false,
-                            time = "19:00",
-                            place = "",
-                            tag = "学业"
-                        )
-                    } else {
-                        isCreatingCountdown = true
-                        editingItem = CountdownItem(
-                            id = System.currentTimeMillis(),
-                            title = "",
-                            targetDate = today.plusDays(14).toString(),
-                            tag = "考试"
-                        )
-                    }
-                },
+                onClick = { showCreateTypeChooser = true },
                 backdrop = sb,
                 glassLevel = effectiveGlass,
                 themeMode = preferences.themeMode,
@@ -168,39 +148,13 @@ fun CountdownsScreen(
 
             if (activeTab == CountdownTab.ALL || activeTab == CountdownTab.SCHEDULES) {
                 item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "自定义日程 · 同步显示到校历与小组件",
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Text(
-                            text = "+ 添加日程",
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = scheduleGreen,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable {
-                                    isCreatingSchedule = true
-                                    editingSchedule = CustomScheduleItem(
-                                        id = System.currentTimeMillis(),
-                                        title = "",
-                                        date = today.toString(),
-                                        allDay = false,
-                                        time = "19:00",
-                                        place = "",
-                                        tag = "学业"
-                                    )
-                                }
-                                .padding(horizontal = 6.dp, vertical = 2.dp)
-                        )
-                    }
+                    Text(
+                        text = "自定义日程 · 同步显示到校历与小组件",
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
                 }
 
                 if (sortedSchedules.isEmpty()) {
@@ -212,7 +166,7 @@ fun CountdownsScreen(
                                 .padding(16.dp)
                         ) {
                             Text(
-                                text = "还没有自定义日程，点右上角「+ 添加日程」即可记录并同步到桌面小组件",
+                                text = "还没有自定义日程，点右上角「+」选择「新建日程」即可记录并同步到桌面小组件",
                                 fontSize = 13.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -292,36 +246,13 @@ fun CountdownsScreen(
 
             if (activeTab == CountdownTab.ALL || activeTab == CountdownTab.COUNTDOWNS) {
                 item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "重要倒计时",
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Text(
-                            text = "+ 添加倒计时",
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable {
-                                    isCreatingCountdown = true
-                                    editingItem = CountdownItem(
-                                        id = System.currentTimeMillis(),
-                                        title = "",
-                                        targetDate = today.plusDays(14).toString(),
-                                        tag = "考试"
-                                    )
-                                }
-                                .padding(horizontal = 6.dp, vertical = 2.dp)
-                        )
-                    }
+                    Text(
+                        text = "重要倒计时",
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 6.dp)
+                    )
                 }
 
                 if (sortedCountdowns.isEmpty()) {
@@ -409,6 +340,127 @@ fun CountdownsScreen(
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+
+    if (showCreateTypeChooser) {
+        AhmuFrostedBottomSheet(
+            isDark = isDark,
+            onDismiss = { showCreateTypeChooser = false }
+        ) { dismissAnimated ->
+            SheetHighlightPill(text = "添加新项目", isDark = isDark)
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(
+                text = "想要新建哪一种？",
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(modifier = Modifier.height(14.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .softCardSurface(cornerRadius = 18.dp, isDark = isDark)
+                        .border(
+                            width = 1.dp,
+                            color = scheduleGreen.copy(alpha = 0.35f),
+                            shape = RoundedCornerShape(18.dp)
+                        )
+                        .clickable {
+                            dismissAnimated()
+                            isCreatingSchedule = true
+                            editingSchedule = CustomScheduleItem(
+                                id = System.currentTimeMillis(),
+                                title = "",
+                                date = today.toString(),
+                                allDay = false,
+                                time = "19:00",
+                                place = "",
+                                tag = "学业"
+                            )
+                        }
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(10.dp)
+                            .clip(CircleShape)
+                            .background(scheduleGreen)
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "新建日程",
+                            fontSize = 15.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "记下值班、实验、会议等具体时间，同步到校历与小组件",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Icon(
+                        imageVector = AhmuIcons.ChevronRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .softCardSurface(cornerRadius = 18.dp, isDark = isDark)
+                        .border(
+                            width = 1.dp,
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.28f),
+                            shape = RoundedCornerShape(18.dp)
+                        )
+                        .clickable {
+                            dismissAnimated()
+                            isCreatingCountdown = true
+                            editingItem = CountdownItem(
+                                id = System.currentTimeMillis(),
+                                title = "",
+                                targetDate = today.plusDays(14).toString(),
+                                tag = "考试"
+                            )
+                        }
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(10.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary)
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "新建倒计时",
+                            fontSize = 15.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "设置考试、放假或重要目标日期，直观显示剩余天数",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Icon(
+                        imageVector = AhmuIcons.ChevronRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }

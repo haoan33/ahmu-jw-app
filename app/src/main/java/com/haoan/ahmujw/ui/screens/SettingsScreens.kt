@@ -2017,14 +2017,38 @@ fun ElectiveStatusScreen(
             ) {
                 if (status == null) {
                     Text(
-                        text = "请先登录后查询当前选课轮次状态。",
+                        text = "连接电脑版教务后即可查询当前选课轮次状态（不影响课表和成绩）。",
                         fontSize = 14.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Button(onClick = onOpenLogin) {
-                        Text("统一身份认证登录")
+                        Text("连接电脑版教务")
                     }
                 } else {
+                    if (preferences.jwglSessionExpired) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.08f))
+                                .clickable(onClick = onOpenLogin)
+                                .padding(horizontal = 12.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "当前展示的是上次缓存，点此重新连接获取最新选课状态",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                text = "重新连接",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
                     Text(
                         text = if (status.isOpen) "选课系统开放啦，准备冲！" else "还没到选课时间，安心摸鱼～",
                         fontSize = 18.sp,

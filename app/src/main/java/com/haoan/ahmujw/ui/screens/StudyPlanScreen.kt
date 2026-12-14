@@ -126,18 +126,46 @@ fun StudyPlanScreen(
                                 verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
                                 Text(
-                                    text = "登录后即可同步培养计划，离毕业还差多少学分一目了然 ✨",
+                                    text = "连接电脑版教务后即可同步培养计划，离毕业还差多少学分一目了然 ✨（不影响平时课表和成绩）",
                                     fontSize = 14.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Button(onClick = onOpenLogin) {
-                                    Text("统一身份认证登录")
+                                    Text("连接电脑版教务")
                                 }
                             }
                         }
                     }
                 }
             } else {
+                if (preferences.jwglSessionExpired) {
+                    item {
+                        Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .softCardSurface(cornerRadius = 18.dp, isDark = isDark)
+                                    .clickable(onClick = onOpenLogin)
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Text(
+                                    text = "电脑版教务连接已断开（不影响课表和成绩），如需更新培养计划请点此重新验证",
+                                    fontSize = 12.5.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    text = "重新连接",
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = AhmuColors.AccentBlue
+                                )
+                            }
+                        }
+                    }
+                }
                 // Plan vs Completion switch
                 item {
                     Row(

@@ -46,10 +46,14 @@ class SilentAuthRefresher(
     private val singleFlightMutex = Mutex()
 
     @Volatile
-    private var lastNeedsLoginAtMs: Long = 0L
+    private var lastJwwxNeedsLoginAtMs: Long = 0L
+
+    @Volatile
+    private var lastJwglNeedsLoginAtMs: Long = 0L
 
     fun resetNeedsLoginCooldown() {
-        lastNeedsLoginAtMs = 0L
+        lastJwwxNeedsLoginAtMs = 0L
+        lastJwglNeedsLoginAtMs = 0L
     }
 
     suspend fun clearWebViewSessionData() {
@@ -66,7 +70,11 @@ class SilentAuthRefresher(
 
     suspend fun refresh(target: RefreshTarget): SilentRefreshOutcome = singleFlightMutex.withLock {
         val now = System.currentTimeMillis()
-        if (lastNeedsLoginAtMs > 0L && (now - lastNeedsLoginAtMs) < NEEDS_LOGIN_COOLDOWN_MS) {
+        val lastAt = when (target) {
+            RefreshTarget.JWWX -> lastJwwxNeedsLoginAtMs
+            RefreshTarget.JWGL -> lastJwglNeedsLoginAtMs
+        }
+        if (lastAt > 0L && (now - lastAt) < NEEDS_LOGIN_COOLDOWN_MS) {
             return@withLock SilentRefreshOutcome.NEEDS_USER_LOGIN
         }
 
@@ -76,8 +84,19 @@ class SilentAuthRefresher(
         }
 
         when (outcome) {
-            SilentRefreshOutcome.REFRESHED -> lastNeedsLoginAtMs = 0L
-            SilentRefreshOutcome.NEEDS_USER_LOGIN -> lastNeedsLoginAtMs = System.currentTimeMillis()
+            SilentRefreshOutcome.REFRESHED -> {
+                when (target) {
+                    RefreshTarget.JWWX -> lastJwwxNeedsLoginAtMs = 0L
+                    RefreshTarget.JWGL -> lastJwglNeedsLoginAtMs = 0L
+                }
+            }
+            SilentRefreshOutcome.NEEDS_USER_LOGIN -> {
+                val ts = System.currentTimeMillis()
+                when (target) {
+                    RefreshTarget.JWWX -> lastJwwxNeedsLoginAtMs = ts
+                    RefreshTarget.JWGL -> lastJwglNeedsLoginAtMs = ts
+                }
+            }
             SilentRefreshOutcome.FAILED -> Unit
         }
         outcome
@@ -130,16 +149,16 @@ class SilentAuthRefresher(
     }
 
     private suspend fun refreshJwwxWithFallback(): SilentRefreshOutcome {
-        // Primary path: reuse the unified WebVPN + CAS/Keycloak session, then decode the OIDC callback
-        // directly to `http://jwwx.ahmu.edu.cn/...` (no VPN for jwwx!).
-        val primary = captureJwwxSecretKey(startUrl = AuthFlowRules.JWWX_OIDC_WEBVPN_URL)
+        // Primary path: direct AHMU Unified Identity Auth (Keycloak + CAS) — durable long-lived
+        // session without relying on short-lived WebVPN tickets.
+        val primary = captureJwwxSecretKey(startUrl = AuthFlowRules.JWWX_OIDC_DIRECT_URL)
         if (primary is HeadlessResult.Success) {
             return exchangeAndPersistJwwx(primary.data)
         }
 
-        // Secondary fallback: in case an existing installation still holds a valid direct `sso.ahmu.edu.cn`
-        // CAS cookie before the user has signed in through the unified WebVPN entry.
-        val fallback = captureJwwxSecretKey(startUrl = AuthFlowRules.JWWX_OIDC_DIRECT_URL)
+        // Secondary fallback: if the user signed in via WebVPN (e.g. from StudyPlan/Elective)
+        // and WebVPN happens to hold an active session, try the WebVPN-proxied OIDC path too.
+        val fallback = captureJwwxSecretKey(startUrl = AuthFlowRules.JWWX_OIDC_WEBVPN_URL)
         return when (fallback) {
             is HeadlessResult.Success -> exchangeAndPersistJwwx(fallback.data)
             HeadlessResult.NeedsUserLogin -> SilentRefreshOutcome.NEEDS_USER_LOGIN
@@ -343,12 +362,19 @@ class SilentAuthRefresher(
 internal fun collectAuthCookies(): List<StoredCookie> {
     val cm = CookieManager.getInstance()
     cm.flush()
-    val urls = listOf(
-        "https://webvpn.ahmu.edu.cn/",
-        "https://jwgl.ahmu.edu.cn/"
+    val jwglWebVpnBasePath = Uri.parse(AuthFlowRules.JWGL_HOME_WEBVPN_URL).path
+        ?.substringBeforeLast('/')
+        ?.let { "$it/" }
+        ?: "/"
+    val targets = listOf(
+        "https://webvpn.ahmu.edu.cn/" to "/",
+        AuthFlowRules.JWGL_HOME_WEBVPN_URL to jwglWebVpnBasePath,
+        "https://jwgl.ahmu.edu.cn/" to "/",
+        "https://jwgl.ahmu.edu.cn/eams/homeExt.action" to "/eams/"
     )
+    val seen = HashSet<Triple<String, String, String>>()
     val out = mutableListOf<StoredCookie>()
-    for (u in urls) {
+    for ((u, cookiePath) in targets) {
         val host = Uri.parse(u).host ?: continue
         val raw = cm.getCookie(u) ?: continue
         raw.split(';').forEach { pair ->
@@ -356,8 +382,8 @@ internal fun collectAuthCookies(): List<StoredCookie> {
             if (idx > 0) {
                 val name = pair.substring(0, idx).trim()
                 val value = pair.substring(idx + 1).trim()
-                if (name.isNotEmpty()) {
-                    out.add(StoredCookie(name = name, value = value, domain = host))
+                if (name.isNotEmpty() && seen.add(Triple(host, name, value))) {
+                    out.add(StoredCookie(name = name, value = value, domain = host, path = cookiePath))
                 }
             }
         }

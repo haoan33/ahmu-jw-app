@@ -67,6 +67,7 @@ data class AppPreferences(
     val activeCampusId: String = "41",
     val useWebVpn: Boolean = true,
     val sessionExpired: Boolean = false,
+    val jwglSessionExpired: Boolean = false,
     val lastSyncEpochMs: Long = 0L,
     val customBellPeriods: List<BellPeriod> = emptyList(),
     val useCustomBg: Boolean = false,
@@ -138,6 +139,7 @@ class EncryptedSessionStore(
             activeCampusId = prefs[KEY_CAMPUS_ID] ?: "41",
             useWebVpn = prefs[KEY_USE_WEBVPN] ?: true,
             sessionExpired = prefs[KEY_SESSION_EXPIRED] ?: false,
+            jwglSessionExpired = prefs[KEY_JWGL_SESSION_EXPIRED] ?: false,
             lastSyncEpochMs = prefs[KEY_LAST_SYNC_MS] ?: 0L,
             customBellPeriods = customBells,
             useCustomBg = useCustomBg,
@@ -183,7 +185,7 @@ class EncryptedSessionStore(
         context.ahmuPrefsDataStore.edit { prefs ->
             prefs[KEY_JWGL_SESSION_ENC] = encrypted
             prefs[KEY_USE_WEBVPN] = true
-            prefs[KEY_SESSION_EXPIRED] = false
+            prefs[KEY_JWGL_SESSION_EXPIRED] = false
         }
     }
 
@@ -196,6 +198,10 @@ class EncryptedSessionStore(
 
     suspend fun markSessionExpired(expired: Boolean) {
         context.ahmuPrefsDataStore.edit { prefs -> prefs[KEY_SESSION_EXPIRED] = expired }
+    }
+
+    suspend fun markJwglSessionExpired(expired: Boolean) {
+        context.ahmuPrefsDataStore.edit { prefs -> prefs[KEY_JWGL_SESSION_EXPIRED] = expired }
     }
 
     suspend fun updateLastSyncTime(epochMs: Long) {
@@ -307,6 +313,7 @@ class EncryptedSessionStore(
             prefs.remove(KEY_USER_CODE)
             prefs.remove(KEY_USER_DEPART)
             prefs[KEY_SESSION_EXPIRED] = false
+            prefs[KEY_JWGL_SESSION_EXPIRED] = false
         }
     }
 
@@ -324,6 +331,7 @@ class EncryptedSessionStore(
         val KEY_CAMPUS_ID = stringPreferencesKey("active_campus_id")
         val KEY_USE_WEBVPN = booleanPreferencesKey("use_webvpn")
         val KEY_SESSION_EXPIRED = booleanPreferencesKey("session_expired")
+        val KEY_JWGL_SESSION_EXPIRED = booleanPreferencesKey("jwgl_session_expired")
         val KEY_LAST_SYNC_MS = longPreferencesKey("last_sync_epoch_ms")
         val KEY_CUSTOM_BELLS = stringPreferencesKey("custom_bell_periods")
         val KEY_BG_URI = stringPreferencesKey("custom_bg_uri")

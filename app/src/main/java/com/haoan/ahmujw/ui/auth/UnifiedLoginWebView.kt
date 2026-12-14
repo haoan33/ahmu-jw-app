@@ -52,7 +52,13 @@ import com.haoan.ahmujw.core.storage.StoredCookie
 import com.haoan.ahmujw.ui.components.AhmuIcons
 import kotlinx.coroutines.delay
 
+enum class LoginMode {
+    PRIMARY_MOBILE,
+    WEBVPN_JWGL
+}
+
 private enum class UnifiedLoginStage {
+    DIRECT_CAS_JWWX,
     WAITING_CAS_LOGIN,
     RELAY_JWGL,
     RELAY_JWWX,
@@ -60,27 +66,34 @@ private enum class UnifiedLoginStage {
 }
 
 /**
- * Single-entry Unified Identity Authentication WebView.
- *
- * The user signs into AHMU Unified Identity Authentication (`webvpn.ahmu.edu.cn` -> proxied CAS)
- * only ONCE. Immediately upon success, the same WebView seamlessly relays through:
- * 1) Desktop `jwgl` (always via WebVPN) to capture cookies for study plan, school calendar & elective.
- * 2) Mobile `jwwx` OIDC (unwrapped to direct `http://jwwx.ahmu.edu.cn/...`, never via VPN) to capture
- *    `secretKey` for timetable, grades, exams & empty rooms.
+ * In-app WebView bridge for AHMU Unified Identity Authentication:
+ * - [LoginMode.PRIMARY_MOBILE]: Direct AHMU Unified Auth (`identity.ahmu.edu.cn` -> `sso.ahmu.edu.cn`)
+ *   for durable mobile `jwwx` login (timetable, grades, exams, empty rooms) and long-lived background renewal.
+ * - [LoginMode.WEBVPN_JWGL]: WebVPN-routed desktop `jwgl` login (`webvpn.ahmu.edu.cn` -> proxied `jwgl`)
+ *   used on-demand for study plan, school calendar, and elective status.
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun UnifiedLoginWebView(
+    mode: LoginMode = LoginMode.PRIMARY_MOBILE,
+    hasJwwxSession: Boolean = false,
     onJwwxSecretKeyCaptured: (String) -> Unit,
     onJwglCookiesCaptured: (List<StoredCookie>) -> Unit,
     onAllCompleted: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    var pageTitle by remember { mutableStateOf("统一身份认证登录") }
+    var pageTitle by remember {
+        mutableStateOf(if (mode == LoginMode.WEBVPN_JWGL) "连接电脑版教务" else "统一身份认证登录")
+    }
     var isLoading by remember { mutableStateOf(true) }
-    var stage by remember { mutableStateOf(UnifiedLoginStage.WAITING_CAS_LOGIN) }
-    var jwglCaptured by remember { mutableStateOf(false) }
-    var jwwxCaptured by remember { mutableStateOf(false) }
+    var stage by remember(mode) {
+        mutableStateOf(
+            if (mode == LoginMode.PRIMARY_MOBILE) UnifiedLoginStage.DIRECT_CAS_JWWX
+            else UnifiedLoginStage.WAITING_CAS_LOGIN
+        )
+    }
+    var jwglCaptured by remember(mode) { mutableStateOf(false) }
+    var jwwxCaptured by remember(mode) { mutableStateOf(hasJwwxSession && mode == LoginMode.WEBVPN_JWGL) }
     var allowSkip by remember { mutableStateOf(false) }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
 
@@ -88,12 +101,24 @@ fun UnifiedLoginWebView(
     LaunchedEffect(stage) {
         if (stage == UnifiedLoginStage.RELAY_JWGL) {
             allowSkip = false
-            delay(10_000L)
+            delay(6_000L)
+            if (stage == UnifiedLoginStage.RELAY_JWGL && !jwglCaptured && hasJwwxSession) {
+                allowSkip = true
+            }
+            delay(4_000L)
             if (stage == UnifiedLoginStage.RELAY_JWGL && !jwglCaptured) {
-                stage = UnifiedLoginStage.RELAY_JWWX
-                webViewRef?.apply {
-                    settings.userAgentString = AuthFlowRules.MOBILE_SAFARI_UA
-                    loadUrl(AuthFlowRules.JWWX_OIDC_WEBVPN_URL)
+                if (hasJwwxSession) {
+                    val partialCookies = collectAuthCookies()
+                    if (partialCookies.isNotEmpty()) {
+                        onJwglCookiesCaptured(partialCookies)
+                    }
+                    onAllCompleted()
+                } else {
+                    stage = UnifiedLoginStage.RELAY_JWWX
+                    webViewRef?.apply {
+                        settings.userAgentString = AuthFlowRules.MOBILE_SAFARI_UA
+                        loadUrl(AuthFlowRules.JWWX_OIDC_WEBVPN_URL)
+                    }
                 }
             }
         } else if (stage == UnifiedLoginStage.RELAY_JWWX) {
@@ -147,9 +172,9 @@ fun UnifiedLoginWebView(
                     maxLines = 1,
                     modifier = Modifier.weight(1f)
                 )
-                if (allowSkip && (jwglCaptured || jwwxCaptured)) {
+                if (allowSkip && (jwglCaptured || jwwxCaptured || hasJwwxSession)) {
                     Text(
-                        text = "先进入首页",
+                        text = if (mode == LoginMode.WEBVPN_JWGL) "先返回" else "先进入首页",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.primary,
@@ -263,11 +288,11 @@ fun UnifiedLoginWebView(
                                         return
                                     }
 
-                                    // 4. Landed on WebVPN portal home -> start automatic dual-system relay
-                                    if (AuthFlowRules.isWebVpnPortalHomeUrl(currentUrl)) {
+                                    // 4. Landed on WebVPN portal home -> start automatic desktop/mobile relay
+                                    if (mode == LoginMode.WEBVPN_JWGL && AuthFlowRules.isWebVpnPortalHomeUrl(currentUrl)) {
                                         if (!jwglCaptured) {
                                             startJwglRelay(w)
-                                        } else if (!jwwxCaptured) {
+                                        } else if (!hasJwwxSession && !jwwxCaptured) {
                                             startJwwxRelay(w)
                                         }
                                         return
@@ -283,16 +308,16 @@ fun UnifiedLoginWebView(
                                         return
                                     }
 
-                                    // 6. Desktop jwgl home reached -> capture cookies & immediately relay to jwwx
-                                    if (!jwglCaptured && AuthFlowRules.isJwglHomeUrl(currentUrl)) {
+                                    // 6. Desktop jwgl home reached -> capture cookies & complete (or relay jwwx if missing)
+                                    if (mode == LoginMode.WEBVPN_JWGL && !jwglCaptured && AuthFlowRules.isJwglHomeUrl(currentUrl)) {
                                         val cookies = collectAuthCookies()
                                         if (cookies.isNotEmpty()) {
                                             jwglCaptured = true
                                             onJwglCookiesCaptured(cookies)
-                                            if (!jwwxCaptured) {
-                                                startJwwxRelay(w)
-                                            } else {
+                                            if (hasJwwxSession || jwwxCaptured) {
                                                 onAllCompleted()
+                                            } else {
+                                                startJwwxRelay(w)
                                             }
                                         }
                                         return
@@ -310,7 +335,10 @@ fun UnifiedLoginWebView(
                                     }
                                 }
                             }
-                            loadUrl(AuthFlowRules.WEBVPN_ENTRY_URL)
+                            loadUrl(
+                                if (mode == LoginMode.PRIMARY_MOBILE) AuthFlowRules.JWWX_OIDC_DIRECT_URL
+                                else AuthFlowRules.WEBVPN_ENTRY_URL
+                            )
                         }
                     }
                 )

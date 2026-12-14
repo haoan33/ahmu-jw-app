@@ -272,13 +272,14 @@ class AcademicRepository(
         if (sessionStore.loadJwglSession() == null) {
             val refresher = silentReauth
             if (refresher == null) {
-                return SyncOutcome.AuthExpired("请先登录统一身份认证")
+                sessionStore.markJwglSessionExpired(true)
+                return SyncOutcome.AuthExpired("请先连接电脑版教务")
             }
             when (refresher(RefreshTarget.JWGL)) {
                 SilentRefreshOutcome.REFRESHED -> Unit
                 SilentRefreshOutcome.NEEDS_USER_LOGIN -> {
-                    sessionStore.markSessionExpired(true)
-                    return SyncOutcome.AuthExpired("登录已过期，请重新登录")
+                    sessionStore.markJwglSessionExpired(true)
+                    return SyncOutcome.AuthExpired("电脑版教务连接已过期，请重新验证")
                 }
                 SilentRefreshOutcome.FAILED -> {
                     return SyncOutcome.NetworkFailure("网络连接不佳，稍后会自动重试")
@@ -287,27 +288,31 @@ class AcademicRepository(
         }
 
         return try {
-            block()
+            val outcome = block()
+            sessionStore.markJwglSessionExpired(false)
+            outcome
         } catch (e: SessionExpiredException) {
             val refresher = silentReauth
             if (refresher == null) {
-                sessionStore.markSessionExpired(true)
-                return SyncOutcome.AuthExpired(e.message ?: "登录已过期")
+                sessionStore.markJwglSessionExpired(true)
+                return SyncOutcome.AuthExpired(e.message ?: "电脑版教务连接已过期")
             }
             when (refresher(RefreshTarget.JWGL)) {
                 SilentRefreshOutcome.REFRESHED -> {
                     try {
-                        block()
+                        val retryOutcome = block()
+                        sessionStore.markJwglSessionExpired(false)
+                        retryOutcome
                     } catch (retryErr: SessionExpiredException) {
-                        sessionStore.markSessionExpired(true)
-                        SyncOutcome.AuthExpired("登录已过期，请重新登录")
+                        sessionStore.markJwglSessionExpired(true)
+                        SyncOutcome.AuthExpired("电脑版教务连接已过期，请重新验证")
                     } catch (retryErr: Exception) {
                         SyncOutcome.NetworkFailure(retryErr.message ?: "网络异常")
                     }
                 }
                 SilentRefreshOutcome.NEEDS_USER_LOGIN -> {
-                    sessionStore.markSessionExpired(true)
-                    SyncOutcome.AuthExpired("登录已过期，请重新登录")
+                    sessionStore.markJwglSessionExpired(true)
+                    SyncOutcome.AuthExpired("电脑版教务连接已过期，请重新验证")
                 }
                 SilentRefreshOutcome.FAILED -> {
                     SyncOutcome.NetworkFailure("网络连接不佳，稍后会自动重试")

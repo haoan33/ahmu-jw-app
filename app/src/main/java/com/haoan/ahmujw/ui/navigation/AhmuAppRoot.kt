@@ -76,6 +76,7 @@ import androidx.core.view.WindowCompat
 import com.haoan.ahmujw.domain.model.CampusInfo
 import com.haoan.ahmujw.domain.model.GlassLevel
 import com.haoan.ahmujw.domain.schedule.ScheduleCalculator
+import com.haoan.ahmujw.ui.auth.LoginMode
 import com.haoan.ahmujw.ui.auth.UnifiedLoginWebView
 import com.haoan.ahmujw.ui.components.ahmuLiquidGlass
 import com.haoan.ahmujw.ui.components.isDarkPalette
@@ -174,7 +175,8 @@ fun AhmuAppRoot(
     val electiveStatus by viewModel.electiveStatus.collectAsState()
     val isStaleOver24h by viewModel.isStaleOver24h.collectAsState()
     val toastMessage by viewModel.toastMessage.collectAsState()
-    val showUnifiedLogin by viewModel.showUnifiedLogin.collectAsState()
+    val activeLoginMode by viewModel.activeLoginMode.collectAsState()
+    val showUnifiedLogin = activeLoginMode != null
 
     var activeTab by remember { mutableStateOf(externalTabRequest ?: MainTab.TODAY) }
     val subStack = remember { mutableStateListOf<SubNavEntry>() }
@@ -444,10 +446,10 @@ fun AhmuAppRoot(
                             hasWallpaperOnPage = hasWallpaperOnPage,
                             preferLightHeaderInk = preferLightHeaderInk,
                             hiddenSourceRoute = hiddenSourceRoute,
-                            onEnsureCalendarLoaded = viewModel::onEnterSchoolCalendar,
+                            onEnsureCalendarLoaded = viewModel::onEnsureTodayCalendarLoaded,
                             onNavigateTab = { activeTab = it },
                             onNavigateSubWithBounds = { route, bounds, content -> openSub(route, bounds, 22f, content) },
-                            onReloginClick = viewModel::openLogin
+                            onReloginClick = { viewModel.openLogin(LoginMode.PRIMARY_MOBILE) }
                         )
                         MainTab.SCHEDULE -> ScheduleScreen(
                             preferences = preferences,
@@ -486,7 +488,7 @@ fun AhmuAppRoot(
                             preferLightHeaderInk = preferLightHeaderInk,
                             hiddenSourceRoute = hiddenSourceRoute,
                             onNavigateSubWithBounds = { route, bounds, cornerDp, content -> openSub(route, bounds, cornerDp, content) },
-                            onOpenLogin = viewModel::openLogin,
+                            onOpenLogin = { viewModel.openLogin(LoginMode.PRIMARY_MOBILE) },
                             onLogout = viewModel::logout
                         )
                     }
@@ -654,7 +656,7 @@ fun AhmuAppRoot(
                                 backdrop = bgBackdrop,
                                 effectiveGlass = effectiveGlass,
                                 onEnterScreen = viewModel::onEnterStudyPlan,
-                                onOpenLogin = viewModel::openLogin,
+                                onOpenLogin = { viewModel.openLogin(LoginMode.WEBVPN_JWGL) },
                                 onBack = closeTopSub
                             )
                             SubRoute.EXAMS_CALENDAR -> ExamsAndCalendarScreen(
@@ -664,7 +666,7 @@ fun AhmuAppRoot(
                                 backdrop = bgBackdrop,
                                 effectiveGlass = effectiveGlass,
                                 onEnterScreen = viewModel::onEnterExamsAndCalendar,
-                                onOpenLogin = viewModel::openLogin,
+                                onOpenLogin = { viewModel.openLogin(LoginMode.PRIMARY_MOBILE) },
                                 onBack = closeTopSub
                             )
                             SubRoute.CALENDAR -> SchoolCalendarScreen(
@@ -678,7 +680,7 @@ fun AhmuAppRoot(
                                 onEnterScreen = viewModel::onEnterSchoolCalendar,
                                 onSelectCalendarMonth = viewModel::syncCalendarMonth,
                                 onSaveCustomSchedules = viewModel::saveCustomSchedules,
-                                onOpenLogin = viewModel::openLogin,
+                                onOpenLogin = { viewModel.openLogin(LoginMode.WEBVPN_JWGL) },
                                 onBack = closeTopSub
                             )
                             SubRoute.COUNTDOWNS -> CountdownsScreen(
@@ -695,7 +697,7 @@ fun AhmuAppRoot(
                                 backdrop = bgBackdrop,
                                 effectiveGlass = effectiveGlass,
                                 onEnterScreen = viewModel::onEnterElective,
-                                onOpenLogin = viewModel::openLogin,
+                                onOpenLogin = { viewModel.openLogin(LoginMode.WEBVPN_JWGL) },
                                 onBack = closeTopSub
                             )
                             SubRoute.SETTINGS -> SettingsHomeScreen(
@@ -972,10 +974,12 @@ fun AhmuAppRoot(
             )
         }
 
-        // 6. Unified Identity Authentication WebView Overlay (single one-stop entry)
-        if (showUnifiedLogin) {
+        // 6. Unified Identity Authentication WebView Overlay
+        activeLoginMode?.let { mode ->
             BackHandler { viewModel.closeLogin() }
             UnifiedLoginWebView(
+                mode = mode,
+                hasJwwxSession = preferences.userDisplayName.isNotBlank() && !preferences.sessionExpired,
                 onJwwxSecretKeyCaptured = viewModel::handleJwwxSecretKey,
                 onJwglCookiesCaptured = viewModel::handleJwglCookies,
                 onAllCompleted = viewModel::handleUnifiedLoginCompleted,

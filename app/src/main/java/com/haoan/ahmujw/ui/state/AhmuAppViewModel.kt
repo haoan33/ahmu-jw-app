@@ -40,6 +40,7 @@ import com.haoan.ahmujw.domain.model.SemesterInfo
 import com.haoan.ahmujw.domain.model.ThemeMode
 import com.haoan.ahmujw.domain.model.WidgetStyleConfig
 import com.haoan.ahmujw.domain.schedule.ScheduleCalculator
+import com.haoan.ahmujw.ui.auth.LoginMode
 import com.haoan.ahmujw.ui.auth.SilentAuthRefresher
 import com.haoan.ahmujw.ui.notification.ClassReminderScheduler
 import com.haoan.ahmujw.ui.notification.LiveClassNotificationManager
@@ -212,8 +213,8 @@ class AhmuAppViewModel(application: Application) : AndroidViewModel(application)
     private val _toastMessage = MutableStateFlow<String?>(null)
     val toastMessage: StateFlow<String?> = _toastMessage.asStateFlow()
 
-    private val _showUnifiedLogin = MutableStateFlow(false)
-    val showUnifiedLogin: StateFlow<Boolean> = _showUnifiedLogin.asStateFlow()
+    private val _activeLoginMode = MutableStateFlow<LoginMode?>(null)
+    val activeLoginMode: StateFlow<LoginMode?> = _activeLoginMode.asStateFlow()
 
     val isStaleOver24h: StateFlow<Boolean> = preferences.map { prefs ->
         prefs.lastSyncEpochMs > 0L && (System.currentTimeMillis() - prefs.lastSyncEpochMs) > 24L * 3600_000L
@@ -360,12 +361,31 @@ class AhmuAppViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    /**
+     * Called on TodayScreen. Never hits WebVPN (`jwgl`) on every tab switch so opening or switching
+     * back to Today never causes `sessionExpired` flips or banner flashes.
+     */
+    fun onEnsureTodayCalendarLoaded() {
+        val sem = currentSemester.value ?: return
+        syncCalendarMonth(java.time.YearMonth.now())
+        viewModelScope.launch {
+            if (schoolCalendar.value == null &&
+                sessionStore.loadJwglSession() != null &&
+                !preferences.value.jwglSessionExpired
+            ) {
+                repository.refreshSchoolCalendarSilent(sem.id)
+            }
+        }
+    }
+
     fun onEnterSchoolCalendar() {
         viewModelScope.launch {
             val sem = currentSemester.value
             sem?.id?.let { semId ->
-                repository.refreshSchoolCalendarSilent(semId)
                 repository.refreshExamTasksSilent(semId)
+                if (schoolCalendar.value == null || !preferences.value.jwglSessionExpired) {
+                    repository.refreshSchoolCalendarSilent(semId)
+                }
             }
             if (sem != null) {
                 syncCalendarMonth(java.time.YearMonth.now())
@@ -397,7 +417,7 @@ class AhmuAppViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             val outcome = repository.refreshStudyPlanSilent()
             if (outcome is SyncOutcome.AuthExpired && studyPlanBundle.value == null) {
-                _toastMessage.value = "请先登录统一身份认证以同步培养计划"
+                _toastMessage.value = "请先连接电脑版教务以同步培养计划"
             }
         }
     }
@@ -408,18 +428,18 @@ class AhmuAppViewModel(application: Application) : AndroidViewModel(application)
                 .onSuccess { _electiveStatus.value = it }
                 .onFailure { err ->
                     if (err is com.haoan.ahmujw.core.network.SessionExpiredException) {
-                        _toastMessage.value = "请先登录统一身份认证"
+                        _toastMessage.value = "请先连接电脑版教务"
                     }
                 }
         }
     }
 
-    fun openLogin() {
-        _showUnifiedLogin.value = true
+    fun openLogin(mode: LoginMode = LoginMode.PRIMARY_MOBILE) {
+        _activeLoginMode.value = mode
     }
 
     fun closeLogin() {
-        _showUnifiedLogin.value = false
+        _activeLoginMode.value = null
     }
 
     fun handleJwwxSecretKey(secretKey: String) {
@@ -446,8 +466,13 @@ class AhmuAppViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun handleUnifiedLoginCompleted() {
-        _showUnifiedLogin.value = false
-        _toastMessage.value = "登录成功，正在同步全部教务数据…"
+        val completedMode = _activeLoginMode.value
+        _activeLoginMode.value = null
+        _toastMessage.value = if (completedMode == LoginMode.WEBVPN_JWGL) {
+            "电脑版教务已连接，正在同步数据…"
+        } else {
+            "登录成功，正在同步课表和成绩…"
+        }
     }
 
     fun setThemeMode(mode: ThemeMode) { viewModelScope.launch { sessionStore.setThemeMode(mode) } }
