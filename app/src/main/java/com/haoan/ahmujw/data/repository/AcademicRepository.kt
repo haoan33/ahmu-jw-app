@@ -30,8 +30,10 @@ import com.haoan.ahmujw.domain.model.SemesterGradeGroup
 import com.haoan.ahmujw.domain.model.SemesterInfo
 import com.haoan.ahmujw.domain.model.StudyPlanGroup
 import com.haoan.ahmujw.domain.schedule.ScheduleCalculator
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -93,17 +95,17 @@ class AcademicRepository(
                     isCurrent = it.isCurrent
                 )
             }
-        }
+        }.flowOn(Dispatchers.Default)
 
     fun observeCoursesInRange(startDate: String, endDate: String): Flow<List<CourseScheduleItem>> =
         dao.observeCoursesInRange(startDate, endDate).map { rows ->
             rows.map { it.toDomain() }
-        }
+        }.flowOn(Dispatchers.Default)
 
     fun observeCoursesForSemester(semesterId: String): Flow<List<CourseScheduleItem>> =
         dao.observeCoursesForSemester(semesterId).map { rows ->
             rows.map { it.toDomain() }
-        }
+        }.flowOn(Dispatchers.Default)
 
     private fun CourseScheduleEntity.toDomain(): CourseScheduleItem = CourseScheduleItem(
         lessonId = lessonId,
@@ -170,7 +172,7 @@ class AcademicRepository(
                 totalGpa = first.totalGpa,
                 semesters = grouped
             )
-        }
+        }.flowOn(Dispatchers.Default)
 
     fun observeExamTasks(semesterId: String): Flow<List<ExamTaskItem>> =
         dao.observeExamTasks(semesterId).map { rows ->
@@ -190,7 +192,7 @@ class AcademicRepository(
                     finished = it.finished
                 )
             }
-        }
+        }.flowOn(Dispatchers.Default)
 
     fun observeCampuses(): Flow<List<CampusInfo>> =
         observeJsonDocument("campuses_buildings")
@@ -591,12 +593,12 @@ class AcademicRepository(
         dao.observeDocument(key).map { doc ->
             doc?.let { runCatching { json.decodeFromString<List<T>>(it.jsonPayload) }.getOrDefault(emptyList()) }
                 ?: emptyList()
-        }
+        }.flowOn(Dispatchers.Default)
 
     private inline fun <reified T> observeJsonDocumentNullable(key: String): Flow<T?> =
         dao.observeDocument(key).map { doc ->
             doc?.let { runCatching { json.decodeFromString<T>(it.jsonPayload) }.getOrNull() }
-        }
+        }.flowOn(Dispatchers.Default)
 
     private suspend inline fun <reified T> saveJsonDocument(key: String, data: T) {
         dao.upsertDocument(

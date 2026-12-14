@@ -57,6 +57,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -168,7 +169,8 @@ class AhmuAppViewModel(application: Application) : AndroidViewModel(application)
             ?.toSet()
             .orEmpty()
         GradeMetricsCalculator.computeMetrics(g, examCodes)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), GradeMetricsCalculator.computeMetrics(null))
+    }.flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), GradeMetricsCalculator.computeMetrics(null))
 
     val examTasks: StateFlow<List<ExamTaskItem>> = currentSemester.flatMapLatest { sem ->
         if (sem == null) flowOf(emptyList()) else repository.observeExamTasks(sem.id)

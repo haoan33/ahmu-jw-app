@@ -62,6 +62,8 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlinx.coroutines.delay
 
+private var studyPlanWarmedUp = false
+
 private fun formatSuggestedTerm(termIndex: Int): String {
     val gradeNames = listOf("大一", "大二", "大三", "大四", "大五")
     val yearIdx = ((termIndex - 1) / 2).coerceIn(0, gradeNames.lastIndex)
@@ -79,8 +81,17 @@ fun StudyPlanScreen(
     onOpenLogin: () -> Unit,
     onBack: () -> Unit
 ) {
+    var fullListReady by remember { mutableStateOf(studyPlanWarmedUp) }
+
     LaunchedEffect(Unit) {
-        delay(600L)
+        if (!fullListReady) {
+            delay(240L)
+            fullListReady = true
+            studyPlanWarmedUp = true
+            delay(360L)
+        } else {
+            delay(600L)
+        }
         onEnterScreen()
     }
 
@@ -239,7 +250,18 @@ fun StudyPlanScreen(
                     // stitching them into ONE seamless rounded card with hairline dividers (0dp gaps).
                     val surfaceBg = if (isDark) Color(0xFF141821) else Color.White
                     val borderCol = if (isDark) Color.White.copy(alpha = 0.07f) else Color(0xFF0F172A).copy(alpha = 0.06f)
+                    var coldBudget = if (fullListReady) Int.MAX_VALUE else 5
                     filteredGroups.forEach { group ->
+                        if (coldBudget <= 0) return@forEach
+                        val totalCourses = group.courses
+                        val visibleCourses = if (coldBudget >= totalCourses.size) {
+                            coldBudget -= totalCourses.size
+                            totalCourses
+                        } else {
+                            val slice = totalCourses.take(coldBudget)
+                            coldBudget = 0
+                            slice
+                        }
                         item(key = "hdr_${group.category}") {
                             Row(
                                 modifier = Modifier
@@ -263,13 +285,12 @@ fun StudyPlanScreen(
                                 }
                             }
                         }
-                        val courses = group.courses
                         itemsIndexed(
-                            items = courses,
+                            items = visibleCourses,
                             key = { idx, c -> "c_${group.category}_${c.courseCode}_$idx" }
                         ) { idx, course ->
                             val isFirst = idx == 0
-                            val isLast = idx == courses.lastIndex
+                            val isLast = idx == totalCourses.lastIndex
                             if (!isFirst && !isLast) {
                                 // Fast path for middle rows (majority of viewport): 0 clips, 0 nested Boxes, 1 draw pass
                                 Box(

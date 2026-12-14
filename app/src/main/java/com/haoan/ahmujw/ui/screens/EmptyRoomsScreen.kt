@@ -75,6 +75,8 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlinx.coroutines.delay
 import java.time.LocalDate
 
+private var emptyRoomsWarmedUp = false
+
 internal fun shortCampusName(raw: String): String {
     val trimmed = raw.trim()
     if (trimmed.contains("杏林路")) return "杏林路"
@@ -117,8 +119,17 @@ fun EmptyRoomsScreen(
     ) -> Unit,
     onBack: () -> Unit
 ) {
+    var fullListReady by remember { mutableStateOf(emptyRoomsWarmedUp) }
+
     LaunchedEffect(Unit) {
-        delay(600L)
+        if (!fullListReady) {
+            delay(240L)
+            fullListReady = true
+            emptyRoomsWarmedUp = true
+            delay(360L)
+        } else {
+            delay(600L)
+        }
         onEnterScreen()
     }
 
@@ -282,7 +293,8 @@ fun EmptyRoomsScreen(
                     }
                 }
             } else {
-                items(filteredRooms, key = { it.roomId.ifBlank { it.roomName } }) { room ->
+                val displayedRooms = if (fullListReady) filteredRooms else filteredRooms.take(5)
+                items(displayedRooms, key = { it.roomId.ifBlank { it.roomName } }) { room ->
                     Box(modifier = Modifier.padding(horizontal = 16.dp)) {
                         RoomOccupancyCard(
                             room = room,
