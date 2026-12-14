@@ -94,6 +94,8 @@ import com.haoan.ahmujw.ui.screens.SchoolCalendarScreen
 import com.haoan.ahmujw.ui.screens.SettingsBackgroundScreen
 import com.haoan.ahmujw.ui.screens.SettingsBellsScreen
 import com.haoan.ahmujw.ui.screens.SettingsHomeScreen
+import com.haoan.ahmujw.ui.screens.SettingsNotifWidgetScreen
+import com.haoan.ahmujw.ui.screens.SettingsWidgetStyleScreen
 import com.haoan.ahmujw.ui.screens.StudyPlanScreen
 import com.haoan.ahmujw.ui.screens.TodayScreen
 import com.haoan.ahmujw.ui.state.AhmuAppViewModel
