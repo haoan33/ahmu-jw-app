@@ -115,6 +115,7 @@ fun StudyPlanScreen(
     }
 
     val isDark = isDarkPalette(preferences.themeMode)
+    val dividerCol = MaterialTheme.colorScheme.outline
 
     SubpageScaffold(
         title = "培养计划",
@@ -238,7 +239,6 @@ fun StudyPlanScreen(
                     // stitching them into ONE seamless rounded card with hairline dividers (0dp gaps).
                     val surfaceBg = if (isDark) Color(0xFF141821) else Color.White
                     val borderCol = if (isDark) Color.White.copy(alpha = 0.07f) else Color(0xFF0F172A).copy(alpha = 0.06f)
-                    val dividerCol = MaterialTheme.colorScheme.outline
                     filteredGroups.forEach { group ->
                         item(key = "hdr_${group.category}") {
                             Row(
