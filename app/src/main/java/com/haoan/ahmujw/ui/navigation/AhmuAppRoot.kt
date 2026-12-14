@@ -72,7 +72,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -116,7 +115,6 @@ import com.kyant.backdrop.effects.colorControls
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.InnerShadow
-import com.kyant.backdrop.shadow.Shadow
 import kotlinx.coroutines.delay
 import java.time.LocalDate
 import kotlin.math.roundToInt
@@ -164,9 +162,10 @@ private fun computeSubBgProgress(t: Float, isClosing: Boolean, hasSourceProxy: B
     if (!hasSourceProxy) return 1f
     val elapsed = if (isClosing) (1f - t) else t
     return if (isClosing) {
-        FastOutSlowInEasing.transform((1f - (elapsed - 0.06f) / 0.28f).coerceIn(0f, 1f))
+        // Keep full-screen morph lightweight; dissolve into genuine Liquid Glass once card is compact
+        FastOutSlowInEasing.transform((1f - (elapsed - 0.22f) / 0.26f).coerceIn(0f, 1f))
     } else {
-        FastOutSlowInEasing.transform(((elapsed - 0.04f) / 0.28f).coerceIn(0f, 1f))
+        FastOutSlowInEasing.transform(((elapsed - 0.03f) / 0.22f).coerceIn(0f, 1f))
     }
 }
 
@@ -362,13 +361,16 @@ fun AhmuAppRoot(
         derivedStateOf {
             !showUnifiedLogin && (
                 subStack.isEmpty() ||
-                    computeMorphProgress(morphTime.value.coerceIn(0f, 1f), isSubClosing) < 0.99f
+                    computeMorphProgress(morphTime.value.coerceIn(0f, 1f), isSubClosing) < 0.70f
                 )
         }
     }
     val keepNavBackdropAttached by remember {
         derivedStateOf {
-            subStack.isEmpty() || morphTime.isRunning || isSubClosing
+            !showUnifiedLogin && (
+                subStack.isEmpty() ||
+                    computeMorphProgress(morphTime.value.coerceIn(0f, 1f), isSubClosing) < 0.70f
+                )
         }
     }
     val showScrim by remember {
@@ -381,8 +383,13 @@ fun AhmuAppRoot(
         derivedStateOf {
             val first = subStack.firstOrNull()
             if (first?.sourceContent == null || first.sourceBounds == null) return@derivedStateOf false
-            if (isSubClosing) return@derivedStateOf true
-            morphTime.value.coerceIn(0f, 1f) < 0.36f
+            val tNow = morphTime.value.coerceIn(0f, 1f)
+            if (isSubClosing) {
+                val elapsed = 1f - tNow
+                elapsed >= 0.20f
+            } else {
+                tNow < 0.28f
+            }
         }
     }
     val showSourceProxyLayer by remember {
@@ -392,16 +399,24 @@ fun AhmuAppRoot(
             val tNow = morphTime.value.coerceIn(0f, 1f)
             val elapsed = if (isSubClosing) (1f - tNow) else tNow
             val a = if (isSubClosing) {
-                ((elapsed - 0.16f) / 0.20f)
+                ((elapsed - 0.24f) / 0.22f)
             } else {
                 (1f - elapsed / 0.14f)
             }
             a > 0.005f
         }
     }
+    val showSubpageContentLayer by remember {
+        derivedStateOf {
+            if (subStack.isEmpty()) return@derivedStateOf false
+            if (!isSubClosing) return@derivedStateOf true
+            val elapsed = 1f - morphTime.value.coerceIn(0f, 1f)
+            elapsed < 0.24f
+        }
+    }
     val maxBgBlurDp = when (effectiveGlass) {
-        GlassLevel.FULL -> 22f
-        GlassLevel.MEDIUM -> 12f
+        GlassLevel.FULL -> 14f
+        GlassLevel.MEDIUM -> 9f
         GlassLevel.OFF -> 0f
     }
 
@@ -424,8 +439,12 @@ fun AhmuAppRoot(
                     .graphicsLayer {
                         if (maxBgBlurDp > 0f) {
                             val pNow = currentP()
-                            val blurPx = (maxBgBlurDp * pNow).dp.toPx()
-                            renderEffect = if (blurPx > 0.8f) {
+                            // Reach full background blur by 72% progress so the slow deceleration tail
+                            // reuses a cached BlurEffect RenderNode with 0 GPU blur recomputation.
+                            val blurFactor = (pNow / 0.72f).coerceIn(0f, 1f)
+                            val rawPx = (maxBgBlurDp * blurFactor).dp.toPx()
+                            val blurPx = ((rawPx / 1.5f).roundToInt() * 1.5f)
+                            renderEffect = if (blurPx > 1.2f) {
                                 BlurEffect(
                                     renderEffect = null,
                                     radiusX = blurPx,
@@ -908,7 +927,7 @@ fun AhmuAppRoot(
                                         backdrop = bgBackdrop,
                                         shape = {
                                             val pNow = currentP()
-                                            val cornerDp = lerp(startCornerDp, screenCornerDp, pNow)
+                                            val cornerDp = (lerp(startCornerDp, screenCornerDp, pNow) * 2f).roundToInt() / 2f
                                             RoundedCornerShape(cornerDp.dp)
                                         },
                                         effects = {
@@ -924,17 +943,7 @@ fun AhmuAppRoot(
                                             lens(refractionH.dp.toPx(), refractionAmt.dp.toPx(), depthEffect = true)
                                         },
                                         highlight = if (isCircleSource) ({ Highlight.Ambient }) else null,
-                                        shadow = {
-                                            Shadow(
-                                                radius = if (isCircleSource) 16.dp else if (isDark) 24.dp else 22.dp,
-                                                offset = DpOffset(0.dp, if (isCircleSource) 4.dp else 8.dp),
-                                                color = if (isDark) {
-                                                    Color.Black.copy(alpha = if (isCircleSource) 0.34f else 0.40f)
-                                                } else {
-                                                    Color(0xFF0F172A).copy(alpha = if (isCircleSource) 0.075f else 0.08f)
-                                                }
-                                            )
-                                        },
+                                        shadow = null,
                                         innerShadow = if (isCircleSource) ({ InnerShadow(radius = 3f.dp, alpha = 0.16f) }) else null,
                                         layerBlock = {
                                             val bgProgress = computeSubBgProgress(currentT(), isSubClosing, true)
@@ -1001,7 +1010,7 @@ fun AhmuAppRoot(
                                                 val sourceScale = minOf(curW / startW, curH / startH).coerceIn(1f, 2.2f)
                                                 val elapsed = if (isSubClosing) (1f - tNow) else tNow
                                                 val sourceAlpha = if (isSubClosing) {
-                                                    FastOutSlowInEasing.transform(((elapsed - 0.16f) / 0.20f).coerceIn(0f, 1f))
+                                                    FastOutSlowInEasing.transform(((elapsed - 0.24f) / 0.22f).coerceIn(0f, 1f))
                                                 } else {
                                                     1f - FastOutSlowInEasing.transform((elapsed / 0.14f).coerceIn(0f, 1f))
                                                 }
@@ -1016,38 +1025,41 @@ fun AhmuAppRoot(
                             }
 
                             // Layer 4: Subpage foreground content, fixed at full root size & GPU-scaled without relayout!
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .graphicsLayer {
-                                        val tNow = currentT()
-                                        val elapsed = if (isSubClosing) (1f - tNow) else tNow
-                                        val subpageAlpha = if (!hasSourceProxy) {
-                                            if (isSubClosing) (1f - elapsed / 0.24f).coerceIn(0f, 1f)
-                                            else ((elapsed - 0.04f) / 0.22f).coerceIn(0f, 1f)
-                                        } else if (isSubClosing) {
-                                            1f - FastOutSlowInEasing.transform((elapsed / 0.20f).coerceIn(0f, 1f))
-                                        } else {
-                                            FastOutSlowInEasing.transform(((elapsed - 0.10f) / 0.24f).coerceIn(0f, 1f))
-                                        }
-                                        alpha = subpageAlpha.coerceAtLeast(0.001f)
-                                    }
-                            ) {
+                            // Unmounted during the final 76% of close once faded out so GPU skips drawing the whole subpage.
+                            if (showSubpageContentLayer) {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .wrapContentSize(align = Alignment.TopCenter, unbounded = true)
-                                        .size(rootWDp, rootHDp)
                                         .graphicsLayer {
-                                            val pNow = currentP()
-                                            val curW = lerp(startW, rootW, pNow).coerceAtLeast(1f)
-                                            val contentScale = (curW / rootW).coerceIn(0.2f, 1f)
-                                            scaleX = contentScale
-                                            scaleY = contentScale
-                                            transformOrigin = TransformOrigin(0.5f, 0f)
+                                            val tNow = currentT()
+                                            val elapsed = if (isSubClosing) (1f - tNow) else tNow
+                                            val subpageAlpha = if (!hasSourceProxy) {
+                                                if (isSubClosing) (1f - elapsed / 0.22f).coerceIn(0f, 1f)
+                                                else ((elapsed - 0.03f) / 0.20f).coerceIn(0f, 1f)
+                                            } else if (isSubClosing) {
+                                                1f - FastOutSlowInEasing.transform((elapsed / 0.20f).coerceIn(0f, 1f))
+                                            } else {
+                                                FastOutSlowInEasing.transform(((elapsed - 0.08f) / 0.22f).coerceIn(0f, 1f))
+                                            }
+                                            alpha = if (isSubClosing) subpageAlpha else subpageAlpha.coerceAtLeast(0.001f)
                                         }
                                 ) {
-                                    subpageContent()
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .wrapContentSize(align = Alignment.TopCenter, unbounded = true)
+                                            .size(rootWDp, rootHDp)
+                                            .graphicsLayer {
+                                                val pNow = currentP()
+                                                val curW = lerp(startW, rootW, pNow).coerceAtLeast(1f)
+                                                val contentScale = (curW / rootW).coerceIn(0.2f, 1f)
+                                                scaleX = contentScale
+                                                scaleY = contentScale
+                                                transformOrigin = TransformOrigin(0.5f, 0f)
+                                            }
+                                    ) {
+                                        subpageContent()
+                                    }
                                 }
                             }
                         }
