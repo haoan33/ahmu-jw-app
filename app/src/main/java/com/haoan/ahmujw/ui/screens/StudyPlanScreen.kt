@@ -37,6 +37,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -234,6 +238,7 @@ fun StudyPlanScreen(
                     // stitching them into ONE seamless rounded card with hairline dividers (0dp gaps).
                     val surfaceBg = if (isDark) Color(0xFF141821) else Color.White
                     val borderCol = if (isDark) Color.White.copy(alpha = 0.07f) else Color(0xFF0F172A).copy(alpha = 0.06f)
+                    val dividerCol = MaterialTheme.colorScheme.outline
                     filteredGroups.forEach { group ->
                         item(key = "hdr_${group.category}") {
                             Row(
@@ -265,49 +270,76 @@ fun StudyPlanScreen(
                         ) { idx, course ->
                             val isFirst = idx == 0
                             val isLast = idx == courses.lastIndex
-                            val outerShape = when {
-                                isFirst && isLast -> RoundedCornerShape(22.dp)
-                                isFirst -> RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
-                                isLast -> RoundedCornerShape(bottomStart = 22.dp, bottomEnd = 22.dp)
-                                else -> RoundedCornerShape(0.dp)
-                            }
-                            val innerShape = when {
-                                isFirst && isLast -> RoundedCornerShape(21.dp)
-                                isFirst -> RoundedCornerShape(topStart = 21.dp, topEnd = 21.dp)
-                                isLast -> RoundedCornerShape(bottomStart = 21.dp, bottomEnd = 21.dp)
-                                else -> RoundedCornerShape(0.dp)
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(
-                                        start = 16.dp,
-                                        end = 16.dp,
-                                        bottom = if (isLast) 14.dp else 0.dp
-                                    )
-                                    .clip(outerShape)
-                                    .background(borderCol)
-                            ) {
-                                Column(
+                            if (!isFirst && !isLast) {
+                                // Fast path for middle rows (majority of viewport): 0 clips, 0 nested Boxes, 1 draw pass
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp)
+                                        .drawBehind {
+                                            val bPx = 1.dp.toPx()
+                                            drawRect(color = surfaceBg)
+                                            drawRect(color = borderCol, topLeft = Offset.Zero, size = Size(bPx, size.height))
+                                            drawRect(color = borderCol, topLeft = Offset(size.width - bPx, 0f), size = Size(bPx, size.height))
+                                            val padX = 16.dp.toPx() + bPx
+                                            drawLine(
+                                                color = dividerCol,
+                                                start = Offset(padX, 0.3.dp.toPx()),
+                                                end = Offset(size.width - padX, 0.3.dp.toPx()),
+                                                strokeWidth = 0.6.dp.toPx()
+                                            )
+                                        }
+                                        .padding(horizontal = 1.dp)
+                                ) {
+                                    StudyPlanCourseRow(course = course)
+                                }
+                            } else {
+                                val outerShape = when {
+                                    isFirst && isLast -> RoundedCornerShape(22.dp)
+                                    isFirst -> RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
+                                    else -> RoundedCornerShape(bottomStart = 22.dp, bottomEnd = 22.dp)
+                                }
+                                val innerShape = when {
+                                    isFirst && isLast -> RoundedCornerShape(21.dp)
+                                    isFirst -> RoundedCornerShape(topStart = 21.dp, topEnd = 21.dp)
+                                    else -> RoundedCornerShape(bottomStart = 21.dp, bottomEnd = 21.dp)
+                                }
+                                Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(
-                                            start = 1.dp,
-                                            end = 1.dp,
-                                            top = if (isFirst) 1.dp else 0.dp,
-                                            bottom = if (isLast) 1.dp else 0.dp
+                                            start = 16.dp,
+                                            end = 16.dp,
+                                            bottom = if (isLast) 14.dp else 0.dp
                                         )
-                                        .clip(innerShape)
-                                        .background(surfaceBg)
+                                        .clip(outerShape)
+                                        .background(borderCol)
                                 ) {
-                                    if (idx > 0) {
-                                        HorizontalDivider(
-                                            thickness = 0.6.dp,
-                                            color = MaterialTheme.colorScheme.outline,
-                                            modifier = Modifier.padding(horizontal = 16.dp)
-                                        )
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(
+                                                start = 1.dp,
+                                                end = 1.dp,
+                                                top = if (isFirst) 1.dp else 0.dp,
+                                                bottom = if (isLast) 1.dp else 0.dp
+                                            )
+                                            .clip(innerShape)
+                                            .background(surfaceBg)
+                                            .drawBehind {
+                                                if (idx > 0) {
+                                                    val padX = 16.dp.toPx()
+                                                    drawLine(
+                                                        color = dividerCol,
+                                                        start = Offset(padX, 0.3.dp.toPx()),
+                                                        end = Offset(size.width - padX, 0.3.dp.toPx()),
+                                                        strokeWidth = 0.6.dp.toPx()
+                                                    )
+                                                }
+                                            }
+                                    ) {
+                                        StudyPlanCourseRow(course = course)
                                     }
-                                    StudyPlanCourseRow(course = course)
                                 }
                             }
                         }
@@ -402,10 +434,13 @@ fun StudyPlanScreen(
 @Composable
 private fun StudyPlanCourseRow(course: StudyPlanCourse) {
     val isExam = course.examMode.contains("考试")
-    val termsLabel = course.suggestedTerms
-        .map { "${formatSuggestedTerm(it)}（第${it}学期）" }
-        .joinToString(" / ")
-        .ifBlank { "学期不限" }
+    val termsLabel = remember(course.courseCode, course.suggestedTerms) {
+        course.suggestedTerms
+            .map { "${formatSuggestedTerm(it)}（第${it}学期）" }
+            .joinToString(" / ")
+            .ifBlank { "学期不限" }
+    }
+    val reqBadgeBg = MaterialTheme.colorScheme.surfaceVariant
 
     Row(
         modifier = Modifier
@@ -433,32 +468,30 @@ private fun StudyPlanCourseRow(course: StudyPlanCourse) {
                 // User rule: 考试课 -> RED (#E11D48), 考查课/考察课 -> BLUE (#2563EB)
                 val badgeBg = if (isExam) Color(0x1AE11D48) else Color(0x1A2563EB)
                 val badgeFg = if (isExam) Color(0xFFE11D48) else AhmuColors.AccentBlue
-                Box(
+                Text(
+                    text = if (isExam) "考试课" else "考查课",
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = badgeFg,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(badgeBg)
+                        .drawBehind {
+                            val r = 6.dp.toPx()
+                            drawRoundRect(color = badgeBg, cornerRadius = CornerRadius(r, r))
+                        }
                         .padding(horizontal = 6.dp, vertical = 2.dp)
-                ) {
-                    Text(
-                        text = if (isExam) "考试课" else "考查课",
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = badgeFg
-                    )
-                }
-                Box(
+                )
+                Text(
+                    text = if (course.isRequired) "必修" else "选修",
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .drawBehind {
+                            val r = 6.dp.toPx()
+                            drawRoundRect(color = reqBadgeBg, cornerRadius = CornerRadius(r, r))
+                        }
                         .padding(horizontal = 6.dp, vertical = 2.dp)
-                ) {
-                    Text(
-                        text = if (course.isRequired) "必修" else "选修",
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                )
             }
             Text(
                 text = "$termsLabel · ${course.category}",

@@ -476,12 +476,6 @@ internal fun FilterPillChip(
 ) {
     Box(
         modifier = modifier
-            .softBoxShadow(
-                shape = CircleShape,
-                blurRadius = if (selected) 10.dp else 6.dp,
-                offsetY = 2.dp,
-                color = Color(0xFF0F172A).copy(alpha = if (selected) 0.10f else 0.04f)
-            )
             .clip(CircleShape)
             .background(
                 if (selected) Color(0xFF0F172A) else MaterialTheme.colorScheme.surface

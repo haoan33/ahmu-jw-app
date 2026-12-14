@@ -54,12 +54,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -72,8 +77,10 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
@@ -169,6 +176,28 @@ private fun computeSubBgProgress(t: Float, isClosing: Boolean, hasSourceProxy: B
     }
 }
 
+private data class MorphWindowShape(
+    val left: Float,
+    val top: Float,
+    val right: Float,
+    val bottom: Float,
+    val cornerPx: Float
+) : Shape {
+    override fun createOutline(
+        size: Size,
+        layoutDirection: LayoutDirection,
+        density: Density
+    ): Outline = Outline.Rounded(
+        RoundRect(
+            left = left,
+            top = top,
+            right = right,
+            bottom = bottom,
+            cornerRadius = CornerRadius(cornerPx, cornerPx)
+        )
+    )
+}
+
 @Composable
 fun AhmuAppRoot(
     viewModel: AhmuAppViewModel,
@@ -245,8 +274,9 @@ fun AhmuAppRoot(
     LaunchedEffect(subStack.isNotEmpty(), isSubClosing) {
         val isNativeSlide = subStack.firstOrNull()?.sourceBounds == null
         if (subStack.isNotEmpty() && !isSubClosing) {
-            // Wait 2 frames so subpage composition, layout AND first GPU draw (at alpha 0.001f)
-            // complete BEFORE the animation clock starts — prevents mid-crossfade frame drops.
+            // Wait 3 frames so cold-start subpage composition, layout, glyph rasterization and
+            // first GPU draw complete BEFORE the animation clock starts.
+            withFrameNanos { }
             withFrameNanos { }
             withFrameNanos { }
             morphTime.animateTo(
@@ -895,172 +925,182 @@ fun AhmuAppRoot(
                     }
                     val fallbackCardColor = MaterialTheme.colorScheme.surface
 
-                    Box(
-                        modifier = Modifier
-                            .layout { measurable, constraints ->
-                                val pNow = currentP()
-                                val pPosY = (pNow * pNow * 0.35f + pNow * 0.65f).coerceIn(0f, 1f)
-                                val curL = lerp(startRect.left, 0f, pNow)
-                                val curR = lerp(startRect.right, rootW, pNow)
-                                val curW = (curR - curL).coerceAtLeast(1f)
-                                val curH = lerp(startH, rootH, pNow).coerceAtLeast(1f)
-                                val curCy = lerp(startCy, rootH / 2f, pPosY)
-                                val curT = (curCy - curH / 2f).coerceIn(0f, (rootH - curH).coerceAtLeast(0f))
-                                val placeable = measurable.measure(
-                                    Constraints.fixed(
-                                        curW.roundToInt().coerceAtLeast(1),
-                                        curH.roundToInt().coerceAtLeast(1)
+                    // Layer 1: Genuine live Liquid Glass leaf shell (only mounted while compact & visible).
+                    // Kept as a sibling leaf so its size layout NEVER re-measures or re-layouts the subpage tree!
+                    if (showMorphGlassLayer) {
+                        val morphGlassMod = if (useMorphGlass) {
+                            Modifier
+                                .layout { measurable, constraints ->
+                                    val pNow = currentP()
+                                    val pPosY = (pNow * pNow * 0.35f + pNow * 0.65f).coerceIn(0f, 1f)
+                                    val curL = lerp(startRect.left, 0f, pNow)
+                                    val curR = lerp(startRect.right, rootW, pNow)
+                                    val curW = (curR - curL).coerceAtLeast(1f)
+                                    val curH = lerp(startH, rootH, pNow).coerceAtLeast(1f)
+                                    val curCy = lerp(startCy, rootH / 2f, pPosY)
+                                    val curT = (curCy - curH / 2f).coerceIn(0f, (rootH - curH).coerceAtLeast(0f))
+                                    val placeable = measurable.measure(
+                                        Constraints.fixed(
+                                            curW.roundToInt().coerceAtLeast(1),
+                                            curH.roundToInt().coerceAtLeast(1)
+                                        )
                                     )
-                                )
-                                layout(constraints.maxWidth, constraints.maxHeight) {
-                                    placeable.place(curL.roundToInt(), curT.roundToInt())
+                                    layout(constraints.maxWidth, constraints.maxHeight) {
+                                        placeable.place(curL.roundToInt(), curT.roundToInt())
+                                    }
                                 }
-                            }
-                    ) {
-                        // Layer 1: Genuine live Liquid Glass shell matching the exact GlassCard / GlassCircleButton
-                        // appearance (0 recompositions: shape & layerBlock alpha update inside draw/graphicsLayer only).
-                        if (showMorphGlassLayer) {
-                            val morphGlassMod = if (useMorphGlass) {
-                                Modifier
-                                    .fillMaxSize()
-                                    .drawBackdrop(
-                                        backdrop = bgBackdrop,
-                                        shape = {
-                                            val pNow = currentP()
-                                            val cornerDp = (lerp(startCornerDp, screenCornerDp, pNow) * 2f).roundToInt() / 2f
-                                            RoundedCornerShape(cornerDp.dp)
-                                        },
-                                        effects = {
-                                            colorControls(
-                                                brightness = if (isCircleSource) {
-                                                    if (isDark) -0.02f else 0f
-                                                } else {
-                                                    if (isDark) -0.04f else 0.12f
-                                                },
-                                                saturation = if (isCircleSource) 1.38f else 1.48f
-                                            )
-                                            if (blurDp > 0f) blur(blurDp.dp.toPx())
-                                            lens(refractionH.dp.toPx(), refractionAmt.dp.toPx(), depthEffect = true)
-                                        },
-                                        highlight = if (isCircleSource) ({ Highlight.Ambient }) else null,
-                                        shadow = null,
-                                        innerShadow = if (isCircleSource) ({ InnerShadow(radius = 3f.dp, alpha = 0.16f) }) else null,
-                                        layerBlock = {
-                                            val bgProgress = computeSubBgProgress(currentT(), isSubClosing, true)
-                                            alpha = ((1f - bgProgress) / (1f - subBgBaseAlpha * bgProgress)).coerceIn(0f, 1f)
-                                        },
-                                        onDrawSurface = { drawRect(glassSurfaceTint) }
-                                    )
-                            } else {
-                                Modifier
-                                    .fillMaxSize()
-                                    .graphicsLayer {
+                                .drawBackdrop(
+                                    backdrop = bgBackdrop,
+                                    shape = {
                                         val pNow = currentP()
-                                        val cornerPx = lerp(startCornerDp, screenCornerDp, pNow).dp.toPx()
-                                        if (pNow < 0.998f && cornerPx > 0.5f) {
-                                            shape = RoundedCornerShape(cornerPx)
-                                            clip = true
-                                        } else {
-                                            clip = false
-                                        }
+                                        val cornerDp = (lerp(startCornerDp, screenCornerDp, pNow) * 2f).roundToInt() / 2f
+                                        RoundedCornerShape(cornerDp.dp)
+                                    },
+                                    effects = {
+                                        colorControls(
+                                            brightness = if (isCircleSource) {
+                                                if (isDark) -0.02f else 0f
+                                            } else {
+                                                if (isDark) -0.04f else 0.12f
+                                            },
+                                            saturation = if (isCircleSource) 1.38f else 1.48f
+                                        )
+                                        if (blurDp > 0f) blur(blurDp.dp.toPx())
+                                        lens(refractionH.dp.toPx(), refractionAmt.dp.toPx(), depthEffect = true)
+                                    },
+                                    highlight = if (isCircleSource) ({ Highlight.Ambient }) else null,
+                                    shadow = null,
+                                    innerShadow = if (isCircleSource) ({ InnerShadow(radius = 3f.dp, alpha = 0.16f) }) else null,
+                                    layerBlock = {
                                         val bgProgress = computeSubBgProgress(currentT(), isSubClosing, true)
                                         alpha = ((1f - bgProgress) / (1f - subBgBaseAlpha * bgProgress)).coerceIn(0f, 1f)
-                                    }
-                                    .background(fallbackCardColor)
-                            }
-                            Box(modifier = morphGlassMod)
-                        }
-
-                        // Layer 2-4: Clipped subpage surface, source proxy content, and full-size scaled subpage
-                        Box(
-                            modifier = Modifier
+                                    },
+                                    onDrawSurface = { drawRect(glassSurfaceTint) }
+                                )
+                        } else {
+                            Modifier
                                 .fillMaxSize()
                                 .graphicsLayer {
                                     val pNow = currentP()
-                                    alpha = if (hasSourceProxy) 1f else (pNow / 0.08f).coerceIn(0f, 1f)
+                                    val pPosY = (pNow * pNow * 0.35f + pNow * 0.65f).coerceIn(0f, 1f)
+                                    val curL = lerp(startRect.left, 0f, pNow)
+                                    val curR = lerp(startRect.right, rootW, pNow)
+                                    val curH = lerp(startH, rootH, pNow).coerceAtLeast(1f)
+                                    val curCy = lerp(startCy, rootH / 2f, pPosY)
+                                    val curT = (curCy - curH / 2f).coerceIn(0f, (rootH - curH).coerceAtLeast(0f))
                                     val cornerPx = lerp(startCornerDp, screenCornerDp, pNow).dp.toPx()
-                                    if (pNow < 0.998f && cornerPx > 0.5f) {
-                                        shape = RoundedCornerShape(cornerPx)
+                                    if (pNow < 0.998f) {
+                                        shape = MorphWindowShape(curL, curT, curR, curT + curH, cornerPx)
                                         clip = true
                                     } else {
                                         clip = false
                                     }
+                                    val bgProgress = computeSubBgProgress(currentT(), isSubClosing, true)
+                                    alpha = ((1f - bgProgress) / (1f - subBgBaseAlpha * bgProgress)).coerceIn(0f, 1f)
                                 }
-                                .drawBehind {
-                                    val bgProgress = computeSubBgProgress(currentT(), isSubClosing, hasSourceProxy)
-                                    if (bgProgress > 0.001f) {
-                                        drawRect(subBgColor.copy(alpha = subBgBaseAlpha * bgProgress))
-                                    }
-                                }
-                        ) {
-                            // Layer 3: Source card/button content morphing out on open and seamlessly back on close
-                            if (showSourceProxyLayer) {
-                                Box(
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .requiredSize(startWDp, startHDp)
-                                            .graphicsLayer {
-                                                val tNow = currentT()
-                                                val pNow = currentP()
-                                                val curW = lerp(startW, rootW, pNow).coerceAtLeast(1f)
-                                                val curH = lerp(startH, rootH, pNow).coerceAtLeast(1f)
-                                                val sourceScale = minOf(curW / startW, curH / startH).coerceIn(1f, 2.2f)
-                                                val elapsed = if (isSubClosing) (1f - tNow) else tNow
-                                                val sourceAlpha = if (isSubClosing) {
-                                                    FastOutSlowInEasing.transform(((elapsed - 0.24f) / 0.22f).coerceIn(0f, 1f))
-                                                } else {
-                                                    1f - FastOutSlowInEasing.transform((elapsed / 0.14f).coerceIn(0f, 1f))
-                                                }
-                                                scaleX = sourceScale
-                                                scaleY = sourceScale
-                                                alpha = sourceAlpha
-                                            }
-                                    ) {
-                                        rootEntry.sourceContent?.invoke()
-                                    }
+                                .background(fallbackCardColor)
+                        }
+                        Box(modifier = morphGlassMod)
+                    }
+
+                    // Layer 2-4: Fixed full-screen container — 0 re-measures and 0 re-layouts per frame!
+                    // Dynamic rounded cutout window is applied purely on the GPU via MorphWindowShape clip.
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                val pNow = currentP()
+                                val pPosY = (pNow * pNow * 0.35f + pNow * 0.65f).coerceIn(0f, 1f)
+                                val curL = lerp(startRect.left, 0f, pNow)
+                                val curR = lerp(startRect.right, rootW, pNow)
+                                val curH = lerp(startH, rootH, pNow).coerceAtLeast(1f)
+                                val curCy = lerp(startCy, rootH / 2f, pPosY)
+                                val curT = (curCy - curH / 2f).coerceIn(0f, (rootH - curH).coerceAtLeast(0f))
+                                alpha = if (hasSourceProxy) 1f else (pNow / 0.08f).coerceIn(0f, 1f)
+                                if (pNow < 0.998f) {
+                                    val cornerPx = lerp(startCornerDp, screenCornerDp, pNow).dp.toPx()
+                                    shape = MorphWindowShape(curL, curT, curR, curT + curH, cornerPx)
+                                    clip = true
+                                } else {
+                                    clip = false
                                 }
                             }
-
-                            // Layer 4: Subpage foreground content, fixed at full root size & GPU-scaled without relayout!
-                            // Unmounted during the final 76% of close once faded out so GPU skips drawing the whole subpage.
-                            if (showSubpageContentLayer) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .graphicsLayer {
-                                            val tNow = currentT()
-                                            val elapsed = if (isSubClosing) (1f - tNow) else tNow
-                                            val subpageAlpha = if (!hasSourceProxy) {
-                                                if (isSubClosing) (1f - elapsed / 0.22f).coerceIn(0f, 1f)
-                                                else ((elapsed - 0.03f) / 0.20f).coerceIn(0f, 1f)
-                                            } else if (isSubClosing) {
-                                                1f - FastOutSlowInEasing.transform((elapsed / 0.20f).coerceIn(0f, 1f))
-                                            } else {
-                                                FastOutSlowInEasing.transform(((elapsed - 0.08f) / 0.22f).coerceIn(0f, 1f))
-                                            }
-                                            alpha = if (isSubClosing) subpageAlpha else subpageAlpha.coerceAtLeast(0.001f)
-                                        }
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .wrapContentSize(align = Alignment.TopCenter, unbounded = true)
-                                            .size(rootWDp, rootHDp)
-                                            .graphicsLayer {
-                                                val pNow = currentP()
-                                                val curW = lerp(startW, rootW, pNow).coerceAtLeast(1f)
-                                                val contentScale = (curW / rootW).coerceIn(0.2f, 1f)
-                                                scaleX = contentScale
-                                                scaleY = contentScale
-                                                transformOrigin = TransformOrigin(0.5f, 0f)
-                                            }
-                                    ) {
-                                        subpageContent()
-                                    }
+                            .drawBehind {
+                                val bgProgress = computeSubBgProgress(currentT(), isSubClosing, hasSourceProxy)
+                                if (bgProgress > 0.001f) {
+                                    drawRect(subBgColor.copy(alpha = subBgBaseAlpha * bgProgress))
                                 }
+                            }
+                    ) {
+                        // Layer 3: Source card/button content centered in morph window via GPU translation+scale
+                        if (showSourceProxyLayer) {
+                            Box(
+                                modifier = Modifier
+                                    .requiredSize(startWDp, startHDp)
+                                    .graphicsLayer {
+                                        val tNow = currentT()
+                                        val pNow = currentP()
+                                        val pPosY = (pNow * pNow * 0.35f + pNow * 0.65f).coerceIn(0f, 1f)
+                                        val curL = lerp(startRect.left, 0f, pNow)
+                                        val curR = lerp(startRect.right, rootW, pNow)
+                                        val curW = (curR - curL).coerceAtLeast(1f)
+                                        val curH = lerp(startH, rootH, pNow).coerceAtLeast(1f)
+                                        val curCx = (curL + curR) * 0.5f
+                                        val curCy = lerp(startCy, rootH / 2f, pPosY)
+                                            .coerceIn(curH * 0.5f, (rootH - curH * 0.5f).coerceAtLeast(curH * 0.5f))
+                                        val sourceScale = minOf(curW / startW, curH / startH).coerceIn(1f, 2.2f)
+                                        val elapsed = if (isSubClosing) (1f - tNow) else tNow
+                                        val sourceAlpha = if (isSubClosing) {
+                                            FastOutSlowInEasing.transform(((elapsed - 0.24f) / 0.22f).coerceIn(0f, 1f))
+                                        } else {
+                                            1f - FastOutSlowInEasing.transform((elapsed / 0.14f).coerceIn(0f, 1f))
+                                        }
+                                        translationX = curCx - startW * 0.5f
+                                        translationY = curCy - startH * 0.5f
+                                        scaleX = sourceScale
+                                        scaleY = sourceScale
+                                        alpha = sourceAlpha
+                                    }
+                            ) {
+                                rootEntry.sourceContent?.invoke()
+                            }
+                        }
+
+                        // Layer 4: Subpage foreground content, fixed at full root size — 0 re-measure/re-layout!
+                        // Unmounted during the final 76% of close once faded out so GPU skips drawing the whole subpage.
+                        if (showSubpageContentLayer) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .graphicsLayer {
+                                        val tNow = currentT()
+                                        val pNow = currentP()
+                                        val pPosY = (pNow * pNow * 0.35f + pNow * 0.65f).coerceIn(0f, 1f)
+                                        val curL = lerp(startRect.left, 0f, pNow)
+                                        val curR = lerp(startRect.right, rootW, pNow)
+                                        val curW = (curR - curL).coerceAtLeast(1f)
+                                        val curH = lerp(startH, rootH, pNow).coerceAtLeast(1f)
+                                        val curCy = lerp(startCy, rootH / 2f, pPosY)
+                                        val curT = (curCy - curH / 2f).coerceIn(0f, (rootH - curH).coerceAtLeast(0f))
+                                        val contentScale = (curW / rootW).coerceIn(0.2f, 1f)
+                                        val elapsed = if (isSubClosing) (1f - tNow) else tNow
+                                        val subpageAlpha = if (!hasSourceProxy) {
+                                            if (isSubClosing) (1f - elapsed / 0.22f).coerceIn(0f, 1f)
+                                            else ((elapsed - 0.03f) / 0.20f).coerceIn(0f, 1f)
+                                        } else if (isSubClosing) {
+                                            1f - FastOutSlowInEasing.transform((elapsed / 0.20f).coerceIn(0f, 1f))
+                                        } else {
+                                            FastOutSlowInEasing.transform(((elapsed - 0.08f) / 0.22f).coerceIn(0f, 1f))
+                                        }
+                                        transformOrigin = TransformOrigin(0f, 0f)
+                                        translationX = curL
+                                        translationY = curT
+                                        scaleX = contentScale
+                                        scaleY = contentScale
+                                        alpha = if (isSubClosing) subpageAlpha else subpageAlpha.coerceAtLeast(0.001f)
+                                    }
+                            ) {
+                                subpageContent()
                             }
                         }
                     }

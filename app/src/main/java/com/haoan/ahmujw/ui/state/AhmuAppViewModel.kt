@@ -265,8 +265,9 @@ class AhmuAppViewModel(application: Application) : AndroidViewModel(application)
             }
         }
 
-        // Silent startup sync
+        // Silent startup sync — defer slightly so cold-start first navigation never competes with Room/widget writes
         viewModelScope.launch {
+            delay(2500L)
             if (sessionStore.loadJwwxSession() != null) {
                 syncAllNow(silent = true)
             }
