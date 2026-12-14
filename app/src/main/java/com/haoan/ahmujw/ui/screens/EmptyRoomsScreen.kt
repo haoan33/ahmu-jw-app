@@ -68,7 +68,6 @@ import com.haoan.ahmujw.ui.components.LiquidGlassPillButton
 import com.haoan.ahmujw.ui.components.isDarkPalette
 import com.haoan.ahmujw.ui.components.softBoxShadow
 import com.haoan.ahmujw.ui.components.softCardSurface
-import com.haoan.ahmujw.ui.navigation.LocalRootBackdrop
 import com.haoan.ahmujw.ui.theme.AhmuColors
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -386,11 +385,7 @@ internal fun SubpageScaffold(
     trailing: (@Composable (LayerBackdrop) -> Unit)? = null,
     content: @Composable (topInset: Dp) -> Unit
 ) {
-    // Reuse the root backdrop whenever available to avoid allocating a full-screen 3K offscreen
-    // LayerBackdrop texture (~25MB on tablets) on every subpage open & re-recording on every scroll.
-    val sharedBackdrop = LocalRootBackdrop.current
-    val fallbackBackdrop = if (sharedBackdrop == null) rememberLayerBackdrop() else null
-    val activeBackdrop = sharedBackdrop ?: fallbackBackdrop!!
+    val scrollBackdrop = rememberLayerBackdrop()
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val topInset = statusTop + 60.dp
     val fadeHeight = 18.dp
@@ -399,11 +394,7 @@ internal fun SubpageScaffold(
     val solidStop = topInset.value / (topInset.value + fadeHeight.value)
 
     Box(modifier = Modifier.fillMaxSize()) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .then(if (fallbackBackdrop != null) Modifier.layerBackdrop(fallbackBackdrop) else Modifier)
-        ) {
+        Box(modifier = Modifier.fillMaxSize().layerBackdrop(scrollBackdrop)) {
             content(topInset)
         }
         // Soft translucent frosted fade mask matching Type 2 secondary-page backdrop
@@ -425,11 +416,11 @@ internal fun SubpageScaffold(
             SubpageTopBar(
                 title = title,
                 preferences = preferences,
-                backdrop = activeBackdrop,
+                backdrop = scrollBackdrop,
                 effectiveGlass = effectiveGlass,
                 onBack = onBack,
                 trailing = if (trailing != null) {
-                    { trailing(activeBackdrop) }
+                    { trailing(scrollBackdrop) }
                 } else null
             )
         }

@@ -40,7 +40,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
@@ -50,7 +49,6 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -127,8 +125,6 @@ import com.kyant.backdrop.shadow.InnerShadow
 import kotlinx.coroutines.delay
 import java.time.LocalDate
 import kotlin.math.roundToInt
-
-internal val LocalRootBackdrop = staticCompositionLocalOf<LayerBackdrop?> { null }
 
 private data class SubNavEntry(
     val route: SubRoute,
@@ -409,22 +405,13 @@ fun AhmuAppRoot(
         derivedStateOf {
             !showUnifiedLogin && (
                 subStack.isEmpty() ||
-                    computeMorphProgress(morphTime.value.coerceIn(0f, 1f), isSubClosing) < 0.70f
-                )
-        }
-    }
-    val keepNavBackdropAttached by remember {
-        derivedStateOf {
-            !showUnifiedLogin && (
-                subStack.isEmpty() ||
-                    computeMorphProgress(morphTime.value.coerceIn(0f, 1f), isSubClosing) < 0.70f
+                    morphTime.value.coerceIn(0f, 1f) < (if (isSubClosing) 0.58f else 0.42f)
                 )
         }
     }
     val showScrim by remember {
         derivedStateOf {
-            subStack.isNotEmpty() &&
-                computeMorphProgress(morphTime.value.coerceIn(0f, 1f), isSubClosing) > 0.005f
+            subStack.isNotEmpty() && morphTime.value > 0.002f
         }
     }
     val showMorphGlassLayer by remember {
@@ -432,12 +419,7 @@ fun AhmuAppRoot(
             val first = subStack.firstOrNull()
             if (first?.sourceContent == null || first.sourceBounds == null) return@derivedStateOf false
             val tNow = morphTime.value.coerceIn(0f, 1f)
-            if (isSubClosing) {
-                val elapsed = 1f - tNow
-                elapsed >= 0.20f
-            } else {
-                tNow < 0.28f
-            }
+            if (isSubClosing) (1f - tNow) >= 0.20f else tNow < 0.28f
         }
     }
     val showSourceProxyLayer by remember {
@@ -445,30 +427,23 @@ fun AhmuAppRoot(
             val first = subStack.firstOrNull()
             if (first?.sourceContent == null) return@derivedStateOf false
             val tNow = morphTime.value.coerceIn(0f, 1f)
-            val elapsed = if (isSubClosing) (1f - tNow) else tNow
-            val a = if (isSubClosing) {
-                ((elapsed - 0.24f) / 0.22f)
-            } else {
-                (1f - elapsed / 0.14f)
-            }
-            a > 0.005f
+            if (isSubClosing) (1f - tNow) >= 0.24f else tNow < 0.15f
         }
     }
     val showSubpageContentLayer by remember {
         derivedStateOf {
             if (subStack.isEmpty()) return@derivedStateOf false
             if (!isSubClosing) return@derivedStateOf true
-            val elapsed = 1f - morphTime.value.coerceIn(0f, 1f)
-            elapsed < 0.24f
+            (1f - morphTime.value.coerceIn(0f, 1f)) < 0.24f
         }
     }
+    val isHighResTablet = rootSize.width.toLong() * rootSize.height.toLong() > 4_500_000L
     val maxBgBlurDp = when (effectiveGlass) {
-        GlassLevel.FULL -> 14f
-        GlassLevel.MEDIUM -> 9f
+        GlassLevel.FULL -> if (isHighResTablet) 8f else 14f
+        GlassLevel.MEDIUM -> if (isHighResTablet) 5f else 9f
         GlassLevel.OFF -> 0f
     }
 
-    CompositionLocalProvider(LocalRootBackdrop provides bgBackdrop) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -481,31 +456,13 @@ fun AhmuAppRoot(
                 .fillMaxSize()
                 .then(if (activePopup != null) Modifier.layerBackdrop(popupBackdrop) else Modifier)
         ) {
-            // 1. Primary Layer: full-bleed wallpaper + receding foreground UI, with lightweight quantized GPU blur
+            // 1. Primary Layer: full-bleed stationary wallpaper + foreground UI.
+            // Keep BlurEffect OFF the parent of the scaling foreground box so scaling `1b` never
+            // invalidates a full-screen 3K blur RenderNode on every 144Hz frame!
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .graphicsLayer {
-                        if (maxBgBlurDp > 0f) {
-                            val pNow = currentP()
-                            // Reach full background blur by 72% progress so the slow deceleration tail
-                            // reuses a cached BlurEffect RenderNode with 0 GPU blur recomputation.
-                            val blurFactor = (pNow / 0.72f).coerceIn(0f, 1f)
-                            val rawPx = (maxBgBlurDp * blurFactor).dp.toPx()
-                            val blurPx = ((rawPx / 1.5f).roundToInt() * 1.5f)
-                            renderEffect = if (blurPx > 1.2f) {
-                                BlurEffect(
-                                    renderEffect = null,
-                                    radiusX = blurPx,
-                                    radiusY = blurPx,
-                                    edgeTreatment = TileMode.Clamp
-                                )
-                            } else null
-                        } else {
-                            renderEffect = null
-                        }
-                    }
-                    .then(if (keepNavBackdropAttached) Modifier.layerBackdrop(navBackdrop) else Modifier)
+                    .then(if (showNavTabs) Modifier.layerBackdrop(navBackdrop) else Modifier)
             ) {
                 // 1a. Full-bleed Default Sky-Blue Gradient + Optional Custom Wallpaper (kept stationary so bgBackdrop stays cached)
                 val defaultBgBrush = remember(isDark) {
@@ -555,7 +512,9 @@ fun AhmuAppRoot(
                     }
                 }
 
-                // 1b. Main Tabs Foreground UI (recedes back on card-morph, or gently parallax-slides on native Android push)
+                // 1b. Main Tabs Foreground UI: apply receding scale AND BlurEffect on the SAME RenderNode
+                // so once blur settles (by 55% progress), scaling reuses the cached blurred RenderNode with
+                // ZERO per-frame GPU blur recomputation across the entire deceleration tail!
                 val isNativeSlide = firstSub != null && firstSub.sourceBounds == null
                 Box(
                     modifier = Modifier
@@ -568,6 +527,22 @@ fun AhmuAppRoot(
                                 val fgScale = lerp(1f, 0.93f, pNow)
                                 scaleX = fgScale
                                 scaleY = fgScale
+                            }
+                            if (maxBgBlurDp > 0f && pNow > 0.01f) {
+                                val blurFactor = (pNow / 0.55f).coerceIn(0f, 1f)
+                                val stepPx = if (isHighResTablet) 3f else 2f
+                                val rawPx = (maxBgBlurDp * blurFactor).dp.toPx()
+                                val blurPx = ((rawPx / stepPx).roundToInt() * stepPx)
+                                renderEffect = if (blurPx > 1.5f) {
+                                    BlurEffect(
+                                        renderEffect = null,
+                                        radiusX = blurPx,
+                                        radiusY = blurPx,
+                                        edgeTreatment = TileMode.Clamp
+                                    )
+                                } else null
+                            } else {
+                                renderEffect = null
                             }
                         }
                 ) {
@@ -1207,7 +1182,6 @@ fun AhmuAppRoot(
                 Text(text = msg, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
             }
         }
-    }
     }
 }
 
