@@ -24,7 +24,8 @@ object ClassReminderPolicy {
 
     fun evaluate(
         courses: List<CourseScheduleItem>,
-        now: LocalDateTime
+        now: LocalDateTime,
+        preClassWindowMinutes: Long = PRE_CLASS_WINDOW_MINUTES
     ): ClassReminderPlan {
         val sortedCandidates = courses
             .mapNotNull { item ->
@@ -66,7 +67,7 @@ object ClassReminderPolicy {
 
         // Class hasn't started yet
         val secUntilStart = Duration.between(now, startDt).seconds.coerceAtLeast(1L)
-        val windowStart = startDt.minusMinutes(PRE_CLASS_WINDOW_MINUTES)
+        val windowStart = startDt.minusMinutes(preClassWindowMinutes.coerceIn(15L, 120L))
 
         if (now.isBefore(windowStart)) {
             // Too early to show capsule; schedule single wake-up when 60-minute window opens

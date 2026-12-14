@@ -13,8 +13,10 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.haoan.ahmujw.core.crypto.KeystoreCrypto
 import com.haoan.ahmujw.domain.model.BellPeriod
 import com.haoan.ahmujw.domain.model.CountdownItem
+import com.haoan.ahmujw.domain.model.CustomScheduleItem
 import com.haoan.ahmujw.domain.model.GlassLevel
 import com.haoan.ahmujw.domain.model.ThemeMode
+import com.haoan.ahmujw.domain.model.WidgetStyleConfig
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -73,6 +75,12 @@ data class AppPreferences(
     val bgOpacity: Float = 0.85f,
     val bgEnabledPages: Set<String> = setOf("today", "schedule", "grades", "mine"),
     val countdowns: List<CountdownItem> = emptyList(),
+    val customSchedules: List<CustomScheduleItem> = emptyList(),
+    val liveClassReminderEnabled: Boolean = true,
+    val preClassReminderMinutes: Int = 60,
+    val backgroundReminderWakeEnabled: Boolean = true,
+    val examReminderEnabled: Boolean = true,
+    val widgetStyle: WidgetStyleConfig = WidgetStyleConfig(),
     val userDisplayName: String = "",
     val userCode: String = "",
     val userDepart: String = ""
@@ -102,6 +110,10 @@ class EncryptedSessionStore(
             runCatching { json.decodeFromString<List<CountdownItem>>(raw) }.getOrDefault(emptyList())
         } ?: emptyList()
 
+        val customSchedules = prefs[KEY_CUSTOM_SCHEDULES]?.let { raw ->
+            runCatching { json.decodeFromString<List<CustomScheduleItem>>(raw) }.getOrDefault(emptyList())
+        } ?: emptyList()
+
         val bgPages = prefs[KEY_BG_PAGES]?.split(",")?.filter(String::isNotBlank)?.toSet()
             ?: setOf("today", "schedule", "grades", "mine")
 
@@ -110,6 +122,10 @@ class EncryptedSessionStore(
         val menuBlur = (prefs[KEY_MENU_GLASS_BLUR] ?: (prefs[KEY_GLASS_BLUR] ?: 0.55f)).coerceIn(0f, 1f)
         val bgUri = prefs[KEY_BG_URI] ?: ""
         val useCustomBg = prefs[KEY_USE_CUSTOM_BG] ?: bgUri.isNotBlank()
+
+        val widgetStyle = prefs[KEY_WIDGET_STYLE]?.let { raw ->
+            runCatching { json.decodeFromString<WidgetStyleConfig>(raw) }.getOrNull()
+        } ?: WidgetStyleConfig()
 
         AppPreferences(
             glassLevel = glass,
@@ -130,6 +146,12 @@ class EncryptedSessionStore(
             bgOpacity = (prefs[KEY_BG_OPACITY] ?: 0.85f).coerceIn(0.15f, 1.0f),
             bgEnabledPages = bgPages,
             countdowns = countdowns,
+            customSchedules = customSchedules,
+            liveClassReminderEnabled = prefs[KEY_LIVE_CLASS_REMINDER] ?: true,
+            preClassReminderMinutes = (prefs[KEY_PRE_CLASS_MINUTES] ?: 60).coerceIn(15, 120),
+            backgroundReminderWakeEnabled = prefs[KEY_BG_WAKE_ENABLED] ?: true,
+            examReminderEnabled = prefs[KEY_EXAM_REMINDER] ?: true,
+            widgetStyle = widgetStyle,
             userDisplayName = prefs[KEY_USER_NAME] ?: "",
             userCode = prefs[KEY_USER_CODE] ?: "",
             userDepart = prefs[KEY_USER_DEPART] ?: ""
@@ -246,11 +268,35 @@ class EncryptedSessionStore(
         context.ahmuPrefsDataStore.edit { prefs -> prefs[KEY_COUNTDOWNS] = json.encodeToString(items) }
     }
 
+    suspend fun saveCustomSchedules(items: List<CustomScheduleItem>) {
+        context.ahmuPrefsDataStore.edit { prefs -> prefs[KEY_CUSTOM_SCHEDULES] = json.encodeToString(items) }
+    }
+
     suspend fun setCampusAndVpn(campusId: String, useWebVpn: Boolean) {
         context.ahmuPrefsDataStore.edit { prefs ->
             prefs[KEY_CAMPUS_ID] = campusId
             prefs[KEY_USE_WEBVPN] = useWebVpn
         }
+    }
+
+    suspend fun setLiveClassReminderEnabled(enabled: Boolean) {
+        context.ahmuPrefsDataStore.edit { prefs -> prefs[KEY_LIVE_CLASS_REMINDER] = enabled }
+    }
+
+    suspend fun setPreClassReminderMinutes(minutes: Int) {
+        context.ahmuPrefsDataStore.edit { prefs -> prefs[KEY_PRE_CLASS_MINUTES] = minutes.coerceIn(15, 120) }
+    }
+
+    suspend fun setBackgroundReminderWakeEnabled(enabled: Boolean) {
+        context.ahmuPrefsDataStore.edit { prefs -> prefs[KEY_BG_WAKE_ENABLED] = enabled }
+    }
+
+    suspend fun setExamReminderEnabled(enabled: Boolean) {
+        context.ahmuPrefsDataStore.edit { prefs -> prefs[KEY_EXAM_REMINDER] = enabled }
+    }
+
+    suspend fun saveWidgetStyle(config: WidgetStyleConfig) {
+        context.ahmuPrefsDataStore.edit { prefs -> prefs[KEY_WIDGET_STYLE] = json.encodeToString(config) }
     }
 
     suspend fun clearAllSessions() {
@@ -285,8 +331,14 @@ class EncryptedSessionStore(
         val KEY_BG_OPACITY = floatPreferencesKey("bg_opacity")
         val KEY_BG_PAGES = stringPreferencesKey("bg_enabled_pages")
         val KEY_COUNTDOWNS = stringPreferencesKey("countdowns_json")
+        val KEY_CUSTOM_SCHEDULES = stringPreferencesKey("custom_schedules_json")
         val KEY_USER_NAME = stringPreferencesKey("user_display_name")
         val KEY_USER_CODE = stringPreferencesKey("user_code")
         val KEY_USER_DEPART = stringPreferencesKey("user_depart")
+        val KEY_LIVE_CLASS_REMINDER = booleanPreferencesKey("live_class_reminder_enabled")
+        val KEY_PRE_CLASS_MINUTES = intPreferencesKey("pre_class_reminder_minutes")
+        val KEY_BG_WAKE_ENABLED = booleanPreferencesKey("bg_reminder_wake_enabled")
+        val KEY_EXAM_REMINDER = booleanPreferencesKey("exam_reminder_enabled")
+        val KEY_WIDGET_STYLE = stringPreferencesKey("widget_style_json")
     }
 }

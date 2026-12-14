@@ -14,6 +14,7 @@ import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
 import androidx.glance.layout.Alignment
+import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
@@ -26,28 +27,21 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import com.haoan.ahmujw.MainActivity
-import com.haoan.ahmujw.domain.schedule.NextOrCurrentCourse
-import com.haoan.ahmujw.domain.schedule.ScheduleCalculator
-import java.time.LocalDateTime
+import com.haoan.ahmujw.domain.model.WidgetStyleConfig
+import com.haoan.ahmujw.domain.schedule.WidgetAgendaKind
+import com.haoan.ahmujw.domain.schedule.WidgetDayScheduleState
 
 /**
- * 2x2 Home widget displaying the current/next class, room, teacher, and remaining count today.
+ * 2x2 Home widget displaying the current/next class, exam, or custom schedule today,
+ * and rolling over seamlessly to tomorrow when today has no remaining classes/events.
  */
 class NextClassWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val snapshot = WidgetDataLoader.loadSnapshot(context)
-        val now = LocalDateTime.now()
-        val nextOrCurrent = ScheduleCalculator.findCurrentOrNextCourse(snapshot.todayCourses, now)
-        val remainingCount = snapshot.todayCourses.count { c ->
-            val end = c.endTime.trim()
-            end >= "%02d:%02d".format(now.hour, now.minute)
-        }
-
         provideContent {
             NextClassWidgetContent(
-                currentWeek = snapshot.currentWeek,
-                target = nextOrCurrent,
-                remainingCount = remainingCount
+                dayState = snapshot.dayState,
+                style = snapshot.style
             )
         }
     }
@@ -55,15 +49,48 @@ class NextClassWidget : GlanceAppWidget() {
 
 @Composable
 private fun NextClassWidgetContent(
-    currentWeek: Int,
-    target: NextOrCurrentCourse?,
-    remainingCount: Int
+    dayState: WidgetDayScheduleState,
+    style: WidgetStyleConfig
 ) {
+    val palette = WidgetDataLoader.buildGlancePalette(style)
+    val scale = style.fontScale.coerceIn(0.85f, 1.2f)
+
+    val topAgenda = dayState.displayAgenda.firstOrNull { !it.isFinished } ?: dayState.displayAgenda.firstOrNull()
+
+    val kindAccent = when (topAgenda?.kind) {
+        WidgetAgendaKind.EXAM -> palette.examAccent
+        WidgetAgendaKind.SCHEDULE -> palette.scheduleAccent
+        else -> palette.blueAccent
+    }
+    val kindLabel = when (topAgenda?.kind) {
+        WidgetAgendaKind.EXAM -> "考试"
+        WidgetAgendaKind.SCHEDULE -> "日程"
+        else -> "课程"
+    }
+
+    val badgeText = when {
+        topAgenda == null -> ""
+        dayState.isShowingTomorrow -> if (topAgenda.kind == WidgetAgendaKind.CLASS) "明日" else "明日·$kindLabel"
+        topAgenda.kind == WidgetAgendaKind.CLASS -> topAgenda.statusBadge
+        else -> kindLabel
+    }
+
+    val footerText = when {
+        dayState.isShowingTomorrow && dayState.displayAgenda.isNotEmpty() ->
+            "明日共 ${dayState.displayAgenda.size} 项"
+        dayState.isShowingTomorrow -> "点击查看课表"
+        dayState.displayAgenda.isNotEmpty() -> {
+            if (dayState.remainingTodayCount > 0) "今日余 ${dayState.remainingTodayCount} 节"
+            else "今日共 ${dayState.displayAgenda.size} 项"
+        }
+        else -> "点击查看课表"
+    }
+
     Column(
         modifier = GlanceModifier
             .fillMaxSize()
-            .background(WidgetDataLoader.surfaceBg)
-            .cornerRadius(20.dp)
+            .background(palette.surfaceBg)
+            .cornerRadius(style.cornerRadiusDp.dp)
             .clickable(actionStartActivity<MainActivity>())
             .padding(14.dp),
         verticalAlignment = Alignment.Top
@@ -73,21 +100,20 @@ private fun NextClassWidgetContent(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "第 $currentWeek 周",
+                text = if (dayState.isShowingTomorrow) "明日 · 第 ${dayState.displayWeek} 周" else "第 ${dayState.displayWeek} 周",
                 style = TextStyle(
-                    color = WidgetDataLoader.blueAccent,
-                    fontSize = 11.sp,
+                    color = kindAccent,
+                    fontSize = (11f * scale).sp,
                     fontWeight = FontWeight.Medium
                 )
             )
             Spacer(modifier = GlanceModifier.defaultWeight())
-            if (target != null) {
-                val badgeText = if (target.isOngoing) "上课中" else "${target.minutesUntilBoundary}分后"
+            if (badgeText.isNotEmpty()) {
                 Text(
                     text = badgeText,
                     style = TextStyle(
-                        color = WidgetDataLoader.blueAccent,
-                        fontSize = 11.sp,
+                        color = kindAccent,
+                        fontSize = (11f * scale).sp,
                         fontWeight = FontWeight.Bold
                     )
                 )
@@ -96,53 +122,72 @@ private fun NextClassWidgetContent(
 
         Spacer(modifier = GlanceModifier.height(8.dp))
 
-        if (target == null) {
+        if (topAgenda == null) {
             Text(
-                text = "今日课程已结束",
+                text = "明日前暂无安排",
                 style = TextStyle(
-                    color = WidgetDataLoader.primaryText,
-                    fontSize = 15.sp,
+                    color = palette.primaryText,
+                    fontSize = (15f * scale).sp,
                     fontWeight = FontWeight.Bold
                 )
             )
             Spacer(modifier = GlanceModifier.height(4.dp))
             Text(
-                text = "暂无待上课程",
-                style = TextStyle(color = WidgetDataLoader.secondaryText, fontSize = 12.sp)
+                text = "今日已结束，明日无课和日程",
+                style = TextStyle(color = palette.secondaryText, fontSize = (11.5f * scale).sp)
             )
         } else {
-            val course = target.course
+            if (topAgenda.kind != WidgetAgendaKind.CLASS) {
+                Box(
+                    modifier = GlanceModifier
+                        .background(
+                            if (topAgenda.kind == WidgetAgendaKind.EXAM) palette.examTintBg else palette.scheduleTintBg
+                        )
+                        .cornerRadius(6.dp)
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                ) {
+                    Text(
+                        text = "$kindLabel · ${topAgenda.unitLabel}",
+                        style = TextStyle(
+                            color = kindAccent,
+                            fontSize = (10f * scale).sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    )
+                }
+                Spacer(modifier = GlanceModifier.height(4.dp))
+            }
             Text(
-                text = course.courseName,
+                text = topAgenda.title,
                 maxLines = 2,
                 style = TextStyle(
-                    color = WidgetDataLoader.primaryText,
-                    fontSize = 15.sp,
+                    color = palette.primaryText,
+                    fontSize = (15f * scale).sp,
                     fontWeight = FontWeight.Bold
                 )
             )
-            Spacer(modifier = GlanceModifier.height(6.dp))
+            Spacer(modifier = GlanceModifier.height(5.dp))
             Text(
-                text = "${course.startTime}–${course.endTime}",
-                style = TextStyle(color = WidgetDataLoader.secondaryText, fontSize = 11.sp)
+                text = topAgenda.timeRange,
+                style = TextStyle(color = palette.secondaryText, fontSize = (11f * scale).sp)
             )
             Spacer(modifier = GlanceModifier.height(2.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = course.roomName.ifBlank { "待定教室" },
+                    text = topAgenda.place,
                     maxLines = 1,
                     style = TextStyle(
-                        color = WidgetDataLoader.primaryText,
-                        fontSize = 12.sp,
+                        color = palette.primaryText,
+                        fontSize = (12f * scale).sp,
                         fontWeight = FontWeight.Medium
                     )
                 )
-                if (course.teacherNames.isNotEmpty()) {
+                if (style.showTeacher && topAgenda.teacher.isNotEmpty()) {
                     Spacer(modifier = GlanceModifier.width(4.dp))
                     Text(
-                        text = "· ${course.teacherNames.first()}",
+                        text = "· ${topAgenda.teacher}",
                         maxLines = 1,
-                        style = TextStyle(color = WidgetDataLoader.secondaryText, fontSize = 11.sp)
+                        style = TextStyle(color = palette.secondaryText, fontSize = (11f * scale).sp)
                     )
                 }
             }
@@ -150,8 +195,8 @@ private fun NextClassWidgetContent(
 
         Spacer(modifier = GlanceModifier.defaultWeight())
         Text(
-            text = if (remainingCount > 0) "今日余 $remainingCount 节" else "点击查看课表",
-            style = TextStyle(color = WidgetDataLoader.secondaryText, fontSize = 10.sp)
+            text = footerText,
+            style = TextStyle(color = palette.secondaryText, fontSize = (10.5f * scale).sp)
         )
     }
 }

@@ -660,6 +660,7 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                                 effectiveGlass = effectiveGlass,
                                 onEnterScreen = viewModel::onEnterSchoolCalendar,
                                 onSelectCalendarMonth = viewModel::syncCalendarMonth,
+                                onSaveCustomSchedules = viewModel::saveCustomSchedules,
                                 onOpenLogin = viewModel::openLogin,
                                 onBack = closeTopSub
                             )
@@ -668,6 +669,7 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                                 backdrop = bgBackdrop,
                                 effectiveGlass = effectiveGlass,
                                 onSaveCountdowns = viewModel::saveCountdowns,
+                                onSaveCustomSchedules = viewModel::saveCustomSchedules,
                                 onBack = closeTopSub
                             )
                             SubRoute.ELECTIVE -> ElectiveStatusScreen(
@@ -689,12 +691,6 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                                 onSetMenuGlassBlur = viewModel::setMenuGlassBlur,
                                 onSetThemeMode = viewModel::setThemeMode,
                                 onNavigateSub = { nested -> openSub(nested, null, 20f) },
-                                onInspectLiveNotification = viewModel::inspectLiveNotificationStatus,
-                                onTriggerTestLiveNotification = viewModel::triggerTestLiveNotification,
-                                onClearTestLiveNotification = viewModel::clearTestLiveNotification,
-                                onOpenLiveNotificationSettings = viewModel::openLiveNotificationSystemSettings,
-                                onOpenExactAlarmSettings = viewModel::openExactAlarmSystemSettings,
-                                onOpenBatteryKeepAliveSettings = viewModel::openBatteryKeepAliveSystemSettings,
                                 onBack = closeTopSub
                             )
                             SubRoute.SETTINGS_BELLS -> SettingsBellsScreen(
@@ -711,6 +707,31 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                                 effectiveGlass = effectiveGlass,
                                 onSetUseCustomBg = viewModel::setUseCustomBg,
                                 onSaveBackground = viewModel::setBackgroundSettings,
+                                onBack = closeTopSub
+                            )
+                            SubRoute.SETTINGS_NOTIF_WIDGET -> SettingsNotifWidgetScreen(
+                                preferences = preferences,
+                                effectiveGlass = effectiveGlass,
+                                onInspectDiagnostic = viewModel::inspectLiveNotificationStatus,
+                                onSetLiveClassEnabled = viewModel::setLiveClassReminderEnabled,
+                                onSetPreClassMinutes = viewModel::setPreClassReminderMinutes,
+                                onSetBackgroundWakeEnabled = viewModel::setBackgroundReminderWakeEnabled,
+                                onSetExamReminderEnabled = viewModel::setExamReminderEnabled,
+                                onSaveWidgetStyle = viewModel::saveWidgetStyle,
+                                onOpenNotificationSettings = viewModel::openNotificationSystemSettings,
+                                onOpenLiveNotificationSettings = viewModel::openLiveNotificationSystemSettings,
+                                onOpenExactAlarmSettings = viewModel::openExactAlarmSystemSettings,
+                                onOpenBatteryKeepAliveSettings = viewModel::openBatteryKeepAliveSystemSettings,
+                                onNavigateWidgetStyle = { openSub(SubRoute.SETTINGS_WIDGET_STYLE, null, 20f) },
+                                onBack = closeTopSub
+                            )
+                            SubRoute.SETTINGS_WIDGET_STYLE -> SettingsWidgetStyleScreen(
+                                preferences = preferences,
+                                todayCourses = todayCourses,
+                                semesterCourses = semesterCourses,
+                                examTasks = examTasks,
+                                effectiveGlass = effectiveGlass,
+                                onSaveWidgetStyle = viewModel::saveWidgetStyle,
                                 onBack = closeTopSub
                             )
                         }

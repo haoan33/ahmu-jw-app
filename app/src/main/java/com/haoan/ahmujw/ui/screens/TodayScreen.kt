@@ -712,11 +712,27 @@ fun TodayScreen(
                     }
                     .groupBy({ it.first }, { it.second })
             }
+            val schedulesByDate = remember(preferences.customSchedules) {
+                preferences.customSchedules
+                    .mapNotNull { s ->
+                        val d = runCatching { LocalDate.parse(s.date.take(10)) }.getOrNull() ?: return@mapNotNull null
+                        d to s
+                    }
+                    .groupBy({ it.first }, { it.second })
+            }
             val activeCountdowns = remember(preferences.countdowns, today) {
                 preferences.countdowns.mapNotNull { cd ->
                     val d = runCatching { LocalDate.parse(cd.targetDate.take(10)) }.getOrNull() ?: return@mapNotNull null
                     cd to ChronoUnit.DAYS.between(today, d)
                 }.sortedBy { it.second }
+            }
+            val upcomingSchedules = remember(preferences.customSchedules, today) {
+                preferences.customSchedules
+                    .filter { sc ->
+                        val d = runCatching { LocalDate.parse(sc.date.take(10)) }.getOrNull()
+                        d != null && !d.isBefore(today)
+                    }
+                    .sortedWith(compareBy({ it.date }, { if (it.allDay) "" else it.time }))
             }
 
             val weekMonday = remember(today) { today.with(DayOfWeek.MONDAY) }
@@ -808,6 +824,7 @@ fun TodayScreen(
                                     schoolHolidaySet = schoolHolidaySet,
                                     coursesByDate = coursesByDate,
                                     examsByDate = examsByDate,
+                                    customSchedulesByDate = schedulesByDate,
                                     isMonthSynced = isMonthSynced
                                 )
                                 val isSel = d == activeStripDate
@@ -896,7 +913,7 @@ fun TodayScreen(
                                                     lineHeight = 9.sp,
                                                     maxLines = 1
                                                 )
-                                                summary.courses.isNotEmpty() || summary.exams.isNotEmpty() -> {
+                                                summary.courses.isNotEmpty() || summary.exams.isNotEmpty() || summary.customSchedules.isNotEmpty() -> {
                                                     Row(horizontalArrangement = Arrangement.spacedBy(2.5.dp)) {
                                                         if (summary.courses.isNotEmpty()) {
                                                             Box(
@@ -918,6 +935,14 @@ fun TodayScreen(
                                                                     .background(AhmuColors.DangerRed)
                                                             )
                                                         }
+                                                        if (summary.customSchedules.isNotEmpty()) {
+                                                            Box(
+                                                                modifier = Modifier
+                                                                    .size(4.dp)
+                                                                    .clip(CircleShape)
+                                                                    .background(Color(0xFF10B981))
+                                                            )
+                                                        }
                                                     }
                                                 }
                                             }
@@ -934,6 +959,7 @@ fun TodayScreen(
                             schoolHolidaySet = schoolHolidaySet,
                             coursesByDate = coursesByDate,
                             examsByDate = examsByDate,
+                            customSchedulesByDate = schedulesByDate,
                             isMonthSynced = isMonthSynced
                         )
                         Spacer(modifier = Modifier.height(9.dp))
@@ -959,7 +985,7 @@ fun TodayScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "近期倒计时",
+                            text = "倒计时与日程",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
@@ -979,7 +1005,7 @@ fun TodayScreen(
                             Spacer(modifier = Modifier.weight(1f))
                         }
                         Text(
-                            text = "管理 (${preferences.countdowns.size}) ›",
+                            text = "管理 (${preferences.countdowns.size + preferences.customSchedules.size}) ›",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.primary,
@@ -993,15 +1019,83 @@ fun TodayScreen(
                     }
 
                     Spacer(modifier = Modifier.height(8.dp))
-                    if (activeCountdowns.isEmpty()) {
+                    if (activeCountdowns.isEmpty() && upcomingSchedules.isEmpty()) {
                         Text(
-                            text = "点右上角「管理」加个放假或考试倒计时，日子更有盼头～",
+                            text = "点右上角「管理」加个放假倒计时或自定义日程，都能同步到小组件～",
                             fontSize = 12.5.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     } else {
                         Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                            activeCountdowns.take(3).forEach { (cd, days) ->
+                            upcomingSchedules.take(1).forEach { sc ->
+                                val scheduleGreen = if (isDark) Color(0xFF34D399) else Color(0xFF059669)
+                                val scDate = runCatching { LocalDate.parse(sc.date.take(10)) }.getOrNull()
+                                val scDays = scDate?.let { ChronoUnit.DAYS.between(today, it) }
+                                val rightLabel = when (scDays) {
+                                    0L -> if (sc.allDay) "今天全天" else "今天 ${sc.time}"
+                                    1L -> if (sc.allDay) "明天全天" else "明天 ${sc.time}"
+                                    else -> sc.date.take(10)
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .clickable {
+                                            onNavigateSubWithBounds(SubRoute.COUNTDOWNS, calCountdownBounds, null)
+                                        }
+                                        .padding(vertical = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                        ) {
+                                            Text(
+                                                text = "日程",
+                                                fontSize = 9.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = scheduleGreen,
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(5.dp))
+                                                    .background(scheduleGreen.copy(alpha = 0.14f))
+                                                    .padding(horizontal = 5.dp, vertical = 1.dp)
+                                            )
+                                            Text(
+                                                text = sc.title,
+                                                fontSize = 14.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.height(1.dp))
+                                        Text(
+                                            text = "${sc.tag.ifBlank { "日程" }}${if (sc.place.isNotBlank()) " · ${sc.place}" else ""}",
+                                            fontSize = 11.5.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .background(scheduleGreen.copy(alpha = 0.14f))
+                                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                                    ) {
+                                        Text(
+                                            text = rightLabel,
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = scheduleGreen
+                                        )
+                                    }
+                                }
+                            }
+                            activeCountdowns.take(2).forEach { (cd, days) ->
                                 val isUrgent = days in 0..7
                                 val pillBg = if (isUrgent) {
                                     AhmuColors.DangerRed.copy(alpha = if (isDark) 0.22f else 0.12f)
@@ -1137,18 +1231,36 @@ private fun TodayCalendarDayBrief(
             holidayAccent.copy(alpha = if (isDark) 0.22f else 0.12f),
             holidayAccent
         )
-        CalendarDayKind.WEEKEND_FREE -> Quadruple(
-            "没有课也没有考试，今天怎么开心怎么来",
-            "周末躺平日",
-            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
-            MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        CalendarDayKind.WEEKDAY_FREE -> Quadruple(
-            "难得工作日没课，去觅食还是补个回笼觉？",
-            "全天无课 ✨",
-            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
-            MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        CalendarDayKind.WEEKEND_FREE -> if (summary.customSchedules.isNotEmpty()) {
+            Quadruple(
+                "日程：${summary.customSchedules.first().title}",
+                "日程 ${summary.customSchedules.size}项",
+                Color(0xFF10B981).copy(alpha = if (isDark) 0.22f else 0.14f),
+                if (isDark) Color(0xFF34D399) else Color(0xFF059669)
+            )
+        } else {
+            Quadruple(
+                "没有课也没有考试，今天怎么开心怎么来",
+                "周末躺平日",
+                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        CalendarDayKind.WEEKDAY_FREE -> if (summary.customSchedules.isNotEmpty()) {
+            Quadruple(
+                "日程：${summary.customSchedules.first().title}",
+                "日程 ${summary.customSchedules.size}项",
+                Color(0xFF10B981).copy(alpha = if (isDark) 0.22f else 0.14f),
+                if (isDark) Color(0xFF34D399) else Color(0xFF059669)
+            )
+        } else {
+            Quadruple(
+                "难得工作日没课，去觅食还是补个回笼觉？",
+                "全天无课 ✨",
+                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
         CalendarDayKind.TEACHING_UNSYNCED -> Quadruple(
             "正在同步本周课表，稍后即可查看排课",
             "教学日",

@@ -30,6 +30,7 @@ import com.haoan.ahmujw.domain.model.CampusInfo
 import com.haoan.ahmujw.domain.model.ClassroomOccupancyItem
 import com.haoan.ahmujw.domain.model.CountdownItem
 import com.haoan.ahmujw.domain.model.CourseScheduleItem
+import com.haoan.ahmujw.domain.model.CustomScheduleItem
 import com.haoan.ahmujw.domain.model.ElectiveCourseStatus
 import com.haoan.ahmujw.domain.model.ExamTaskItem
 import com.haoan.ahmujw.domain.model.GlassLevel
@@ -37,6 +38,7 @@ import com.haoan.ahmujw.domain.model.GradeSummary
 import com.haoan.ahmujw.domain.model.SchoolCalendarInfo
 import com.haoan.ahmujw.domain.model.SemesterInfo
 import com.haoan.ahmujw.domain.model.ThemeMode
+import com.haoan.ahmujw.domain.model.WidgetStyleConfig
 import com.haoan.ahmujw.domain.schedule.ScheduleCalculator
 import com.haoan.ahmujw.ui.auth.SilentAuthRefresher
 import com.haoan.ahmujw.ui.notification.ClassReminderScheduler
@@ -66,7 +68,17 @@ enum class MainTab {
 }
 
 enum class SubRoute {
-    EMPTY_ROOMS, STUDY_PLAN, EXAMS_CALENDAR, CALENDAR, COUNTDOWNS, ELECTIVE, SETTINGS, SETTINGS_BELLS, SETTINGS_BG
+    EMPTY_ROOMS,
+    STUDY_PLAN,
+    EXAMS_CALENDAR,
+    CALENDAR,
+    COUNTDOWNS,
+    ELECTIVE,
+    SETTINGS,
+    SETTINGS_BELLS,
+    SETTINGS_BG,
+    SETTINGS_NOTIF_WIDGET,
+    SETTINGS_WIDGET_STYLE
 }
 
 data class WallpaperDecoded(
@@ -452,6 +464,58 @@ class AhmuAppViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch { sessionStore.setBackgroundSettings(uri, brightness, opacity, pages) }
     }
     fun saveCountdowns(items: List<CountdownItem>) { viewModelScope.launch { sessionStore.saveCountdowns(items) } }
+    fun saveCustomSchedules(items: List<CustomScheduleItem>) {
+        viewModelScope.launch {
+            sessionStore.saveCustomSchedules(items)
+            WidgetUpdater.updateAllWidgets(getApplication())
+        }
+    }
+
+    fun setLiveClassReminderEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            sessionStore.setLiveClassReminderEnabled(enabled)
+            withContext(Dispatchers.IO) {
+                ClassReminderScheduler.refreshFromDatabaseAndSchedule(getApplication())
+            }
+        }
+    }
+
+    fun setPreClassReminderMinutes(minutes: Int) {
+        viewModelScope.launch {
+            sessionStore.setPreClassReminderMinutes(minutes)
+            withContext(Dispatchers.IO) {
+                ClassReminderScheduler.refreshFromDatabaseAndSchedule(getApplication())
+            }
+        }
+    }
+
+    fun setBackgroundReminderWakeEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            sessionStore.setBackgroundReminderWakeEnabled(enabled)
+            withContext(Dispatchers.IO) {
+                ClassReminderScheduler.refreshFromDatabaseAndSchedule(getApplication())
+            }
+        }
+    }
+
+    fun setExamReminderEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            sessionStore.setExamReminderEnabled(enabled)
+            withContext(Dispatchers.IO) {
+                ClassReminderScheduler.refreshFromDatabaseAndSchedule(getApplication())
+            }
+        }
+    }
+
+    fun saveWidgetStyle(config: WidgetStyleConfig) {
+        viewModelScope.launch {
+            sessionStore.saveWidgetStyle(config)
+            WidgetUpdater.updateAllWidgets(getApplication())
+            withContext(Dispatchers.IO) {
+                ClassReminderScheduler.refreshFromDatabaseAndSchedule(getApplication())
+            }
+        }
+    }
 
     fun logout(clearCache: Boolean) {
         viewModelScope.launch {
@@ -472,28 +536,8 @@ class AhmuAppViewModel(application: Application) : AndroidViewModel(application)
     fun inspectLiveNotificationStatus(): LiveNotificationDiagnostic =
         LiveClassNotificationManager.inspectDiagnostic(getApplication())
 
-    fun triggerTestLiveNotification(isOngoing: Boolean): LiveNotificationDiagnostic {
-        val diag = LiveClassNotificationManager.triggerTestReminder(getApplication(), isOngoing)
-        _toastMessage.value = if (!diag.hasNotificationPermission) {
-            "请先打开系统通知权限后再试"
-        } else if (isOngoing) {
-            "已发送「正在上课」实况测试提醒，倒计时每分钟会自动刷新"
-        } else {
-            "已发送「即将上课」实况测试提醒，倒计时每分钟会自动刷新"
-        }
-        return diag
-    }
-
-    fun clearTestLiveNotification(): LiveNotificationDiagnostic {
-        val diag = LiveClassNotificationManager.clearTestPreviewAndRestore(
-            getApplication(),
-            todayCourses.value
-        )
-        viewModelScope.launch(Dispatchers.IO) {
-            ClassReminderScheduler.refreshFromDatabaseAndSchedule(getApplication())
-        }
-        _toastMessage.value = "已清除模拟上课提醒"
-        return diag
+    fun openNotificationSystemSettings() {
+        LiveClassNotificationManager.openNotificationSettings(getApplication())
     }
 
     fun openLiveNotificationSystemSettings() {

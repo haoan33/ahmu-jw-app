@@ -6,8 +6,12 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.PowerManager
+import com.haoan.ahmujw.core.storage.EncryptedSessionStore
 import com.haoan.ahmujw.data.local.db.AhmuDatabase
 import com.haoan.ahmujw.domain.model.CourseScheduleItem
+import com.haoan.ahmujw.domain.model.ExamTaskItem
+import com.haoan.ahmujw.domain.schedule.WidgetScheduleResolver
+import com.haoan.ahmujw.ui.widget.WidgetUpdater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -15,10 +19,11 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 
 /**
- * Schedules system [AlarmManager] wake-ups so live class reminders appear automatically
- * 60 minutes before class and tick every minute even when the app is closed.
+ * Coordinates background wake-ups for live class reminders, exam reminders,
+ * and automatic WakeUp-style widget rollovers when today's classes finish.
  */
 object ClassReminderScheduler {
 
@@ -27,9 +32,12 @@ object ClassReminderScheduler {
 
     suspend fun refreshFromDatabaseAndSchedule(context: Context) {
         val appContext = context.applicationContext
-        val today = LocalDate.now()
+        val prefs = EncryptedSessionStore(appContext).preferencesFlow.first()
+        val now = LocalDateTime.now()
+        val today = now.toLocalDate()
         val tomorrow = today.plusDays(1)
         val dao = AhmuDatabase.getInstance(appContext).academicDao()
+
         val entities = runCatching {
             dao.observeCoursesInRange(today.toString(), tomorrow.toString()).first()
         }.getOrDefault(emptyList())
@@ -54,8 +62,66 @@ object ClassReminderScheduler {
             )
         }
 
-        val nextWake = LiveClassNotificationManager.updateFromCourses(appContext, courses)
-        scheduleWakeUpAt(appContext, nextWake)
+        val nextClassWake = LiveClassNotificationManager.updateFromCourses(
+            context = appContext,
+            courses = courses,
+            enabled = prefs.liveClassReminderEnabled,
+            preClassMinutes = prefs.preClassReminderMinutes,
+            now = now
+        )
+
+        // Update upcoming exam reminder
+        val semesters = runCatching { dao.observeSemesters().first() }.getOrDefault(emptyList())
+        val currentSem = semesters.firstOrNull { it.isCurrent } ?: semesters.firstOrNull()
+        val upcomingExamPair = if (currentSem != null && prefs.examReminderEnabled) {
+            val exams = runCatching { dao.observeExamTasks(currentSem.id).first() }.getOrDefault(emptyList())
+            exams.filter { !it.finished }
+                .mapNotNull { e ->
+                    val date = runCatching { LocalDate.parse(e.date.take(10)) }.getOrNull() ?: return@mapNotNull null
+                    if (date.isBefore(today)) return@mapNotNull null
+                    val item = ExamTaskItem(
+                        examTaskId = e.examTaskId,
+                        lessonId = e.lessonId,
+                        lessonNo = e.lessonNo,
+                        courseCode = e.courseCode,
+                        courseName = e.courseName,
+                        date = e.date,
+                        timeStart = e.timeStart,
+                        timeEnd = e.timeEnd,
+                        placeName = e.placeName,
+                        examType = e.examType,
+                        examTypeName = e.examTypeName,
+                        finished = e.finished
+                    )
+                    item to ChronoUnit.DAYS.between(today, date)
+                }
+                .minByOrNull { it.second }
+        } else {
+            null
+        }
+        LiveClassNotificationManager.updateExamReminder(
+            context = appContext,
+            upcomingExam = upcomingExamPair?.first,
+            daysLeft = upcomingExamPair?.second,
+            enabled = prefs.examReminderEnabled
+        )
+
+        // Refresh desktop widgets so they roll over to tomorrow as soon as today's classes finish
+        WidgetUpdater.updateAllWidgets(appContext)
+
+        if (!prefs.backgroundReminderWakeEnabled) {
+            scheduleWakeUpAt(appContext, null)
+            return
+        }
+
+        val todayCourses = courses.filter { it.date == today.toString() }
+        val widgetTransition = WidgetScheduleResolver.nextWidgetTransitionAt(
+            todayCourses = todayCourses,
+            now = now,
+            tomorrowSwitchHour = prefs.widgetStyle.tomorrowSwitchHour
+        )
+        val earliestWake = listOfNotNull(nextClassWake, widgetTransition).minOrNull()
+        scheduleWakeUpAt(appContext, earliestWake)
     }
 
     fun scheduleWakeUpAt(context: Context, wakeUpAt: LocalDateTime?) {

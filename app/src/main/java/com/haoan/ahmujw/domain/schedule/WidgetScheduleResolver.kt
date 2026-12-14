@@ -1,0 +1,255 @@
+package com.haoan.ahmujw.domain.schedule
+
+import com.haoan.ahmujw.domain.model.CourseScheduleItem
+import com.haoan.ahmujw.domain.model.CustomScheduleItem
+import com.haoan.ahmujw.domain.model.ExamTaskItem
+import java.time.Duration
+import java.time.LocalDateTime
+import java.time.LocalTime
+
+enum class WidgetAgendaKind {
+    CLASS,
+    EXAM,
+    SCHEDULE
+}
+
+data class WidgetAgendaItem(
+    val kind: WidgetAgendaKind,
+    val title: String,
+    val timeRange: String,
+    val place: String,
+    val teacher: String = "",
+    val statusBadge: String = "",
+    val unitLabel: String = "",
+    val isFinished: Boolean = false,
+    val isOngoing: Boolean = false,
+    val sortKey: String = "99:99"
+)
+
+data class WidgetDayScheduleState(
+    val isShowingTomorrow: Boolean,
+    val displayWeek: Int,
+    val displayCourses: List<CourseScheduleItem>,
+    val displayAgenda: List<WidgetAgendaItem>,
+    val nextOrCurrentToday: NextOrCurrentCourse?,
+    val tomorrowFirstCourse: CourseScheduleItem?,
+    val remainingTodayCount: Int
+)
+
+/**
+ * Resolves whether 2x2 and 4x2 widgets show today's courses/exams/schedules or seamlessly roll over
+ * to tomorrow's schedule (WakeUp-style: when today has no remaining courses/events or once the
+ * configured evening preview hour is reached).
+ */
+object WidgetScheduleResolver {
+
+    fun resolve(
+        todayCourses: List<CourseScheduleItem>,
+        tomorrowCourses: List<CourseScheduleItem>,
+        currentWeek: Int,
+        tomorrowWeek: Int,
+        now: LocalDateTime,
+        tomorrowSwitchHour: Int,
+        todayExams: List<ExamTaskItem> = emptyList(),
+        tomorrowExams: List<ExamTaskItem> = emptyList(),
+        todaySchedules: List<CustomScheduleItem> = emptyList(),
+        tomorrowSchedules: List<CustomScheduleItem> = emptyList()
+    ): WidgetDayScheduleState {
+        val sortedToday = todayCourses.sortedBy { it.startTime }
+        val sortedTomorrow = tomorrowCourses.sortedBy { it.startTime }
+        val nextOrCurrentToday = ScheduleCalculator.findCurrentOrNextCourse(sortedToday, now)
+        val nowTime = now.toLocalTime()
+
+        val remainingTodayClassCount = sortedToday.count { c ->
+            val end = parseTimeOrNull(c.endTime) ?: return@count false
+            nowTime.isBefore(end)
+        }
+
+        val hasRemainingTodayExam = todayExams.any { ex ->
+            if (ex.finished) return@any false
+            val end = parseTimeOrNull(ex.timeEnd)
+            end == null || nowTime.isBefore(end)
+        }
+
+        val hasRemainingTimedSchedule = todaySchedules.any { sc ->
+            if (sc.allDay) return@any false
+            val st = parseTimeOrNull(sc.time) ?: return@any true
+            nowTime.isBefore(st.plusHours(1))
+        }
+
+        val eveningSwitchThreshold = if (tomorrowSwitchHour in 18..23) tomorrowSwitchHour else 21
+        val hasActiveAllDaySchedule = todaySchedules.any { it.allDay } &&
+            now.hour < eveningSwitchThreshold &&
+            (sortedTomorrow.isEmpty() || nextOrCurrentToday != null || sortedToday.isEmpty())
+
+        val todayStillActive = (nextOrCurrentToday != null) ||
+            hasRemainingTodayExam ||
+            hasRemainingTimedSchedule ||
+            hasActiveAllDaySchedule
+
+        val eveningPreviewTriggered =
+            tomorrowSwitchHour in 18..23 &&
+                now.hour >= tomorrowSwitchHour &&
+                nextOrCurrentToday?.isOngoing != true &&
+                (sortedTomorrow.isNotEmpty() || tomorrowExams.isNotEmpty() || tomorrowSchedules.isNotEmpty())
+
+        val shouldShowTomorrow = !todayStillActive || eveningPreviewTriggered
+
+        val agenda = if (shouldShowTomorrow) {
+            buildDayAgenda(
+                courses = sortedTomorrow,
+                exams = tomorrowExams,
+                schedules = tomorrowSchedules,
+                isTomorrow = true,
+                nowTime = nowTime
+            )
+        } else {
+            buildDayAgenda(
+                courses = sortedToday,
+                exams = todayExams,
+                schedules = todaySchedules,
+                isTomorrow = false,
+                nowTime = nowTime
+            )
+        }
+
+        return if (shouldShowTomorrow) {
+            WidgetDayScheduleState(
+                isShowingTomorrow = true,
+                displayWeek = tomorrowWeek,
+                displayCourses = sortedTomorrow,
+                displayAgenda = agenda,
+                nextOrCurrentToday = null,
+                tomorrowFirstCourse = sortedTomorrow.firstOrNull(),
+                remainingTodayCount = 0
+            )
+        } else {
+            WidgetDayScheduleState(
+                isShowingTomorrow = false,
+                displayWeek = currentWeek,
+                displayCourses = sortedToday,
+                displayAgenda = agenda,
+                nextOrCurrentToday = nextOrCurrentToday,
+                tomorrowFirstCourse = null,
+                remainingTodayCount = remainingTodayClassCount
+            )
+        }
+    }
+
+    private fun buildDayAgenda(
+        courses: List<CourseScheduleItem>,
+        exams: List<ExamTaskItem>,
+        schedules: List<CustomScheduleItem>,
+        isTomorrow: Boolean,
+        nowTime: LocalTime
+    ): List<WidgetAgendaItem> {
+        val items = mutableListOf<WidgetAgendaItem>()
+
+        courses.forEach { c ->
+            val st = parseTimeOrNull(c.startTime)
+            val ed = parseTimeOrNull(c.endTime)
+            val ongoing = !isTomorrow && st != null && ed != null && !nowTime.isBefore(st) && nowTime.isBefore(ed)
+            val finished = !isTomorrow && ed != null && !nowTime.isBefore(ed)
+            val status = when {
+                isTomorrow -> "明日"
+                ongoing -> "上课中"
+                finished -> "已结"
+                st != null -> {
+                    val mins = Duration.between(nowTime, st).toMinutes()
+                    if (mins in 1..60) "${mins}分后" else "待上"
+                }
+                else -> "待上"
+            }
+            items.add(
+                WidgetAgendaItem(
+                    kind = WidgetAgendaKind.CLASS,
+                    title = c.courseName,
+                    timeRange = "${c.startTime}–${c.endTime}",
+                    place = c.roomName.ifBlank { "待定教室" },
+                    teacher = c.teacherNames.firstOrNull().orEmpty(),
+                    statusBadge = status,
+                    unitLabel = "${c.startUnit}-${c.endUnit}节",
+                    isFinished = finished,
+                    isOngoing = ongoing,
+                    sortKey = c.startTime.ifBlank { "12:00" }
+                )
+            )
+        }
+
+        exams.forEach { e ->
+            val ed = parseTimeOrNull(e.timeEnd)
+            val finished = e.finished || (!isTomorrow && ed != null && !nowTime.isBefore(ed))
+            items.add(
+                WidgetAgendaItem(
+                    kind = WidgetAgendaKind.EXAM,
+                    title = e.courseName,
+                    timeRange = "${e.timeStart}–${e.timeEnd}",
+                    place = e.placeName.ifBlank { "考场待定" },
+                    statusBadge = if (isTomorrow) "明晚开考".takeIf { e.timeStart >= "18:00" } ?: "明日考试" else if (finished) "已考" else "考试",
+                    unitLabel = e.examTypeName.ifBlank { "考试" },
+                    isFinished = finished,
+                    sortKey = e.timeStart.ifBlank { "12:00" }
+                )
+            )
+        }
+
+        schedules.forEach { s ->
+            val st = if (s.allDay) null else parseTimeOrNull(s.time)
+            val finished = !isTomorrow && st != null && !nowTime.isBefore(st.plusHours(1))
+            items.add(
+                WidgetAgendaItem(
+                    kind = WidgetAgendaKind.SCHEDULE,
+                    title = s.title,
+                    timeRange = if (s.allDay) "全天" else s.time.ifBlank { "日程" },
+                    place = s.place.ifBlank { s.tag.ifBlank { "自定义日程" } },
+                    statusBadge = if (s.allDay) "全天日程" else "日程",
+                    unitLabel = s.tag.ifBlank { "日程" },
+                    isFinished = finished,
+                    sortKey = if (s.allDay) "23:59" else s.time.ifBlank { "12:00" }
+                )
+            )
+        }
+
+        // Prioritize active/upcoming items before already-finished items when showing today
+        return if (isTomorrow) {
+            items.sortedBy { it.sortKey }
+        } else {
+            items.sortedWith(compareBy<WidgetAgendaItem> { it.isFinished }.thenBy { it.sortKey })
+        }
+    }
+
+    /**
+     * Computes when the widgets should next refresh automatically (e.g. when the current class ends,
+     * next class starts, or at the configured evening preview hour).
+     */
+    fun nextWidgetTransitionAt(
+        todayCourses: List<CourseScheduleItem>,
+        now: LocalDateTime,
+        tomorrowSwitchHour: Int
+    ): LocalDateTime? {
+        val today = now.toLocalDate()
+        val candidates = mutableListOf<LocalDateTime>()
+        for (c in todayCourses) {
+            val start = parseTimeOrNull(c.startTime)
+            val end = parseTimeOrNull(c.endTime)
+            if (start != null) {
+                val sdt = LocalDateTime.of(today, start).plusSeconds(2)
+                if (sdt.isAfter(now)) candidates.add(sdt)
+            }
+            if (end != null) {
+                val edt = LocalDateTime.of(today, end).plusSeconds(2)
+                if (edt.isAfter(now)) candidates.add(edt)
+            }
+        }
+        if (tomorrowSwitchHour in 18..23) {
+            val eveningDt = LocalDateTime.of(today, LocalTime.of(tomorrowSwitchHour, 0)).plusSeconds(2)
+            if (eveningDt.isAfter(now)) candidates.add(eveningDt)
+        }
+        val midnightDt = today.plusDays(1).atStartOfDay().plusSeconds(2)
+        candidates.add(midnightDt)
+        return candidates.minOrNull()
+    }
+
+    private fun parseTimeOrNull(raw: String): LocalTime? =
+        runCatching { LocalTime.parse(raw.trim()) }.getOrNull()
+}

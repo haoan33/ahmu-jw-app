@@ -524,8 +524,25 @@
   .cal-dot { width: 4px; height: 4px; border-radius: 99px; }
   .cal-dot.cls { background: var(--accent); }
   .cal-dot.exm { background: #DC2626; }
+  .cal-dot.sch { background: #10B981; }
   .cal-strip-cell.selected .cal-dot.cls { background: #93C5FD; }
   [data-theme="dark"] .cal-strip-cell.selected .cal-dot.cls { background: var(--accent); }
+  .item-kind-tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 1.5px 6px;
+    border-radius: 6px;
+    font-size: 9.5px;
+    font-weight: 700;
+    line-height: 1.3;
+    flex-shrink: 0;
+  }
+  .item-kind-tag.cls { background: rgba(37, 99, 235, 0.12); color: #2563EB; }
+  .item-kind-tag.exm { background: rgba(220, 38, 38, 0.12); color: #DC2626; }
+  .item-kind-tag.sch { background: rgba(16, 185, 129, 0.14); color: #059669; }
+  [data-theme="dark"] .item-kind-tag.cls { background: rgba(96, 165, 250, 0.2); color: #93C5FD; }
+  [data-theme="dark"] .item-kind-tag.exm { background: rgba(248, 113, 113, 0.2); color: #FCA5A5; }
+  [data-theme="dark"] .item-kind-tag.sch { background: rgba(52, 211, 153, 0.2); color: #6EE7B7; }
   .cal-fest { font-size: 8px; font-weight: 650; color: #E11D48; line-height: 1; white-space: nowrap; }
   [data-theme="dark"] .cal-fest { color: #FB7185; }
   .cal-strip-cell.selected .cal-fest { color: inherit; opacity: 0.88; }
@@ -1094,7 +1111,16 @@
     align-items: center;
     min-height: 230px;
   }
-  [data-theme="dark"] .wallpaper-stage { background: radial-gradient(circle at 20% 20%, #1E293B 0%, #09090B 100%); }
+  .wallpaper-stage.wall-colorful {
+    background: linear-gradient(135deg, #3B82F6 0%, #8B5CF6 48%, #EC4899 100%);
+  }
+  .wallpaper-stage.wall-light {
+    background: linear-gradient(135deg, #F1F5F9 0%, #E2E8F0 100%);
+  }
+  .wallpaper-stage.wall-dark {
+    background: radial-gradient(circle at 20% 20%, #1E293B 0%, #09090B 100%);
+  }
+  [data-theme="dark"] .wallpaper-stage:not(.wall-colorful):not(.wall-light) { background: radial-gradient(circle at 20% 20%, #1E293B 0%, #09090B 100%); }
   .w-card {
     background: var(--glass-bg);
     backdrop-filter: blur(var(--blur)) saturate(var(--saturate));
@@ -1104,14 +1130,34 @@
     border-radius: 26px;
     padding: 14px 16px;
     color: var(--ink);
+    transition: border-radius 0.16s ease, background 0.16s ease;
   }
   .w-2x2 { width: 182px; height: 182px; display: flex; flex-direction: column; justify-content: space-between; }
   .w-4x2 { width: 356px; min-height: 186px; display: flex; flex-direction: column; gap: 8px; }
   .w-4x4 { width: 356px; min-height: 344px; display: flex; flex-direction: column; gap: 8px; }
-  .w-row-pill { display: flex; gap: 10px; align-items: center; padding: 8px 11px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); }
-  .w-bar { width: 4px; height: 28px; border-radius: 99px; flex-shrink: 0; }
+  .w-row-pill { display: flex; gap: 10px; align-items: center; padding: 7px 10px; border-radius: 13px; border: 1px solid var(--line); background: var(--surface); }
+  .w-row-pill.sch-row { border-style: dashed; border-color: rgba(16, 185, 129, 0.48); background: rgba(16, 185, 129, 0.06); }
+  .w-row-pill.exm-row { border-color: rgba(220, 38, 38, 0.38); background: rgba(220, 38, 38, 0.05); }
+  .w-bar { width: 4px; height: 26px; border-radius: 99px; flex-shrink: 0; }
   .w-mini-grid { display: grid; grid-template-columns: 18px repeat(7, 1fr); grid-template-rows: 16px repeat(5, 42px); gap: 2.5px; font-size: 9px; }
   .w-mini-block { border-radius: 6px; padding: 2.5px 3px; font-size: 8px; line-height: 1.12; font-weight: 650; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; }
+  .w-preview-stage {
+    border-radius: 22px;
+    padding: 14px 10px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 196px;
+    overflow: hidden;
+    margin-bottom: 10px;
+  }
+  .w-preview-stage .w-4x2, .w-preview-stage .w-4x4 { width: 100%; max-width: 332px; }
+  .range-slider {
+    width: 100%;
+    accent-color: var(--accent);
+    cursor: pointer;
+    height: 4px;
+  }
 
   .toast {
     position: fixed;
@@ -1484,103 +1530,18 @@
 
   <!-- SECTION 3: WIDGETS -->
   <section id="sec-widgets" class="panel">
-    <div class="widgets-grid">
+    <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px;padding:12px 16px;border-radius:18px;background:var(--surface);border:1px solid var(--line);">
       <div>
-        <div style="margin-bottom:10px;"><div style="font-size:15px;font-weight:700;">2×2 小方块 · 下一节课</div></div>
-        <div class="wallpaper-stage">
-          <div class="w-card w-2x2">
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-              <span class="pill-badge" style="font-size:10.5px;">28 分钟后</span>
-              <span style="font-size:11px;color:var(--ink-3);">3-4 节</span>
-            </div>
-            <div>
-              <div style="font-size:15px;font-weight:750;line-height:1.28;">药理学与治疗学</div>
-              <div style="font-size:12px;color:var(--ink-2);margin-top:4px;">知源楼南 · C301</div>
-              <div style="font-size:11px;color:var(--ink-3);margin-top:2px;">王老师</div>
-            </div>
-            <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--ink-3);border-top:1px solid var(--line);padding-top:8px;">
-              <span>10:10-11:40</span>
-              <span>今日剩 2 节</span>
-            </div>
-          </div>
-        </div>
+        <strong style="font-size:14.5px;">桌面小组件状态模拟与类型区分</strong>
+        <div style="font-size:12px;color:var(--ink-2);margin-top:2px;">同步展示「课程 / 考试 / 自定义日程」视觉区分，以及今日课毕自动切换「明日」逻辑（你在手机壳里新增的日程也会实时同步到这里）</div>
       </div>
-
-      <div>
-        <div style="margin-bottom:10px;"><div style="font-size:15px;font-weight:700;">4×2 中横条 · 竖条卡片 + 左下角近期考试</div></div>
-        <div class="wallpaper-stage">
-          <div class="w-card w-4x2">
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-              <strong style="font-size:13.5px;">12月10日 周四 · 第15周</strong>
-              <span style="font-size:11px;color:var(--ink-3);">今日 2 节</span>
-            </div>
-            <div class="w-row-pill">
-              <div class="w-bar" style="background:#2563EB;"></div>
-              <div style="flex:1;min-width:0;">
-                <div style="font-size:12.5px;font-weight:700;">药理学与治疗学</div>
-                <div style="font-size:11px;color:var(--ink-2);">10:10–11:40 · 知源楼南 C301</div>
-              </div>
-              <span style="font-size:11px;color:var(--accent);font-weight:650;">待上</span>
-            </div>
-            <div class="w-row-pill">
-              <div class="w-bar" style="background:#6366F1;"></div>
-              <div style="flex:1;min-width:0;">
-                <div style="font-size:12.5px;font-weight:700;">生物化学与分子生物学</div>
-                <div style="font-size:11px;color:var(--ink-2);">14:00–16:20 · 知源楼北 F303</div>
-              </div>
-              <span style="font-size:11px;color:var(--ink-3);">下午</span>
-            </div>
-            <div style="display:flex;justify-content:space-between;align-items:center;padding-top:4px;border-top:1px solid var(--line);font-size:11.5px;">
-              <span style="color:var(--ink-2);">近期考试：<strong style="color:var(--ink);">有机化学期末</strong></span>
-              <span class="pill-badge" style="padding:2px 8px;font-size:10.5px;">剩 16 天</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div>
-        <div style="margin-bottom:10px;"><div style="font-size:15px;font-weight:700;">4×4 大方块 · 完整周课表</div></div>
-        <div class="wallpaper-stage">
-          <div class="w-card w-4x4">
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-              <strong style="font-size:14px;">第 15 周完整课表</strong>
-              <span style="font-size:11px;color:var(--ink-3);">含周末</span>
-            </div>
-            <div class="w-mini-grid">
-              <div></div>
-              <div style="text-align:center;color:var(--ink-3);">一</div>
-              <div style="text-align:center;color:var(--ink-3);">二</div>
-              <div style="text-align:center;color:var(--ink-3);">三</div>
-              <div style="text-align:center;color:var(--accent);font-weight:750;">四</div>
-              <div style="text-align:center;color:var(--ink-3);">五</div>
-              <div style="text-align:center;color:var(--ink-3);">六</div>
-              <div style="text-align:center;color:var(--ink-3);">日</div>
-
-              <div style="color:var(--ink-3);display:grid;place-items:center;">1-2</div>
-              <div class="w-mini-block pal-slate" style="grid-column:2;grid-row:2 / 4;"><span>马原</span><span>A404</span></div>
-              <div class="w-mini-block pal-indigo" style="grid-column:6;grid-row:2 / 3;"><span>英语</span><span>E201</span></div>
-
-              <div style="color:var(--ink-3);display:grid;place-items:center;grid-row:3;">3-4</div>
-              <div class="w-mini-block pal-rose" style="grid-column:5;grid-row:3 / 4;"><span>职业</span><span>C301</span></div>
-
-              <div style="color:var(--ink-3);display:grid;place-items:center;grid-row:4;">5-7</div>
-              <div class="w-mini-block pal-blue" style="grid-column:3;grid-row:4 / 6;"><span>生化</span><span>F303</span></div>
-              <div class="w-mini-block pal-cyan" style="grid-column:4;grid-row:4 / 6;"><span>心理</span><span>B307</span></div>
-              <div class="w-mini-block pal-amber" style="grid-column:5;grid-row:4 / 6;"><span>药理</span><span>F205</span></div>
-              <div class="w-mini-block pal-cyan" style="grid-column:7;grid-row:4 / 5;"><span>实验</span><span>203</span></div>
-
-              <div style="color:var(--ink-3);display:grid;place-items:center;grid-row:5;">8</div>
-              <div style="color:var(--ink-3);display:grid;place-items:center;grid-row:6;">9-11</div>
-              <div class="w-mini-block pal-purple" style="grid-column:4;grid-row:6 / 7;"><span>线上</span><span>平台</span></div>
-            </div>
-            <div style="margin-top:auto;padding-top:6px;border-top:1px solid var(--line);display:flex;justify-content:space-between;font-size:11px;color:var(--ink-2);">
-              <span>下一节：职业发展与就业指导 · 10:10</span>
-              <span style="color:var(--accent);font-weight:650;">C301</span>
-            </div>
-          </div>
-        </div>
+      <div class="chip-row" style="margin:0;">
+        <button class="f-chip active" id="secw-mode-today" onclick="setSecWidgetsDayMode('today')">今日上课中</button>
+        <button class="f-chip" id="secw-mode-tomorrow" onclick="setSecWidgetsDayMode('tomorrow')">今日已上完→切明日</button>
+        <button class="f-chip" id="secw-mode-empty" onclick="setSecWidgetsDayMode('empty')">近两日无课</button>
       </div>
     </div>
+    <div class="widgets-grid" id="widgets-showcase-grid"></div>
   </section>
 </main>
 
@@ -1746,11 +1707,39 @@
     calMonthIdx: 4, // 2026-12 (Aug=0, Sep=1, Oct=2, Nov=3, Dec=4, Jan27=5)
     calSelectedDate: "2026-12-10",
     examsTab: "calendar",
+    cdTab: "all",
     countdowns: [
       { id: 1, title: "有机化学期末考试", date: "2026-12-28", days: 16, tag: "考试" },
       { id: 2, title: "寒假放假", date: "2027-01-17", days: 36, tag: "放假" },
       { id: 3, title: "计算机二级上机", date: "2026-12-27", days: 15, tag: "考证" }
-    ]
+    ],
+    customSchedules: [
+      { id: 101, date: "2026-12-10", allDay: false, time: "19:30", title: "课题组文献汇报", place: "药学院 308 会议室", tag: "学业" },
+      { id: 102, date: "2026-12-11", allDay: false, time: "16:30", title: "学生会例会", place: "学生活动中心 202", tag: "社团" },
+      { id: 103, date: "2026-12-14", allDay: true, time: "", title: "体测预约确认", place: "线上确认窗口", tag: "提醒" }
+    ],
+    notifSettings: {
+      liveClass: true,
+      preMinutes: 60,
+      bgWake: true,
+      examReminder: true,
+      simMissingPerm: false
+    },
+    widgetConfig: {
+      previewSize: "4x2",
+      previewDayMode: "today",
+      previewStageBg: "wallpaper",
+      themeMode: "system",
+      bgStyle: "frosted",
+      bgOpacity: 88,
+      cornerRadiusDp: 22,
+      colorScheme: "softBlue",
+      fontScale: "normal",
+      showTeacher: true,
+      showExamFooter: true,
+      tomorrowSwitchMode: "afterLast"
+    },
+    secWidgetsDayMode: "today"
   };
 
   function termToGradeText(term) {
@@ -2415,6 +2404,8 @@
     else if (name === "settings") overlay.innerHTML = buildSettingsHtml();
     else if (name === "settingUnits") overlay.innerHTML = buildSettingUnitsHtml();
     else if (name === "settingBg") overlay.innerHTML = buildSettingBgHtml();
+    else if (name === "settingNotifWidget") overlay.innerHTML = buildSettingNotifWidgetHtml();
+    else if (name === "settingWidgetStyle") overlay.innerHTML = buildSettingWidgetStyleHtml();
   }
 
   /* Empty Rooms with Campus Popover + All Real Buildings */
@@ -2540,14 +2531,54 @@
     document.getElementById("plan-list-box").innerHTML = buildPlanListHtml();
   }
 
+  function setCdTab(tab) {
+    appState.cdTab = tab;
+    renderSubpageContent("countdowns");
+  }
+
   function buildCountdownsHtml() {
+    const tab = appState.cdTab || "all";
+    const sortedSchedules = [...appState.customSchedules].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
     return `
       <div class="back-bar">
         <button class="back-btn" onclick="closeSubpage()">‹ 返回</button>
-        <strong style="font-size:15px;">倒计时</strong>
-        <button class="back-btn" style="color:var(--accent);" onclick="openAddCountdown()">+ 新建</button>
+        <strong style="font-size:15px;">倒计时与日程</strong>
+        <button class="back-btn" style="color:var(--accent);" onclick="${tab==='schedules'?'openAddCustomSchedule()':'openAddCountdown()'}">+ 新建</button>
       </div>
-      <div>
+      <div class="chip-row" style="margin-bottom:10px;">
+        <button class="f-chip ${tab==='all'?'active':''}" onclick="setCdTab('all')">全部</button>
+        <button class="f-chip ${tab==='countdowns'?'active':''}" onclick="setCdTab('countdowns')">倒计时（${appState.countdowns.length}）</button>
+        <button class="f-chip ${tab==='schedules'?'active':''}" onclick="setCdTab('schedules')">自定义日程（${appState.customSchedules.length}）</button>
+      </div>
+      ${(tab === "all" || tab === "schedules") ? `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin:4px 2px 6px;">
+          <span style="font-size:12px;font-weight:700;color:var(--ink-2);">自定义日程 · 同步显示到校历与桌面小组件</span>
+          <button class="cal-link-btn" style="font-size:11.5px;color:#059669;" onclick="openAddCustomSchedule()">+ 添加日程</button>
+        </div>
+        ${sortedSchedules.length ? sortedSchedules.map(s => `
+          <div class="card" style="border-left:3.5px solid #10B981;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <div style="min-width:0;">
+                <div style="display:flex;align-items:center;gap:6px;">
+                  <span class="item-kind-tag sch">日程</span>
+                  <strong style="font-size:13.5px;">${s.title}</strong>
+                  ${s.tag ? `<span class="pill-badge" style="font-size:10px;padding:1px 6px;background:rgba(16,185,129,0.12);color:#059669;">${s.tag}</span>` : ""}
+                </div>
+                <div style="font-size:11.5px;color:var(--ink-2);margin-top:4px;">${s.date} · ${s.allDay ? "全天" : s.time}${s.place ? " · " + s.place : ""}</div>
+              </div>
+              <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+                <button class="f-chip" style="padding:4px 8px;font-size:11px;" onclick="selectCalDate('${s.date}');openSubpage('exams', document.body);">看日历</button>
+                <button class="f-chip" style="padding:4px 8px;font-size:11px;" onclick="deleteCustomSchedule(${s.id})">删</button>
+              </div>
+            </div>
+          </div>
+        `).join("") : `<div class="card" style="font-size:12px;color:var(--ink-3);text-align:center;">还没有自定义日程，点右上角可随时添加</div>`}
+      ` : ""}
+      ${(tab === "all" || tab === "countdowns") ? `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin:10px 2px 6px;">
+          <span style="font-size:12px;font-weight:700;color:var(--ink-2);">重要倒计时</span>
+          <button class="cal-link-btn" style="font-size:11.5px;" onclick="openAddCountdown()">+ 添加倒计时</button>
+        </div>
         ${appState.countdowns.map(cd => `
           <div class="card">
             <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -2565,7 +2596,7 @@
             </div>
           </div>
         `).join("")}
-      </div>
+      ` : ""}
     `;
   }
 
@@ -2597,6 +2628,60 @@
     appState.countdowns = appState.countdowns.filter(x => x.id !== id);
     renderSubpageContent("countdowns");
     renderPrimary(false);
+  }
+
+  function openAddCustomSchedule(prefillDate) {
+    const d = prefillDate || appState.calSelectedDate || CAL_TODAY;
+    document.getElementById("glass-sheet").innerHTML = `
+      <div class="sheet-handle"></div>
+      <strong style="font-size:17px;">新建自定义日程</strong>
+      <div style="font-size:12px;color:var(--ink-2);margin-top:3px;">保存后会以绿色「日程」标签显示在校历与桌面小组件中</div>
+      <div style="display:flex;flex-direction:column;gap:10px;margin-top:12px;">
+        <input class="input-box" id="sch-title-in" placeholder="日程内容（例如：课题组例会 / 英语角）" />
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <input class="input-box" id="sch-date-in" type="date" value="${d}" />
+          <input class="input-box" id="sch-time-in" type="time" value="19:00" />
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:4px 2px;">
+          <span style="font-size:12.5px;color:var(--ink-2);">全天日程（不限具体时刻）</span>
+          <div class="switch" id="sch-allday-sw" onclick="this.classList.toggle('on');document.getElementById('sch-time-in').disabled=this.classList.contains('on');"></div>
+        </div>
+        <div style="display:grid;grid-template-columns:1.5fr 1fr;gap:8px;">
+          <input class="input-box" id="sch-place-in" placeholder="地点或备注（选填）" />
+          <input class="input-box" id="sch-tag-in" placeholder="标签" value="学业" />
+        </div>
+        <button class="primary-btn" onclick="saveNewCustomSchedule()">保存日程</button>
+      </div>
+    `;
+    document.getElementById("sheet-mask").classList.add("open");
+  }
+
+  function saveNewCustomSchedule() {
+    const title = document.getElementById("sch-title-in").value.trim() || "我的日程";
+    const date = document.getElementById("sch-date-in").value || CAL_TODAY;
+    const allDay = document.getElementById("sch-allday-sw").classList.contains("on");
+    const time = allDay ? "" : (document.getElementById("sch-time-in").value || "19:00");
+    const place = document.getElementById("sch-place-in").value.trim();
+    const tag = document.getElementById("sch-tag-in").value.trim() || "日程";
+    appState.customSchedules.push({ id: Date.now(), date, allDay, time, title, place, tag });
+    appState.calSelectedDate = date;
+    closeSheet();
+    if (appState.subpage === "exams" || appState.subpage === "countdowns" || appState.subpage === "settingWidgetStyle") {
+      renderSubpageContent(appState.subpage);
+    }
+    renderPrimary(false);
+    renderWidgetsShowcase();
+    showToast("日程已添加，并同步到校历与小组件");
+  }
+
+  function deleteCustomSchedule(id) {
+    appState.customSchedules = appState.customSchedules.filter(x => x.id !== id);
+    if (appState.subpage === "exams" || appState.subpage === "countdowns" || appState.subpage === "settingWidgetStyle") {
+      renderSubpageContent(appState.subpage);
+    }
+    renderPrimary(false);
+    renderWidgetsShowcase();
+    showToast("已删除该日程");
   }
 
   /* ---------- School Calendar Data & Interactive Card Builders (2026-2027 1) ---------- */
@@ -2650,6 +2735,7 @@
     const fest = CAL_FESTIVALS[iso] || null;
     const isHoliday = CAL_HOLIDAYS.has(iso);
     const exams = CAL_EXAMS[iso] || [];
+    const schedules = (appState.customSchedules || []).filter(s => s.date === iso);
     // Simulate realistic classes: Mon-Fri inside term (non-holiday, weeks 1..18) have courses, Wed has 0 courses on week 15 for variety
     let classes = [];
     if (inTerm && !isHoliday && wd < 5 && week <= 18) {
@@ -2678,10 +2764,12 @@
       kind = "holiday"; statusText = `${fest ? fest.full : "节假日"} · 放假`; chipCls = "hol";
       detailText = fest ? `${fest.full}学校放假！快约上搭子出去玩` : "校历标注节假日，全天不上课，安心躺平～";
     } else if (wd >= 5) {
-      kind = "weekend"; statusText = "周末躺平日"; chipCls = "free";
-      detailText = "没有课也没有考试，今天怎么开心怎么来";
+      kind = "weekend"; statusText = schedules.length ? `有 ${schedules.length} 项日程` : "周末躺平日"; chipCls = "free";
+      detailText = schedules.length ? `${schedules[0].title} · 自定义日程` : "没有课也没有考试，今天怎么开心怎么来";
+    } else if (schedules.length) {
+      detailText = `${schedules[0].title}${schedules.length > 1 ? ` 等 ${schedules.length} 项日程` : ""}`;
     }
-    return { iso, y: dt.getFullYear(), m: dt.getMonth() + 1, d: dt.getDate(), wd, wdLabel, inTerm, week, fest, isHoliday, exams, classes, kind, statusText, chipCls, detailText };
+    return { iso, y: dt.getFullYear(), m: dt.getMonth() + 1, d: dt.getDate(), wd, wdLabel, inTerm, week, fest, isHoliday, exams, classes, schedules, kind, statusText, chipCls, detailText };
   }
 
   function setTodayCalStyle(style) {
@@ -2735,7 +2823,7 @@
       : (info.inTerm && info.isHoliday && !info.classes.length ? `<span class="cal-corner rest">休</span>` : "");
     const bottom = info.fest
       ? `<span class="cal-fest">${info.fest.short}</span>`
-      : `${info.classes.length ? '<i class="cal-dot cls"></i>' : ''}${info.exams.length ? '<i class="cal-dot exm"></i>' : ''}`;
+      : `${info.classes.length ? '<i class="cal-dot cls"></i>' : ''}${info.exams.length ? '<i class="cal-dot exm"></i>' : ''}${info.schedules.length ? '<i class="cal-dot sch"></i>' : ''}`;
     return `
       <button class="${cls}" onclick="event.stopPropagation();selectCalDate('${info.iso}')">
         ${corner}
@@ -2777,15 +2865,28 @@
   }
 
   function renderMergedCountdownsHtml() {
+    const upcomingSch = (appState.customSchedules || []).filter(s => s.date >= CAL_TODAY).slice(0, 1);
     return `
       <div class="cal-cd-section">
         <div class="cal-cd-head">
           <div style="display:flex;align-items:center;gap:6px;">
-            <strong style="font-size:13px;">近期倒计时</strong>
-            <span style="font-size:10.5px;color:var(--ink-3);">距元旦连休 3 天还有 22 天</span>
+            <strong style="font-size:13px;">倒计时与日程</strong>
+            <span style="font-size:10.5px;color:var(--ink-3);">日程 ${appState.customSchedules.length} 项</span>
           </div>
-          <button class="cal-link-btn" style="font-size:11.5px;" onclick="openSubpage('countdowns', this.closest('.cal-card'))">管理（${appState.countdowns.length}）›</button>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <button class="cal-link-btn" style="font-size:11.5px;color:#059669;" onclick="openAddCustomSchedule()">+ 日程</button>
+            <button class="cal-link-btn" style="font-size:11.5px;" onclick="openSubpage('countdowns', this.closest('.cal-card'))">管理 ›</button>
+          </div>
         </div>
+        ${upcomingSch.map(s => `
+          <div class="cal-cd-row" style="border-style:dashed;border-color:rgba(16,185,129,0.45);" onclick="selectCalDate('${s.date}')">
+            <div style="min-width:0;">
+              <div style="display:flex;align-items:center;gap:5px;font-size:12.5px;font-weight:700;"><span class="item-kind-tag sch">日程</span>${s.title}</div>
+              <div style="font-size:10.5px;color:var(--ink-3);margin-top:1px;">${s.date} ${s.allDay?'全天':s.time}${s.place ? ' · ' + s.place : ''}</div>
+            </div>
+            <span class="pill-badge" style="font-size:10.5px;background:rgba(16,185,129,0.14);color:#059669;flex-shrink:0;">${s.date===CAL_TODAY?'今天':'日程'}</span>
+          </div>
+        `).join("")}
         ${appState.countdowns.slice(0, 2).map(cd => `
           <div class="cal-cd-row" onclick="selectCalDate('${cd.date}')">
             <div style="min-width:0;">
@@ -2826,6 +2927,7 @@
           <div class="cal-legend">
             <span class="cal-legend-item"><i class="cal-dot cls"></i>有课</span>
             <span class="cal-legend-item"><i class="cal-dot exm"></i>考试</span>
+            <span class="cal-legend-item"><i class="cal-dot sch"></i>日程</span>
             <span class="cal-legend-item"><strong style="color:#E11D48;font-size:10px;">休</strong>节假日</span>
             <span style="margin-left:auto;color:var(--accent);font-weight:650;cursor:pointer;" onclick="openFullCalendarFromToday(this.closest('.cal-card'))">全屏校历 ›</span>
           </div>
@@ -2920,6 +3022,7 @@
           <div class="cal-legend">
             <span class="cal-legend-item"><i class="cal-dot cls"></i>有课</span>
             <span class="cal-legend-item"><i class="cal-dot exm"></i>考试</span>
+            <span class="cal-legend-item"><i class="cal-dot sch"></i>日程</span>
             <span class="cal-legend-item"><strong style="color:#E11D48;font-size:10px;">休</strong>节假日</span>
           </div>
         </div>
@@ -2930,13 +3033,19 @@
               <strong style="font-size:14.5px;">${sel.m}月${sel.d}日 ${sel.wdLabel}${sel.iso === CAL_TODAY ? " · 今天" : ""}</strong>
               <div style="font-size:11px;color:var(--ink-3);margin-top:2px;">${sel.week ? `第 ${sel.week} 教学周` : "非本学期教学周"}${sel.fest ? ` · ${sel.fest.full}` : ""}</div>
             </div>
-            <span class="cal-status-chip ${sel.chipCls}">${sel.statusText}</span>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <button class="f-chip" style="padding:3px 9px;font-size:11px;color:#059669;border-color:rgba(16,185,129,0.4);" onclick="openAddCustomSchedule('${sel.iso}')">+ 添加日程</button>
+              <span class="cal-status-chip ${sel.chipCls}">${sel.statusText}</span>
+            </div>
           </div>
           ${sel.exams.map(e => `
             <div class="row-item" style="padding:7px 0;">
               <div style="display:flex;align-items:center;gap:8px;">
                 <span style="width:3px;height:26px;border-radius:99px;background:#DC2626;"></span>
-                <div><strong>${e.name}</strong><div style="font-size:11px;color:var(--ink-2);">${e.time} · ${e.room}</div></div>
+                <div>
+                  <div style="display:flex;align-items:center;gap:5px;"><span class="item-kind-tag exm">考试</span><strong>${e.name}</strong></div>
+                  <div style="font-size:11px;color:var(--ink-2);">${e.time} · ${e.room}</div>
+                </div>
               </div>
             </div>
           `).join("")}
@@ -2944,11 +3053,26 @@
             <div class="row-item" style="padding:7px 0;">
               <div style="display:flex;align-items:center;gap:8px;">
                 <span style="width:3px;height:26px;border-radius:99px;background:var(--accent);"></span>
-                <div><strong>${c.name}</strong><div style="font-size:11px;color:var(--ink-2);">${c.time} · ${c.room}</div></div>
+                <div>
+                  <div style="display:flex;align-items:center;gap:5px;"><span class="item-kind-tag cls">课程</span><strong>${c.name}</strong></div>
+                  <div style="font-size:11px;color:var(--ink-2);">${c.time} · ${c.room}</div>
+                </div>
               </div>
             </div>
           `).join("")}
-          ${!sel.exams.length && !sel.classes.length ? `<div style="font-size:12px;color:var(--ink-2);">${sel.detailText}</div>` : ""}
+          ${sel.schedules.map(s => `
+            <div class="row-item" style="padding:7px 0;">
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span style="width:3px;height:26px;border-radius:99px;background:#10B981;"></span>
+                <div>
+                  <div style="display:flex;align-items:center;gap:5px;"><span class="item-kind-tag sch">日程</span><strong>${s.title}</strong></div>
+                  <div style="font-size:11px;color:var(--ink-2);">${s.allDay ? "全天" : s.time}${s.place ? " · " + s.place : ""}${s.tag ? " · " + s.tag : ""}</div>
+                </div>
+              </div>
+              <button class="f-chip" style="padding:3px 8px;font-size:11px;" onclick="deleteCustomSchedule(${s.id})">删</button>
+            </div>
+          `).join("")}
+          ${!sel.exams.length && !sel.classes.length && !sel.schedules.length ? `<div style="font-size:12px;color:var(--ink-2);">${sel.detailText}</div>` : ""}
         </div>
 
         <div class="chip-row" style="margin-top:10px;">
@@ -3008,9 +3132,246 @@
           <strong>自定义背景</strong>
           <span style="color:var(--ink-2);">${appState.bgId==='none'?'关闭':'已开启'} ›</span>
         </div>
+        <div class="row-item card-pressable" onclick="renderSubpageContent('settingNotifWidget')">
+          <div>
+            <strong>通知与小组件</strong>
+            <div style="font-size:11px;color:var(--ink-3);margin-top:2px;">上课实况提醒 · 次日课表切换 · 自定义小组件样式</div>
+          </div>
+          <span style="color:var(--ink-2);">设置 ›</span>
+        </div>
         <div class="row-item">
           <strong>液态玻璃</strong>
           <span style="color:var(--ink-2);">全开 / 适中 / 关闭 ›</span>
+        </div>
+      </div>
+    `;
+  }
+
+  function toggleNotifSwitch(key) {
+    const ns = appState.notifSettings;
+    const next = !ns[key];
+    if (next && ns.simMissingPerm) {
+      openPermissionGuideSheet(key);
+      return;
+    }
+    ns[key] = next;
+    renderSubpageContent("settingNotifWidget");
+    showToast(next ? "已开启" : "已关闭");
+  }
+
+  function openPermissionGuideSheet(targetKey) {
+    const map = {
+      liveClass: { title: "需要开启通知与实时活动权限", desc: "开启后才能在开课前与上课时，把当前课程进度和倒计时展示在锁屏和桌面胶囊上。" },
+      bgWake: { title: "需要关闭省电限制并允许准时唤醒", desc: "系统限制后台后，软件在后台未打开时可能收不到上课弹窗，建议把安医教务设为「允许后台运行」。" },
+      examReminder: { title: "需要开启通知权限", desc: "开启通知权限后，临近考试时会在手机通知栏及时提醒你考试时间与考场。" }
+    };
+    const info = map[targetKey] || map.liveClass;
+    document.getElementById("glass-sheet").innerHTML = `
+      <div class="sheet-handle"></div>
+      <strong style="font-size:17px;">${info.title}</strong>
+      <div style="font-size:13px;color:var(--ink-2);line-height:1.55;margin-top:8px;">${info.desc}</div>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:14px;">
+        <button class="primary-btn" onclick="grantDemoPermission('${targetKey}')">去系统设置开启（模拟授权成功）</button>
+        <button class="f-chip" style="padding:10px;border-radius:14px;text-align:center;" onclick="closeSheet()">暂不开启</button>
+      </div>
+    `;
+    document.getElementById("sheet-mask").classList.add("open");
+  }
+
+  function grantDemoPermission(targetKey) {
+    appState.notifSettings.simMissingPerm = false;
+    appState.notifSettings[targetKey] = true;
+    closeSheet();
+    renderSubpageContent("settingNotifWidget");
+    showToast("系统权限已开启，功能已激活");
+  }
+
+  function buildSettingNotifWidgetHtml() {
+    const ns = appState.notifSettings;
+    const wc = appState.widgetConfig;
+    const swMap = { afterLast: "上完即切", "19": "19:00", "20": "20:00", "21": "21:00" };
+    return `
+      <div class="back-bar">
+        <button class="back-btn" onclick="renderSubpageContent('settings')">‹ 设置</button>
+        <strong style="font-size:15px;">通知与小组件</strong>
+        <span style="width:48px;"></span>
+      </div>
+
+      <div class="card" style="background:var(--surface-2);">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <div>
+            <strong style="font-size:12.5px;">演示开关：模拟缺少系统权限</strong>
+            <div style="font-size:11px;color:var(--ink-3);margin-top:2px;">打开后点击下方任意开关，可预览底部权限引导弹窗</div>
+          </div>
+          <div class="switch ${ns.simMissingPerm?'on':''}" onclick="appState.notifSettings.simMissingPerm=!appState.notifSettings.simMissingPerm;renderSubpageContent('settingNotifWidget');"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <strong style="font-size:13.5px;display:block;margin-bottom:4px;">通知提醒</strong>
+        <div class="row-item">
+          <div>
+            <strong>上课实况提醒</strong>
+            <div style="font-size:11px;color:var(--ink-3);margin-top:2px;">开课前与上课时在胶囊与通知栏显示倒计时和进度</div>
+          </div>
+          <div class="switch ${ns.liveClass?'on':''}" onclick="toggleNotifSwitch('liveClass')"></div>
+        </div>
+        ${ns.liveClass ? `
+          <div style="padding:8px 0 10px;border-bottom:1px solid var(--line);">
+            <div style="font-size:11.5px;color:var(--ink-2);margin-bottom:6px;">提前多久开始提醒</div>
+            <div class="chip-row" style="margin:0;">
+              ${[30,45,60,90].map(m => `<button class="f-chip ${ns.preMinutes===m?'active':''}" onclick="appState.notifSettings.preMinutes=${m};renderSubpageContent('settingNotifWidget');">${m} 分钟</button>`).join("")}
+            </div>
+          </div>
+        ` : ""}
+        <div class="row-item">
+          <div>
+            <strong>离后台定时唤醒</strong>
+            <div style="font-size:11px;color:var(--ink-3);margin-top:2px;">软件不在后台运行也能按时发出提醒与刷新桌面小组件</div>
+          </div>
+          <div class="switch ${ns.bgWake?'on':''}" onclick="toggleNotifSwitch('bgWake')"></div>
+        </div>
+        <div class="row-item">
+          <div>
+            <strong>近期考试提醒</strong>
+            <div style="font-size:11px;color:var(--ink-3);margin-top:2px;">考试临近前发送考试时间与考场提醒</div>
+          </div>
+          <div class="switch ${ns.examReminder?'on':''}" onclick="toggleNotifSwitch('examReminder')"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <strong style="font-size:13.5px;display:block;margin-bottom:6px;">桌面小组件</strong>
+        <div style="padding:4px 0 10px;border-bottom:1px solid var(--line);">
+          <div style="font-size:12.5px;font-weight:650;">次日课表自动切换</div>
+          <div style="font-size:11px;color:var(--ink-3);margin:2px 0 7px;">当天最后一节课结束，或当天本来没课时，2×2 与 4×2 自动切到「明日课程」</div>
+          <div class="chip-row" style="margin:0;">
+            ${Object.entries(swMap).map(([k, label]) => `<button class="f-chip ${wc.tomorrowSwitchMode===k?'active':''}" onclick="appState.widgetConfig.tomorrowSwitchMode='${k}';renderSubpageContent('settingNotifWidget');">${label}</button>`).join("")}
+          </div>
+        </div>
+        <div class="row-item card-pressable" onclick="renderSubpageContent('settingWidgetStyle')">
+          <div>
+            <strong>自定义小组件样式</strong>
+            <div style="font-size:11px;color:var(--ink-3);margin-top:2px;">外观风格、透明度、圆角、配色与文字大小（含实时预览）</div>
+          </div>
+          <span style="color:var(--accent);font-weight:650;">去定制 ›</span>
+        </div>
+      </div>
+    `;
+  }
+
+  function updateWidgetStyleProp(key, val) {
+    appState.widgetConfig[key] = val;
+    if (key === "bgOpacity" || key === "cornerRadiusDp") {
+      const lbl = document.getElementById("lbl-" + key);
+      if (lbl) lbl.textContent = key === "bgOpacity" ? `${val}%` : `${val}dp`;
+      const host = document.getElementById("live-widget-preview-host");
+      if (host) host.innerHTML = renderWidgetCardHtml(appState.widgetConfig.previewSize, appState.widgetConfig, appState.widgetConfig.previewDayMode);
+    } else {
+      renderSubpageContent("settingWidgetStyle");
+    }
+    renderWidgetsShowcase();
+  }
+
+  function resetWidgetStyleConfig() {
+    Object.assign(appState.widgetConfig, {
+      themeMode: "system",
+      bgStyle: "frosted",
+      bgOpacity: 88,
+      cornerRadiusDp: 22,
+      colorScheme: "softBlue",
+      fontScale: "normal",
+      showTeacher: true,
+      showExamFooter: true
+    });
+    renderSubpageContent("settingWidgetStyle");
+    renderWidgetsShowcase();
+    showToast("已恢复默认样式");
+  }
+
+  function buildSettingWidgetStyleHtml() {
+    const wc = appState.widgetConfig;
+    const stageCls = wc.previewStageBg === "dark" ? "wall-dark" : (wc.previewStageBg === "light" ? "wall-light" : "wall-colorful");
+    return `
+      <div class="back-bar">
+        <button class="back-btn" onclick="renderSubpageContent('settingNotifWidget')">‹ 通知与小组件</button>
+        <strong style="font-size:15px;">自定义小组件样式</strong>
+        <button class="back-btn" style="color:var(--ink-2);" onclick="resetWidgetStyleConfig()">重置</button>
+      </div>
+
+      <div class="chip-row" style="margin-bottom:6px;">
+        ${[["2x2","2×2 小块"],["4x2","4×2 中条"],["4x4","4×4 全周"]].map(([k,l]) =>
+          `<button class="f-chip ${wc.previewSize===k?'active':''}" onclick="updateWidgetStyleProp('previewSize','${k}')">${l}</button>`
+        ).join("")}
+        ${[["today","今日有课"],["tomorrow","上完→切明日"],["empty","近两日无课"]].map(([k,l]) =>
+          `<button class="f-chip ${wc.previewDayMode===k?'active':''}" onclick="updateWidgetStyleProp('previewDayMode','${k}')">${l}</button>`
+        ).join("")}
+      </div>
+      <div class="chip-row" style="margin-bottom:8px;">
+        <span style="font-size:11px;color:var(--ink-3);align-self:center;">桌面壁纸背景：</span>
+        ${[["wallpaper","彩色壁纸"],["light","纯白浅色"],["dark","暗色桌面"]].map(([k,l]) =>
+          `<button class="f-chip ${wc.previewStageBg===k?'active':''}" onclick="updateWidgetStyleProp('previewStageBg','${k}')">${l}</button>`
+        ).join("")}
+      </div>
+
+      <div class="w-preview-stage wallpaper-stage ${stageCls}" id="live-widget-preview-host">
+        ${renderWidgetCardHtml(wc.previewSize, wc, wc.previewDayMode)}
+      </div>
+
+      <div class="card">
+        <div style="margin-bottom:10px;">
+          <div style="font-size:12px;font-weight:700;margin-bottom:6px;">深浅主题</div>
+          <div class="chip-row" style="margin:0;">
+            ${[["system","跟随系统"],["light","始终浅色"],["dark","始终深色"]].map(([k,l]) =>
+              `<button class="f-chip ${wc.themeMode===k?'active':''}" onclick="updateWidgetStyleProp('themeMode','${k}')">${l}</button>`
+            ).join("")}
+          </div>
+        </div>
+        <div style="margin-bottom:10px;">
+          <div style="font-size:12px;font-weight:700;margin-bottom:6px;">背景风格</div>
+          <div class="chip-row" style="margin:0;">
+            ${[["solid","纯色卡片"],["frosted","半透明磨砂"],["transparent","全透明贴纸"]].map(([k,l]) =>
+              `<button class="f-chip ${wc.bgStyle===k?'active':''}" onclick="updateWidgetStyleProp('bgStyle','${k}')">${l}</button>`
+            ).join("")}
+          </div>
+        </div>
+        <div style="margin-bottom:10px;">
+          <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;margin-bottom:4px;">
+            <span>背景不透明度</span>
+            <span id="lbl-bgOpacity" style="color:var(--accent);">${wc.bgOpacity}%</span>
+          </div>
+          <input class="range-slider" type="range" min="15" max="100" value="${wc.bgOpacity}" oninput="updateWidgetStyleProp('bgOpacity', Number(this.value))" />
+        </div>
+        <div style="margin-bottom:10px;">
+          <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;margin-bottom:4px;">
+            <span>卡片圆角</span>
+            <span id="lbl-cornerRadiusDp" style="color:var(--accent);">${wc.cornerRadiusDp}dp</span>
+          </div>
+          <input class="range-slider" type="range" min="10" max="28" value="${wc.cornerRadiusDp}" oninput="updateWidgetStyleProp('cornerRadiusDp', Number(this.value))" />
+        </div>
+        <div style="margin-bottom:10px;">
+          <div style="font-size:12px;font-weight:700;margin-bottom:6px;">课程配色</div>
+          <div class="chip-row" style="margin:0;">
+            ${[["minimal","极简黑白灰"],["softBlue","柔和浅蓝"],["colorful","多彩课块"]].map(([k,l]) =>
+              `<button class="f-chip ${wc.colorScheme===k?'active':''}" onclick="updateWidgetStyleProp('colorScheme','${k}')">${l}</button>`
+            ).join("")}
+          </div>
+        </div>
+        <div style="margin-bottom:6px;">
+          <div style="font-size:12px;font-weight:700;margin-bottom:6px;">文字大小</div>
+          <div class="chip-row" style="margin:0;">
+            ${[["compact","紧凑"],["normal","标准"],["large","偏大"]].map(([k,l]) =>
+              `<button class="f-chip ${wc.fontScale===k?'active':''}" onclick="updateWidgetStyleProp('fontScale','${k}')">${l}</button>`
+            ).join("")}
+          </div>
+        </div>
+        <div class="row-item">
+          <strong>显示授课老师</strong>
+          <div class="switch ${wc.showTeacher?'on':''}" onclick="updateWidgetStyleProp('showTeacher', !appState.widgetConfig.showTeacher)"></div>
+        </div>
+        <div class="row-item">
+          <strong>4×2 底部显示近期考试</strong>
+          <div class="switch ${wc.showExamFooter?'on':''}" onclick="updateWidgetStyleProp('showExamFooter', !appState.widgetConfig.showExamFooter)"></div>
         </div>
       </div>
     `;
@@ -3180,6 +3541,236 @@
     }, 900);
   }
 
+  /* ---------- Shared Desktop Widget Renderer (syncs with custom schedules & style config) ---------- */
+  function getWidgetAccentPalette(scheme) {
+    if (scheme === "minimal") return ["#334155", "#64748B", "#475569"];
+    if (scheme === "colorful") return ["#2563EB", "#8B5CF6", "#F59E0B", "#0EA5E9"];
+    return ["#2563EB", "#3B82F6", "#60A5FA"];
+  }
+
+  function resolveWidgetThemeColors(cfg) {
+    const appDark = document.body.getAttribute("data-theme") === "dark";
+    const isDark = cfg.themeMode === "dark" || (cfg.themeMode === "system" && appDark);
+    const opacity = cfg.bgStyle === "transparent" ? 0.08 : (cfg.bgStyle === "solid" ? 1 : (cfg.bgOpacity / 100));
+    const bg = cfg.bgStyle === "transparent"
+      ? "rgba(255,255,255,0.06)"
+      : (isDark ? `rgba(18, 22, 30, ${opacity})` : `rgba(255, 255, 255, ${opacity})`);
+    const ink = isDark ? "#F8FAFC" : "#0F172A";
+    const ink2 = isDark ? "#CBD5E1" : "#475569";
+    const line = isDark ? "rgba(255,255,255,0.12)" : "rgba(15,23,42,0.09)";
+    const rowBg = isDark ? "rgba(255,255,255,0.08)" : "rgba(248,250,252,0.92)";
+    const scale = cfg.fontScale === "compact" ? 0.91 : (cfg.fontScale === "large" ? 1.09 : 1);
+    const border = cfg.bgStyle === "transparent" ? "1px solid rgba(255,255,255,0.28)" : `1px solid ${line}`;
+    const blur = cfg.bgStyle === "frosted" ? "blur(22px) saturate(150%)" : "none";
+    const textShadow = cfg.bgStyle === "transparent" ? "0 1px 2px rgba(0,0,0,0.35)" : "none";
+    const effectiveInk = cfg.bgStyle === "transparent" && cfg.previewStageBg === "wallpaper" ? "#FFFFFF" : ink;
+    const effectiveInk2 = cfg.bgStyle === "transparent" && cfg.previewStageBg === "wallpaper" ? "rgba(255,255,255,0.85)" : ink2;
+    return { isDark, bg, ink: effectiveInk, ink2: effectiveInk2, line, rowBg, scale, border, blur, textShadow };
+  }
+
+  function buildWidgetDayItems(dayMode) {
+    // dayMode: "today" -> Dec 10 (classes + schedules on Dec 10)
+    //          "tomorrow" -> rollover to Dec 11 (classes + Physiology exam + schedules on Dec 11)
+    //          "empty" -> no classes/schedules
+    if (dayMode === "empty") {
+      return {
+        isTomorrow: true,
+        header: "明日课程 · 12月12日 周六",
+        badgeText: "今日已上完 · 明日无课",
+        items: []
+      };
+    }
+    const targetIso = dayMode === "tomorrow" ? "2026-12-11" : "2026-12-10";
+    const isTomorrow = dayMode === "tomorrow";
+    const baseClasses = targetIso === "2026-12-10"
+      ? [
+          { kind: "class", title: "职业发展与就业指导", time: "10:10–11:40", place: "知源楼南 C301", teacher: "张老师", status: "28分后", unit: "3-4节" },
+          { kind: "class", title: "药理学与治疗学导论", time: "14:00–16:35", place: "知源楼北 F205", teacher: "王老师", status: "下午", unit: "5-7节" }
+        ]
+      : [
+          { kind: "class", title: "医学英语视听说", time: "08:00–09:40", place: "知源楼东 E201", teacher: "李老师", status: "明早", unit: "1-2节" },
+          { kind: "exam", title: "生理学 · 期末考试", time: "19:00–21:00", place: "知源楼南 A204", teacher: "", status: "明晚开考", unit: "考试" }
+        ];
+    const schItems = (appState.customSchedules || [])
+      .filter(s => s.date === targetIso)
+      .map(s => ({
+        kind: "schedule",
+        title: s.title,
+        time: s.allDay ? "全天" : s.time,
+        place: s.place || (s.tag ? s.tag + "日程" : "自定义日程"),
+        teacher: "",
+        status: s.allDay ? "全天日程" : "日程",
+        unit: "日程"
+      }));
+    return {
+      isTomorrow,
+      header: isTomorrow ? "明日日程与课程 · 12月11日 周五" : "12月10日 周四 · 第15周",
+      badgeText: isTomorrow ? "今日已结束 · 已切明日" : `今日 ${baseClasses.length + schItems.length} 项`,
+      items: [...baseClasses, ...schItems]
+    };
+  }
+
+  function renderWidgetCardHtml(size, cfg, dayMode) {
+    const tc = resolveWidgetThemeColors(cfg);
+    const pal = getWidgetAccentPalette(cfg.colorScheme);
+    const day = buildWidgetDayItems(dayMode);
+    const cardStyle = `background:${tc.bg};border:${tc.border};border-radius:${cfg.cornerRadiusDp}px;color:${tc.ink};backdrop-filter:${tc.blur};-webkit-backdrop-filter:${tc.blur};font-size:${Math.round(13 * tc.scale)}px;text-shadow:${tc.textShadow};`;
+
+    if (size === "2x2") {
+      if (!day.items.length) {
+        return `
+          <div class="w-card w-2x2" style="${cardStyle}">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span class="pill-badge" style="font-size:10px;">明日无课</span>
+              <span style="font-size:10.5px;color:${tc.ink2};">第15周</span>
+            </div>
+            <div>
+              <div style="font-size:${Math.round(15*tc.scale)}px;font-weight:750;">今日课程已结束</div>
+              <div style="font-size:11.5px;color:${tc.ink2};margin-top:4px;">明天也没有课和日程，好好休息～</div>
+            </div>
+            <div style="font-size:10.5px;color:${tc.ink2};border-top:1px solid ${tc.line};padding-top:7px;">点击查看完整周课表</div>
+          </div>
+        `;
+      }
+      const top = day.items[0];
+      const topTag = top.kind === "schedule"
+        ? `<span class="item-kind-tag sch">明日日程</span>`
+        : (top.kind === "exam"
+            ? `<span class="item-kind-tag exm">考试</span>`
+            : `<span class="pill-badge" style="font-size:10px;">${day.isTomorrow ? "明日首节 · " : ""}${top.status}</span>`);
+      return `
+        <div class="w-card w-2x2" style="${cardStyle}">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
+            ${topTag}
+            <span style="font-size:10.5px;color:${tc.ink2};">${top.unit}</span>
+          </div>
+          <div>
+            <div style="font-size:${Math.round(14.5*tc.scale)}px;font-weight:750;line-height:1.25;">${top.title}</div>
+            <div style="font-size:11.5px;color:${tc.ink2};margin-top:4px;">${top.place}</div>
+            ${cfg.showTeacher && top.teacher ? `<div style="font-size:10.5px;color:${tc.ink2};opacity:0.85;margin-top:2px;">${top.teacher}</div>` : ""}
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:10.5px;color:${tc.ink2};border-top:1px solid ${tc.line};padding-top:7px;">
+            <span>${top.time}</span>
+            <span>${day.isTomorrow ? "明日" : "今日"}共 ${day.items.length} 项</span>
+          </div>
+        </div>
+      `;
+    }
+
+    if (size === "4x2") {
+      const renderItemRow = (it, i) => {
+        const isSch = it.kind === "schedule";
+        const isExm = it.kind === "exam";
+        const barColor = isSch ? "#10B981" : (isExm ? "#DC2626" : pal[i % pal.length]);
+        const rowExtraCls = isSch ? "sch-row" : (isExm ? "exm-row" : "");
+        const tagHtml = isSch
+          ? `<span class="item-kind-tag sch">日程</span>`
+          : (isExm ? `<span class="item-kind-tag exm">考试</span>` : `<span class="item-kind-tag cls">课程</span>`);
+        const rightClr = isSch ? "#059669" : (isExm ? "#DC2626" : "var(--accent)");
+        return `
+          <div class="w-row-pill ${rowExtraCls}" style="background:${isSch || isExm ? '' : tc.rowBg};border-color:${isSch || isExm ? '' : tc.line};">
+            <div class="w-bar" style="background:${barColor};"></div>
+            <div style="flex:1;min-width:0;">
+              <div style="display:flex;align-items:center;gap:5px;">
+                ${tagHtml}
+                <span style="font-size:${Math.round(12.2*tc.scale)}px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${it.title}</span>
+              </div>
+              <div style="font-size:10.5px;color:${tc.ink2};margin-top:1px;">${it.time} · ${it.place}${cfg.showTeacher && it.teacher ? " · " + it.teacher : ""}</div>
+            </div>
+            <span style="font-size:10.5px;color:${rightClr};font-weight:650;flex-shrink:0;">${it.status}</span>
+          </div>
+        `;
+      };
+      return `
+        <div class="w-card w-4x2" style="${cardStyle}">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong style="font-size:${Math.round(13*tc.scale)}px;">${day.header}</strong>
+            <span style="font-size:10.5px;color:${day.isTomorrow?'var(--accent)':tc.ink2};font-weight:650;">${day.badgeText}</span>
+          </div>
+          ${day.items.length
+            ? day.items.slice(0, 3).map(renderItemRow).join("")
+            : `<div style="padding:18px 8px;text-align:center;font-size:12px;color:${tc.ink2};">今日课程已全部结束，明天也没有课和日程 🎉</div>`}
+          ${cfg.showExamFooter ? `
+            <div style="display:flex;justify-content:space-between;align-items:center;padding-top:4px;border-top:1px solid ${tc.line};font-size:11px;margin-top:auto;">
+              <span style="color:${tc.ink2};">近期考试：<strong style="color:${tc.ink};">生理学（明晚 19:00）</strong></span>
+              <span class="pill-badge" style="padding:2px 7px;font-size:10px;background:rgba(220,38,38,0.12);color:#DC2626;">明晚开考</span>
+            </div>
+          ` : ""}
+        </div>
+      `;
+    }
+
+    // 4x4 full week widget
+    return `
+      <div class="w-card w-4x4" style="${cardStyle}">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong style="font-size:${Math.round(13.5*tc.scale)}px;">第 15 周 · 课表与日程</strong>
+          <span style="font-size:10.5px;color:${tc.ink2};">含 ${appState.customSchedules.length} 项日程</span>
+        </div>
+        <div class="w-mini-grid">
+          <div></div>
+          <div style="text-align:center;color:${tc.ink2};">一</div>
+          <div style="text-align:center;color:${tc.ink2};">二</div>
+          <div style="text-align:center;color:${tc.ink2};">三</div>
+          <div style="text-align:center;color:var(--accent);font-weight:750;">四</div>
+          <div style="text-align:center;color:${tc.ink2};">五</div>
+          <div style="text-align:center;color:${tc.ink2};">六</div>
+          <div style="text-align:center;color:${tc.ink2};">日</div>
+
+          <div style="color:${tc.ink2};display:grid;place-items:center;">1-2</div>
+          <div class="w-mini-block pal-slate" style="grid-column:2;grid-row:2 / 4;"><span>马原</span><span>A404</span></div>
+          <div class="w-mini-block pal-indigo" style="grid-column:6;grid-row:2 / 3;"><span>英语</span><span>E201</span></div>
+
+          <div style="color:${tc.ink2};display:grid;place-items:center;grid-row:3;">3-4</div>
+          <div class="w-mini-block pal-rose" style="grid-column:5;grid-row:3 / 4;"><span>职业</span><span>C301</span></div>
+
+          <div style="color:${tc.ink2};display:grid;place-items:center;grid-row:4;">5-7</div>
+          <div class="w-mini-block pal-blue" style="grid-column:3;grid-row:4 / 6;"><span>生化</span><span>F303</span></div>
+          <div class="w-mini-block pal-cyan" style="grid-column:4;grid-row:4 / 6;"><span>心理</span><span>B307</span></div>
+          <div class="w-mini-block pal-amber" style="grid-column:5;grid-row:4 / 6;"><span>药理</span><span>F205</span></div>
+          <div class="w-mini-block pal-cyan" style="grid-column:7;grid-row:4 / 5;"><span>实验</span><span>203</span></div>
+
+          <div style="color:${tc.ink2};display:grid;place-items:center;grid-row:5;">8</div>
+          <div style="color:${tc.ink2};display:grid;place-items:center;grid-row:6;">晚</div>
+          <div class="w-mini-block" style="grid-column:5;grid-row:6 / 7;background:rgba(16,185,129,0.18);color:#059669;border:1px dashed rgba(16,185,129,0.6);"><span>日程</span><span>文献汇报</span></div>
+          <div class="w-mini-block" style="grid-column:6;grid-row:6 / 7;background:rgba(220,38,38,0.16);color:#DC2626;border:1px solid rgba(220,38,38,0.4);"><span>考试</span><span>生理A204</span></div>
+        </div>
+        <div style="margin-top:auto;padding-top:6px;border-top:1px solid ${tc.line};display:flex;justify-content:space-between;font-size:10.5px;color:${tc.ink2};">
+          <span>蓝底=课程 · 虚线绿=日程 · 红框=考试</span>
+          <span style="color:var(--accent);font-weight:650;">同步已开启</span>
+        </div>
+      </div>
+    `;
+  }
+
+  function setSecWidgetsDayMode(mode) {
+    appState.secWidgetsDayMode = mode;
+    ["today", "tomorrow", "empty"].forEach(m => {
+      document.getElementById("secw-mode-" + m)?.classList.toggle("active", m === mode);
+    });
+    renderWidgetsShowcase();
+  }
+
+  function renderWidgetsShowcase() {
+    const grid = document.getElementById("widgets-showcase-grid");
+    if (!grid) return;
+    const wc = appState.widgetConfig;
+    const mode = appState.secWidgetsDayMode || "today";
+    const specs = [
+      { size: "2x2", title: "2×2 小方块 · 下一节课 / 自动切明日" },
+      { size: "4x2", title: "4×2 中横条 · 课程、考试、日程分色卡片" },
+      { size: "4x4", title: "4×4 大方块 · 周课表 + 日程与考试标注" }
+    ];
+    grid.innerHTML = specs.map(sp => `
+      <div>
+        <div style="margin-bottom:10px;"><div style="font-size:15px;font-weight:700;">${sp.title}</div></div>
+        <div class="wallpaper-stage">
+          ${renderWidgetCardHtml(sp.size, wc, mode)}
+        </div>
+      </div>
+    `).join("");
+  }
+
   function renderIcons() {
     document.getElementById("icons-grid").innerHTML = ICONS.map((ic, idx) => `
       <div class="icon-card">
@@ -3226,6 +3817,8 @@
     document.body.setAttribute("data-theme", mode);
     btn.parentElement.querySelectorAll("button").forEach(b => b.classList.remove("active"));
     btn.classList.add("active");
+    renderWidgetsShowcase();
+    if (appState.subpage === "settingWidgetStyle") renderSubpageContent("settingWidgetStyle");
   }
   function setGlass(level, btn) {
     document.body.setAttribute("data-glass", level);
@@ -3264,6 +3857,7 @@
 
   renderPrimary(false);
   renderIcons();
+  renderWidgetsShowcase();
 </script>
 </body>
 </html>

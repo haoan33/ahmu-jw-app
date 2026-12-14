@@ -2,6 +2,7 @@ package com.haoan.ahmujw.domain.schedule
 
 import com.haoan.ahmujw.data.remote.jwgl.JwglHtmlParser
 import com.haoan.ahmujw.domain.model.CourseScheduleItem
+import com.haoan.ahmujw.domain.model.CustomScheduleItem
 import com.haoan.ahmujw.domain.model.ExamTaskItem
 import com.haoan.ahmujw.domain.model.SchoolCalendarInfo
 import com.haoan.ahmujw.domain.model.SemesterInfo
@@ -35,6 +36,7 @@ data class CalendarDaySummary(
     val festivalFullName: String?,
     val courses: List<CourseScheduleItem>,
     val exams: List<ExamTaskItem>,
+    val customSchedules: List<CustomScheduleItem> = emptyList(),
     val kind: CalendarDayKind
 ) {
     val isWeekend: Boolean
@@ -246,12 +248,16 @@ object SchoolCalendarHelper {
         schoolHolidaySet: Set<LocalDate>,
         coursesByDate: Map<LocalDate, List<CourseScheduleItem>>,
         examsByDate: Map<LocalDate, List<ExamTaskItem>>,
+        customSchedulesByDate: Map<LocalDate, List<CustomScheduleItem>> = emptyMap(),
         isMonthSynced: Boolean
     ): CalendarDaySummary {
         val inTerm = !date.isBefore(bounds.startDate) && !date.isAfter(bounds.endDate)
         val week = if (inTerm) computeTeachingWeek(bounds, date) else null
         val courses = coursesByDate[date].orEmpty().sortedBy { it.startUnit }
         val exams = examsByDate[date].orEmpty().sortedBy { it.timeStart }
+        val customSchedules = customSchedulesByDate[date].orEmpty().sortedWith(
+            compareBy<CustomScheduleItem> { if (it.allDay) "" else it.time }.thenBy { it.id }
+        )
         val fest = festivalInfo(date)
         val spanName = statutoryHolidaySpanName(date)
         val isHoliday = (date in schoolHolidaySet) || (spanName != null)
@@ -276,6 +282,7 @@ object SchoolCalendarHelper {
             festivalFullName = fest?.second ?: spanName,
             courses = courses,
             exams = exams,
+            customSchedules = customSchedules,
             kind = kind
         )
     }

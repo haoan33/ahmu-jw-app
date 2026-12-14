@@ -23,27 +23,22 @@ import androidx.core.content.ContextCompat
 import com.haoan.ahmujw.MainActivity
 import com.haoan.ahmujw.R
 import com.haoan.ahmujw.domain.model.CourseScheduleItem
+import com.haoan.ahmujw.domain.model.ExamTaskItem
 import com.haoan.ahmujw.domain.schedule.ClassReminderPolicy
 import com.haoan.ahmujw.domain.schedule.NextOrCurrentCourse
-import java.time.Instant
 import java.time.LocalDateTime
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
 data class LiveNotificationDiagnostic(
     val hasNotificationPermission: Boolean,
     val isAndroid16OrAbove: Boolean,
     val canPostPromoted: Boolean?,
-    val promotableBySystem: Boolean?,
     val canScheduleExactAlarms: Boolean,
-    val isIgnoringBatteryOptimizations: Boolean,
-    val isTestPreviewActive: Boolean
+    val isIgnoringBatteryOptimizations: Boolean
 )
 
 /**
- * Manages class reminder notifications using Android 16+ Promoted Live Updates
- * (`NotificationCompat.ProgressStyle` + `setRequestPromotedOngoing(true)`), backed by
- * persistent test-preview state and minute-by-minute [ClassReminderScheduler] updates.
+ * Manages class reminder notifications (Android 16+ Live Updates / ColorOS Fluid Cloud)
+ * and upcoming exam reminders, plus system permission diagnostics and settings launchers.
  */
 object LiveClassNotificationManager {
 
@@ -51,69 +46,29 @@ object LiveClassNotificationManager {
     private const val CHANNEL_NAME = "上课实况提醒"
     private const val NOTIFICATION_ID = 20261
 
-    private const val PREFS_NAME = "ahmu_live_reminder_prefs"
-    private const val KEY_TEST_ACTIVE = "test_active"
-    private const val KEY_TEST_START_MS = "test_start_ms"
-    private const val KEY_TEST_END_MS = "test_end_ms"
-    private const val KEY_TEST_TITLE = "test_title"
-    private const val KEY_TEST_ROOM = "test_room"
-    private const val KEY_TEST_TEACHER = "test_teacher"
-
-    private val TIME_FMT = DateTimeFormatter.ofPattern("HH:mm")
+    private const val EXAM_CHANNEL_ID = "ahmu_exam_reminder_channel"
+    private const val EXAM_CHANNEL_NAME = "近期考试提醒"
+    private const val EXAM_NOTIFICATION_ID = 20263
 
     @Volatile
     private var cachedAppBadgeBitmap: Bitmap? = null
 
-    fun isTestPreviewActive(context: Context): Boolean {
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        if (!prefs.getBoolean(KEY_TEST_ACTIVE, false)) return false
-        val endMs = prefs.getLong(KEY_TEST_END_MS, 0L)
-        if (System.currentTimeMillis() >= endMs) {
-            clearStoredTestPreview(context)
-            return false
-        }
-        return true
-    }
-
-    fun getActiveTestCourse(context: Context): CourseScheduleItem? {
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        if (!prefs.getBoolean(KEY_TEST_ACTIVE, false)) return null
-        val startMs = prefs.getLong(KEY_TEST_START_MS, 0L)
-        val endMs = prefs.getLong(KEY_TEST_END_MS, 0L)
-        if (System.currentTimeMillis() >= endMs || startMs <= 0L || endMs <= startMs) {
-            clearStoredTestPreview(context)
-            return null
-        }
-        val zone = ZoneId.systemDefault()
-        val startDt = Instant.ofEpochMilli(startMs).atZone(zone).toLocalDateTime()
-        val endDt = Instant.ofEpochMilli(endMs).atZone(zone).toLocalDateTime()
-        return CourseScheduleItem(
-            lessonId = -1L,
-            lessonNo = "DEMO",
-            courseCode = "DEMO",
-            courseName = prefs.getString(KEY_TEST_TITLE, null) ?: "药理学（测试演示）",
-            date = startDt.toLocalDate().toString(),
-            startUnit = 3,
-            endUnit = 4,
-            startTime = startDt.toLocalTime().format(TIME_FMT),
-            endTime = endDt.toLocalTime().format(TIME_FMT),
-            roomName = prefs.getString(KEY_TEST_ROOM, null) ?: "知源楼南 · C301",
-            buildingName = "",
-            fullAddress = "",
-            teacherNames = listOf(prefs.getString(KEY_TEST_TEACHER, null) ?: "王老师"),
-            weeksText = "演示",
-            weekState = ""
-        )
-    }
-
     fun updateFromCourses(
         context: Context,
         courses: List<CourseScheduleItem>,
+        enabled: Boolean,
+        preClassMinutes: Int = 60,
         now: LocalDateTime = LocalDateTime.now()
     ): LocalDateTime? {
-        val testCourse = getActiveTestCourse(context)
-        val effectiveCourses = if (testCourse != null) listOf(testCourse) else courses
-        val plan = ClassReminderPolicy.evaluate(effectiveCourses, now)
+        if (!enabled) {
+            cancelClassReminder(context)
+            return null
+        }
+        val plan = ClassReminderPolicy.evaluate(
+            courses = courses,
+            now = now,
+            preClassWindowMinutes = preClassMinutes.toLong()
+        )
         postReminderInternal(
             context = context,
             nextOrCurrent = plan.activeReminder,
@@ -122,57 +77,67 @@ object LiveClassNotificationManager {
         return plan.nextWakeUpAt
     }
 
-    fun triggerTestReminder(context: Context, isOngoing: Boolean): LiveNotificationDiagnostic {
-        val now = LocalDateTime.now().withSecond(0).withNano(0)
-        val zone = ZoneId.systemDefault()
-        val startDt = if (isOngoing) now.minusMinutes(25) else now.plusMinutes(12)
-        val endDt = if (isOngoing) now.plusMinutes(20) else now.plusMinutes(102)
-
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
-            .putBoolean(KEY_TEST_ACTIVE, true)
-            .putLong(KEY_TEST_START_MS, startDt.atZone(zone).toInstant().toEpochMilli())
-            .putLong(KEY_TEST_END_MS, endDt.atZone(zone).toInstant().toEpochMilli())
-            .putString(KEY_TEST_TITLE, if (isOngoing) "药理学（测试演示）" else "内科学（测试演示）")
-            .putString(KEY_TEST_ROOM, if (isOngoing) "知源楼南 · C301" else "实验教学中心2区 · 302")
-            .putString(KEY_TEST_TEACHER, if (isOngoing) "王老师" else "李老师")
-            .apply()
-
-        val testCourse = getActiveTestCourse(context)
-        val plan = ClassReminderPolicy.evaluate(listOfNotNull(testCourse), LocalDateTime.now())
-        val built = postReminderInternal(
-            context = context,
-            nextOrCurrent = plan.activeReminder,
-            progressPercentOverride = plan.elapsedPercent
-        )
-        ClassReminderScheduler.scheduleWakeUpAt(context, plan.nextWakeUpAt)
-        return inspectDiagnostic(context, built)
+    fun cancelClassReminder(context: Context) {
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+        manager.cancel(NOTIFICATION_ID)
     }
 
-    fun clearTestPreviewAndRestore(
+    fun updateExamReminder(
         context: Context,
-        realCourses: List<CourseScheduleItem>
-    ): LiveNotificationDiagnostic {
-        clearStoredTestPreview(context)
-        val plan = ClassReminderPolicy.evaluate(realCourses, LocalDateTime.now())
-        val built = postReminderInternal(
-            context = context,
-            nextOrCurrent = plan.activeReminder,
-            progressPercentOverride = plan.elapsedPercent
+        upcomingExam: ExamTaskItem?,
+        daysLeft: Long?,
+        enabled: Boolean
+    ) {
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+        if (!enabled || upcomingExam == null || daysLeft == null || daysLeft !in 0L..3L) {
+            manager.cancel(EXAM_NOTIFICATION_ID)
+            return
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!granted) return
+        }
+
+        ensureExamChannel(manager)
+
+        val dayLabel = when (daysLeft) {
+            0L -> "今天"
+            1L -> "明天"
+            else -> "${daysLeft}天后"
+        }
+        val detail = buildString {
+            append("${upcomingExam.date} ${upcomingExam.timeStart}–${upcomingExam.timeEnd}")
+            if (upcomingExam.placeName.isNotBlank()) {
+                append(" · ${upcomingExam.placeName}")
+            }
+        }
+        val contentIntent = PendingIntent.getActivity(
+            context,
+            1,
+            Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        ClassReminderScheduler.scheduleWakeUpAt(context, plan.nextWakeUpAt)
-        return inspectDiagnostic(context, built)
+
+        val builder = NotificationCompat.Builder(context, EXAM_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification_class)
+            .setColor(Color.parseColor("#D97706"))
+            .setContentTitle("考试提醒（$dayLabel）· ${upcomingExam.courseName}")
+            .setContentText(detail)
+            .setContentIntent(contentIntent)
+            .setOnlyAlertOnce(true)
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+
+        getAppBadgeBitmap(context)?.let { builder.setLargeIcon(it) }
+        manager.notify(EXAM_NOTIFICATION_ID, builder.build())
     }
 
-    private fun clearStoredTestPreview(context: Context) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
-            .putBoolean(KEY_TEST_ACTIVE, false)
-            .apply()
-    }
-
-    fun inspectDiagnostic(
-        context: Context,
-        lastBuiltNotification: Notification? = null
-    ): LiveNotificationDiagnostic {
+    fun inspectDiagnostic(context: Context): LiveNotificationDiagnostic {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
         val powerManager = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
@@ -195,15 +160,6 @@ object LiveClassNotificationManager {
         } else {
             null
         }
-        val promotable = if (isA16 && lastBuiltNotification != null) {
-            runCatching {
-                Notification::class.java
-                    .getMethod("hasPromotableCharacteristics")
-                    .invoke(lastBuiltNotification) as? Boolean
-            }.getOrNull()
-        } else {
-            null
-        }
         val exactAlarmAllowed = alarmManager?.canScheduleExactAlarms() ?: false
         val ignoringBattery = powerManager?.isIgnoringBatteryOptimizations(context.packageName) ?: false
 
@@ -211,10 +167,8 @@ object LiveClassNotificationManager {
             hasNotificationPermission = hasPerm,
             isAndroid16OrAbove = isA16,
             canPostPromoted = canPromote,
-            promotableBySystem = promotable,
             canScheduleExactAlarms = exactAlarmAllowed,
-            isIgnoringBatteryOptimizations = ignoringBattery,
-            isTestPreviewActive = isTestPreviewActive(context)
+            isIgnoringBatteryOptimizations = ignoringBattery
         )
     }
 
@@ -231,6 +185,14 @@ object LiveClassNotificationManager {
         }
         val appNotifIntent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
             putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        runCatching { context.startActivity(appNotifIntent) }
+    }
+
+    fun openNotificationSettings(context: Context) {
+        val appNotifIntent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+            putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         runCatching { context.startActivity(appNotifIntent) }
@@ -301,7 +263,6 @@ object LiveClassNotificationManager {
             "即将上课 · ${item.courseName}"
         }
 
-        // Classroom first so students see where to go immediately
         val detailLine = buildString {
             if (item.roomName.isNotBlank()) {
                 append(item.roomName)
@@ -339,7 +300,6 @@ object LiveClassNotificationManager {
         }
         val trackColor = Color.parseColor("#64748B")
 
-        // Omit setProgressTrackerIcon so ColorOS renders a clean symmetrical capsule progress bar
         val progressStyle = NotificationCompat.ProgressStyle()
             .setStyledByProgress(true)
             .setProgress(progressPercent)
@@ -408,14 +368,26 @@ object LiveClassNotificationManager {
     }
 
     private fun ensureChannel(manager: NotificationManager) {
-        val existing = manager.getNotificationChannel(CHANNEL_ID)
-        if (existing != null) return
+        if (manager.getNotificationChannel(CHANNEL_ID) != null) return
         val channel = NotificationChannel(
             CHANNEL_ID,
             CHANNEL_NAME,
             NotificationManager.IMPORTANCE_DEFAULT
         ).apply {
             description = "显示下一节课或当前正在进行课程的实时倒计时"
+            setShowBadge(false)
+        }
+        manager.createNotificationChannel(channel)
+    }
+
+    private fun ensureExamChannel(manager: NotificationManager) {
+        if (manager.getNotificationChannel(EXAM_CHANNEL_ID) != null) return
+        val channel = NotificationChannel(
+            EXAM_CHANNEL_ID,
+            EXAM_CHANNEL_NAME,
+            NotificationManager.IMPORTANCE_DEFAULT
+        ).apply {
+            description = "考前 3 天内温和提醒即将到来的考试"
             setShowBadge(false)
         }
         manager.createNotificationChannel(channel)

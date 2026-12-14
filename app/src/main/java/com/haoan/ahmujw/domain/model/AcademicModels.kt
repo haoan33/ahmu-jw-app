@@ -263,3 +263,41 @@ data class ElectiveCourseStatus(
     val message: String,
     val roundTitles: List<String> = emptyList()
 )
+
+@Serializable
+data class CustomScheduleItem(
+    val id: Long,
+    val title: String,
+    val date: String,
+    val allDay: Boolean = false,
+    val time: String = "",
+    val place: String = "",
+    val tag: String = "日程"
+)
+
+@Serializable
+enum class WidgetBgStyle {
+    SOLID,
+    FROSTED,
+    TRANSPARENT
+}
+
+@Serializable
+enum class WidgetColorScheme {
+    MINIMAL,
+    SOFT_BLUE,
+    COLORFUL
+}
+
+@Serializable
+data class WidgetStyleConfig(
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val bgStyle: WidgetBgStyle = WidgetBgStyle.FROSTED,
+    val bgOpacity: Float = 0.88f,
+    val cornerRadiusDp: Int = 20,
+    val colorScheme: WidgetColorScheme = WidgetColorScheme.SOFT_BLUE,
+    val fontScale: Float = 1.0f,
+    val showTeacher: Boolean = true,
+    val showExamFooter: Boolean = true,
+    val tomorrowSwitchHour: Int = 0
+)

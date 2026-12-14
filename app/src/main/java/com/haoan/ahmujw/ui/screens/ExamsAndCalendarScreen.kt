@@ -24,6 +24,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -45,6 +47,7 @@ import androidx.compose.ui.unit.sp
 import com.haoan.ahmujw.core.storage.AppPreferences
 import com.haoan.ahmujw.data.repository.OtherExamsBundle
 import com.haoan.ahmujw.domain.model.CourseScheduleItem
+import com.haoan.ahmujw.domain.model.CustomScheduleItem
 import com.haoan.ahmujw.domain.model.ExamTaskItem
 import com.haoan.ahmujw.domain.model.GlassLevel
 import com.haoan.ahmujw.domain.model.SchoolCalendarInfo
@@ -53,6 +56,7 @@ import com.haoan.ahmujw.domain.schedule.CalendarDayKind
 import com.haoan.ahmujw.domain.schedule.CalendarDaySummary
 import com.haoan.ahmujw.domain.schedule.SchoolCalendarHelper
 import com.haoan.ahmujw.domain.schedule.SemesterCalendarBounds
+import com.haoan.ahmujw.ui.components.AhmuIcons
 import com.haoan.ahmujw.ui.components.GlassCard
 import com.haoan.ahmujw.ui.components.isDarkPalette
 import com.haoan.ahmujw.ui.components.softCardSurface
@@ -271,6 +275,7 @@ fun SchoolCalendarScreen(
     effectiveGlass: GlassLevel,
     onEnterScreen: () -> Unit,
     onSelectCalendarMonth: (YearMonth) -> Unit,
+    onSaveCustomSchedules: (List<CustomScheduleItem>) -> Unit,
     onOpenLogin: () -> Unit,
     onBack: () -> Unit
 ) {
@@ -302,10 +307,12 @@ fun SchoolCalendarScreen(
                         schoolCalendar = schoolCalendar,
                         semesterCourses = semesterCourses,
                         examTasks = examTasks,
+                        customSchedules = preferences.customSchedules,
                         syncedCalendarMonths = syncedCalendarMonths,
                         today = today,
                         isDark = isDark,
                         onSelectCalendarMonth = onSelectCalendarMonth,
+                        onSaveCustomSchedules = onSaveCustomSchedules,
                         onOpenLogin = onOpenLogin
                     )
                 }
@@ -320,12 +327,16 @@ private fun ClassicMonthlySchoolCalendar(
     schoolCalendar: SchoolCalendarInfo?,
     semesterCourses: List<CourseScheduleItem>,
     examTasks: List<ExamTaskItem>,
+    customSchedules: List<CustomScheduleItem>,
     syncedCalendarMonths: Set<YearMonth>,
     today: LocalDate,
     isDark: Boolean,
     onSelectCalendarMonth: (YearMonth) -> Unit,
+    onSaveCustomSchedules: (List<CustomScheduleItem>) -> Unit,
     onOpenLogin: () -> Unit
 ) {
+    var editingSchedule by remember { mutableStateOf<CustomScheduleItem?>(null) }
+    var isCreatingSchedule by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val initialMonth = remember(bounds) { SchoolCalendarHelper.initialMonthFor(bounds, today) }
     val initialPage = remember(bounds, initialMonth) {
@@ -365,11 +376,19 @@ private fun ClassicMonthlySchoolCalendar(
             }
             .groupBy({ it.first }, { it.second })
     }
+    val schedulesByDate = remember(customSchedules) {
+        customSchedules
+            .mapNotNull { s ->
+                val d = runCatching { LocalDate.parse(s.date.take(10)) }.getOrNull() ?: return@mapNotNull null
+                d to s
+            }
+            .groupBy({ it.first }, { it.second })
+    }
     val milestones = remember(bounds) { SchoolCalendarHelper.buildMilestones(bounds) }
     val currentWeekNum = remember(bounds, today) { SchoolCalendarHelper.computeTeachingWeek(bounds, today) }
 
     val selectedSummary = remember(
-        selectedDate, bounds, schoolHolidaySet, coursesByDate, examsByDate, syncedCalendarMonths
+        selectedDate, bounds, schoolHolidaySet, coursesByDate, examsByDate, schedulesByDate, syncedCalendarMonths
     ) {
         val ym = YearMonth.from(selectedDate)
         val hasMonthData = (ym in syncedCalendarMonths) ||
@@ -380,6 +399,7 @@ private fun ClassicMonthlySchoolCalendar(
             schoolHolidaySet = schoolHolidaySet,
             coursesByDate = coursesByDate,
             examsByDate = examsByDate,
+            customSchedulesByDate = schedulesByDate,
             isMonthSynced = hasMonthData
         )
     }
@@ -601,6 +621,7 @@ private fun ClassicMonthlySchoolCalendar(
                                         schoolHolidaySet = schoolHolidaySet,
                                         coursesByDate = coursesByDate,
                                         examsByDate = examsByDate,
+                                        customSchedulesByDate = schedulesByDate,
                                         isMonthSynced = isMonthSynced
                                     )
                                     val isSelected = date == selectedDate
@@ -644,6 +665,7 @@ private fun ClassicMonthlySchoolCalendar(
             ) {
                 LegendDotItem(color = accentBlue, label = "有课")
                 LegendDotItem(color = AhmuColors.DangerRed, label = "考试")
+                LegendDotItem(color = Color(0xFF10B981), label = "日程")
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -669,13 +691,32 @@ private fun ClassicMonthlySchoolCalendar(
             }
         }
 
-        // 2. Selected Day Schedule & Holiday Detail Card ("上不上课 / 放不放假" at a glance)
+        // 2. Selected Day Schedule & Holiday Detail Card ("上不上课 / 放不放假 / 日程" at a glance)
         SelectedDayAgendaCard(
             summary = selectedSummary,
             today = today,
             isDark = isDark,
             accentBlue = accentBlue,
-            holidayAmber = holidayAccent
+            holidayAmber = holidayAccent,
+            onAddSchedule = { date ->
+                isCreatingSchedule = true
+                editingSchedule = CustomScheduleItem(
+                    id = System.currentTimeMillis(),
+                    title = "",
+                    date = date.toString(),
+                    allDay = false,
+                    time = "19:00",
+                    place = "",
+                    tag = "学业"
+                )
+            },
+            onEditSchedule = { sc ->
+                isCreatingSchedule = false
+                editingSchedule = sc
+            },
+            onDeleteSchedule = { id ->
+                onSaveCustomSchedules(customSchedules.filterNot { it.id == id })
+            }
         )
 
         // 3. Semester Milestones Quick-Jump Bar
@@ -759,6 +800,24 @@ private fun ClassicMonthlySchoolCalendar(
                 }
             }
         }
+    }
+
+    editingSchedule?.let { sc ->
+        CustomScheduleEditBottomSheet(
+            initial = sc,
+            isNew = isCreatingSchedule,
+            isDark = isDark,
+            onDismiss = { editingSchedule = null },
+            onSave = { updated ->
+                val list = if (isCreatingSchedule) {
+                    customSchedules + updated
+                } else {
+                    customSchedules.map { if (it.id == updated.id) updated else it }
+                }
+                onSaveCustomSchedules(list)
+                editingSchedule = null
+            }
+        )
     }
 }
 
@@ -892,7 +951,7 @@ private fun CalendarDayCell(
                             maxLines = 1
                         )
                     }
-                    summary.courses.isNotEmpty() || summary.exams.isNotEmpty() -> {
+                    summary.courses.isNotEmpty() || summary.exams.isNotEmpty() || summary.customSchedules.isNotEmpty() -> {
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(3.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -917,6 +976,14 @@ private fun CalendarDayCell(
                                         .background(AhmuColors.DangerRed)
                                 )
                             }
+                            if (summary.customSchedules.isNotEmpty()) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(4.5.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(0xFF10B981))
+                                )
+                            }
                         }
                     }
                 }
@@ -931,7 +998,10 @@ private fun SelectedDayAgendaCard(
     today: LocalDate,
     isDark: Boolean,
     accentBlue: Color,
-    holidayAmber: Color
+    holidayAmber: Color,
+    onAddSchedule: (LocalDate) -> Unit,
+    onEditSchedule: (CustomScheduleItem) -> Unit,
+    onDeleteSchedule: (Long) -> Unit
 ) {
     val wdLabel = when (summary.date.dayOfWeek) {
         DayOfWeek.MONDAY -> "周一"
@@ -1014,6 +1084,22 @@ private fun SelectedDayAgendaCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+            val scheduleGreen = if (isDark) Color(0xFF34D399) else Color(0xFF059669)
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(scheduleGreen.copy(alpha = if (isDark) 0.18f else 0.12f))
+                    .clickable { onAddSchedule(summary.date) }
+                    .padding(horizontal = 9.dp, vertical = 5.dp)
+            ) {
+                Text(
+                    text = "+ 日程",
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = scheduleGreen
+                )
+            }
+            Spacer(modifier = Modifier.width(6.dp))
             Box(
                 modifier = Modifier
                     .clip(CircleShape)
@@ -1123,7 +1209,80 @@ private fun SelectedDayAgendaCard(
             }
         }
 
-        if (summary.courses.isEmpty() && summary.exams.isEmpty()) {
+        if (summary.customSchedules.isNotEmpty()) {
+            val scheduleGreen = if (isDark) Color(0xFF34D399) else Color(0xFF059669)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                summary.customSchedules.forEach { sc ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(scheduleGreen.copy(alpha = if (isDark) 0.14f else 0.08f))
+                            .border(
+                                width = 1.dp,
+                                color = scheduleGreen.copy(alpha = 0.35f),
+                                shape = RoundedCornerShape(14.dp)
+                            )
+                            .clickable { onEditSchedule(sc) }
+                            .padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(3.dp)
+                                .height(30.dp)
+                                .clip(CircleShape)
+                                .background(scheduleGreen)
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = "日程",
+                                    fontSize = 9.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = scheduleGreen,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(5.dp))
+                                        .background(scheduleGreen.copy(alpha = 0.16f))
+                                        .padding(horizontal = 5.dp, vertical = 1.dp)
+                                )
+                                Text(
+                                    text = sc.title,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            val timeText = if (sc.allDay) "全天" else sc.time.ifBlank { "日程" }
+                            val placeText = if (sc.place.isNotBlank()) " · ${sc.place}" else ""
+                            Text(
+                                text = "$timeText$placeText · ${sc.tag.ifBlank { "日程" }}",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        IconButton(onClick = { onDeleteSchedule(sc.id) }) {
+                            Icon(
+                                imageVector = AhmuIcons.Trash,
+                                contentDescription = "删除日程",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(17.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (summary.courses.isEmpty() && summary.exams.isEmpty() && summary.customSchedules.isEmpty()) {
             val emptyDesc = when (summary.kind) {
                 CalendarDayKind.HOLIDAY -> "当天为${summary.festivalFullName ?: "学校节假日"}，全天不上课！快约上搭子出去玩～"
                 CalendarDayKind.WEEKEND_FREE -> "周末无课也无考试，今天怎么开心怎么来～"
