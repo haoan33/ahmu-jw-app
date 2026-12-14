@@ -110,7 +110,7 @@ object AhmuIcons {
         }.build()
     }
 
-    /** Classic circular refresh stroke icon (for Type 1 GlassCircleButton). */
+    /** Classic continuous single-loop clockwise refresh stroke icon (for Type 1 GlassCircleButton). */
     val Refresh: ImageVector by lazy {
         ImageVector.Builder("Refresh", 24.dp, 24.dp, 24f, 24f).apply {
             path(
@@ -119,15 +119,11 @@ object AhmuIcons {
                 strokeLineCap = StrokeCap.Round,
                 strokeLineJoin = StrokeJoin.Round
             ) {
-                moveTo(20f, 11f)
-                arcTo(8f, 8f, 0f, false, false, 6.34f, 6.34f)
-                lineTo(4f, 8.6f)
-                moveTo(4f, 4.5f)
-                lineTo(4f, 8.6f)
-                lineTo(8.1f, 8.6f)
-                moveTo(4f, 13f)
-                arcTo(8f, 8f, 0f, false, false, 17.66f, 17.66f)
-                lineTo(20f, 15.4f)
+                moveTo(19.2f, 14.3f)
+                arcTo(7.5f, 7.5f, 0f, true, true, 18.2f, 7.6f)
+                moveTo(18.5f, 3.8f)
+                lineTo(18.5f, 7.8f)
+                lineTo(14.5f, 7.8f)
             }
         }.build()
     }

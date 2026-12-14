@@ -40,6 +40,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
@@ -49,6 +50,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -125,6 +127,8 @@ import com.kyant.backdrop.shadow.InnerShadow
 import kotlinx.coroutines.delay
 import java.time.LocalDate
 import kotlin.math.roundToInt
+
+internal val LocalRootBackdrop = staticCompositionLocalOf<LayerBackdrop?> { null }
 
 private data class SubNavEntry(
     val route: SubRoute,
@@ -210,6 +214,7 @@ fun AhmuAppRoot(
     val todayCourses by viewModel.todayCourses.collectAsState()
     val grades by viewModel.grades.collectAsState()
     val studyPlanBundle by viewModel.studyPlanBundle.collectAsState()
+    val studyPlanTerms by viewModel.studyPlanTerms.collectAsState()
     val gradeMetrics by viewModel.gradeMetrics.collectAsState()
     val examTasks by viewModel.examTasks.collectAsState()
     val otherExams by viewModel.otherExams.collectAsState()
@@ -362,6 +367,19 @@ fun AhmuAppRoot(
     val bgBackdrop = rememberLayerBackdrop()
     val navBackdrop = rememberLayerBackdrop()
     val popupBackdrop = rememberLayerBackdrop()
+    var prewarmGpuShaders by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        // After the home screen settles, briefly warm BlurEffect & MorphWindowShape pipelines
+        // on a 1dp invisible speck so high-res tablets never stall on the first subpage open.
+        delay(800L)
+        if (subStack.isEmpty()) {
+            prewarmGpuShaders = true
+            withFrameNanos { }
+            withFrameNanos { }
+            prewarmGpuShaders = false
+        }
+    }
 
     LaunchedEffect(toastMessage) {
         if (toastMessage != null) {
@@ -450,6 +468,7 @@ fun AhmuAppRoot(
         GlassLevel.OFF -> 0f
     }
 
+    CompositionLocalProvider(LocalRootBackdrop provides bgBackdrop) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -794,6 +813,7 @@ fun AhmuAppRoot(
                             SubRoute.STUDY_PLAN -> StudyPlanScreen(
                                 preferences = preferences,
                                 bundle = studyPlanBundle,
+                                precomputedTerms = studyPlanTerms,
                                 backdrop = bgBackdrop,
                                 effectiveGlass = effectiveGlass,
                                 onEnterScreen = viewModel::onEnterStudyPlan,
@@ -1122,6 +1142,27 @@ fun AhmuAppRoot(
             }
         }
 
+        // 0. Invisible 1dp 2-frame shader prewarm speck (unmounts immediately after 2 frames)
+        if (prewarmGpuShaders && maxBgBlurDp > 0f) {
+            Box(
+                modifier = Modifier
+                    .size(1.dp)
+                    .graphicsLayer {
+                        alpha = 0.01f
+                        val blurPx = maxBgBlurDp.dp.toPx()
+                        renderEffect = BlurEffect(
+                            renderEffect = null,
+                            radiusX = blurPx,
+                            radiusY = blurPx,
+                            edgeTreatment = TileMode.Clamp
+                        )
+                        shape = MorphWindowShape(0f, 0f, 1f, 1f, 1f)
+                        clip = true
+                    }
+                    .background(Color.White)
+            )
+        }
+
         // 5. Anchored Liquid Glass Floating Popups (positioned beside trigger widget!)
         activePopup?.let { popup ->
             AnchoredLiquidGlassPopupOverlay(
@@ -1166,6 +1207,7 @@ fun AhmuAppRoot(
                 Text(text = msg, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
             }
         }
+    }
     }
 }
 

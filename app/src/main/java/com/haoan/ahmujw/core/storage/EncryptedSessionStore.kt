@@ -65,6 +65,7 @@ data class AppPreferences(
     val showWeekend: Boolean = true,
     val dailyUnits: Int = 13,
     val activeCampusId: String = "41",
+    val lastEmptyRoomBuildingId: String = "",
     val useWebVpn: Boolean = true,
     val sessionExpired: Boolean = false,
     val jwglSessionExpired: Boolean = false,
@@ -137,6 +138,7 @@ class EncryptedSessionStore(
             showWeekend = prefs[KEY_SHOW_WEEKEND] ?: true,
             dailyUnits = (prefs[KEY_DAILY_UNITS] ?: 13).coerceIn(10, 14),
             activeCampusId = prefs[KEY_CAMPUS_ID] ?: "41",
+            lastEmptyRoomBuildingId = prefs[KEY_LAST_EMPTY_ROOM_BUILDING_ID] ?: "",
             useWebVpn = prefs[KEY_USE_WEBVPN] ?: true,
             sessionExpired = prefs[KEY_SESSION_EXPIRED] ?: false,
             jwglSessionExpired = prefs[KEY_JWGL_SESSION_EXPIRED] ?: false,
@@ -285,6 +287,13 @@ class EncryptedSessionStore(
         }
     }
 
+    suspend fun setLastEmptyRoomLocation(campusId: String, buildingId: String) {
+        context.ahmuPrefsDataStore.edit { prefs ->
+            if (campusId.isNotBlank()) prefs[KEY_CAMPUS_ID] = campusId
+            if (buildingId.isNotBlank()) prefs[KEY_LAST_EMPTY_ROOM_BUILDING_ID] = buildingId
+        }
+    }
+
     suspend fun setLiveClassReminderEnabled(enabled: Boolean) {
         context.ahmuPrefsDataStore.edit { prefs -> prefs[KEY_LIVE_CLASS_REMINDER] = enabled }
     }
@@ -329,6 +338,7 @@ class EncryptedSessionStore(
         val KEY_SHOW_WEEKEND = booleanPreferencesKey("show_weekend")
         val KEY_DAILY_UNITS = intPreferencesKey("daily_units")
         val KEY_CAMPUS_ID = stringPreferencesKey("active_campus_id")
+        val KEY_LAST_EMPTY_ROOM_BUILDING_ID = stringPreferencesKey("last_empty_room_building_id")
         val KEY_USE_WEBVPN = booleanPreferencesKey("use_webvpn")
         val KEY_SESSION_EXPIRED = booleanPreferencesKey("session_expired")
         val KEY_JWGL_SESSION_EXPIRED = booleanPreferencesKey("jwgl_session_expired")

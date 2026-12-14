@@ -161,6 +161,18 @@ class AhmuAppViewModel(application: Application) : AndroidViewModel(application)
     val studyPlanBundle: StateFlow<StudyPlanBundle?> = repository.observeStudyPlanBundle()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
+    val studyPlanTerms: StateFlow<List<Int>> = studyPlanBundle
+        .map { bundle ->
+            bundle?.groups
+                ?.flatMap { it.courses }
+                ?.flatMap { it.suggestedTerms }
+                ?.distinct()
+                ?.sorted()
+                .orEmpty()
+        }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     val gradeMetrics: StateFlow<GradeMetrics> = combine(grades, studyPlanBundle) { g, plan ->
         val examCodes = plan?.groups
             ?.flatMap { it.courses }
@@ -192,6 +204,19 @@ class AhmuAppViewModel(application: Application) : AndroidViewModel(application)
     private val syncingCalendarMonths = mutableSetOf<java.time.YearMonth>()
 
     val campuses: StateFlow<List<CampusInfo>> = repository.observeCampuses()
+        .map { list ->
+            list.filterNot { it.name.contains("临床学院") }
+                .sortedBy { c ->
+                    when {
+                        c.name.contains("杏林") -> 0
+                        c.name.contains("梅山") -> 1
+                        c.name.contains("翡翠") -> 2
+                        c.name.contains("见习") -> 3
+                        else -> 10
+                    }
+                }
+        }
+        .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val _selectedBuildingId = MutableStateFlow("")
@@ -236,6 +261,9 @@ class AhmuAppViewModel(application: Application) : AndroidViewModel(application)
             var lastDecodedUri: String? = null
             sessionStore.preferencesFlow.collect { prefs ->
                 _preferences.value = prefs
+                if (_selectedBuildingId.value.isBlank() && prefs.lastEmptyRoomBuildingId.isNotBlank()) {
+                    _selectedBuildingId.value = prefs.lastEmptyRoomBuildingId
+                }
                 val targetUri = prefs.customBgUri
                 if (targetUri != lastDecodedUri) {
                     lastDecodedUri = targetUri
@@ -319,16 +347,25 @@ class AhmuAppViewModel(application: Application) : AndroidViewModel(application)
 
     fun onEnterEmptyRoomsScreen(campusId: String? = null, buildingId: String? = null) {
         viewModelScope.launch {
-            val chosenCampus = campusId ?: preferences.value.activeCampusId
+            val prefs = preferences.value
+            val chosenCampus = campusId ?: prefs.activeCampusId
             val currentCampuses = campuses.value
+            val validBuildingIds = currentCampuses.flatMap { it.buildings }.map { it.id }.toSet()
+            val savedBuilding = prefs.lastEmptyRoomBuildingId.takeIf {
+                it.isNotBlank() && (validBuildingIds.isEmpty() || it in validBuildingIds)
+            }
+            val currentSelection = _selectedBuildingId.value.takeIf {
+                it.isNotBlank() && (validBuildingIds.isEmpty() || it in validBuildingIds)
+            }
             val fallbackBuilding = currentCampuses.firstOrNull { it.id == chosenCampus }?.buildings?.firstOrNull()?.id
                 ?: currentCampuses.firstOrNull { it.buildings.isNotEmpty() }?.buildings?.firstOrNull()?.id
                 ?: "4"
-            val bId = buildingId ?: _selectedBuildingId.value.ifBlank { fallbackBuilding }
+            val bId = buildingId ?: currentSelection ?: savedBuilding ?: fallbackBuilding
             _selectedBuildingId.value = bId
             repository.refreshCampusesAndOccupancySilent(bId, _selectedRoomDate.value)
-            if (_selectedBuildingId.value.isBlank()) {
-                val refreshed = campuses.value
+            val refreshed = campuses.value
+            val refreshedIds = refreshed.flatMap { it.buildings }.map { it.id }.toSet()
+            if (refreshedIds.isNotEmpty() && _selectedBuildingId.value !in refreshedIds) {
                 val firstB = refreshed.firstOrNull { it.id == chosenCampus }?.buildings?.firstOrNull()?.id
                     ?: refreshed.firstOrNull { it.buildings.isNotEmpty() }?.buildings?.firstOrNull()?.id
                 if (!firstB.isNullOrBlank()) {
@@ -339,9 +376,13 @@ class AhmuAppViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    fun selectBuilding(buildingId: String) {
+    fun selectBuilding(campusId: String, buildingId: String) {
         _selectedBuildingId.value = buildingId
         viewModelScope.launch {
+            val resolvedCampus = campusId.ifBlank {
+                campuses.value.firstOrNull { c -> c.buildings.any { it.id == buildingId } }?.id.orEmpty()
+            }
+            sessionStore.setLastEmptyRoomLocation(resolvedCampus, buildingId)
             repository.refreshCampusesAndOccupancySilent(buildingId, _selectedRoomDate.value)
         }
     }

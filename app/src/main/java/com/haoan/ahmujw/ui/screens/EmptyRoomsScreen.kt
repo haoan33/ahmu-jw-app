@@ -68,36 +68,46 @@ import com.haoan.ahmujw.ui.components.LiquidGlassPillButton
 import com.haoan.ahmujw.ui.components.isDarkPalette
 import com.haoan.ahmujw.ui.components.softBoxShadow
 import com.haoan.ahmujw.ui.components.softCardSurface
+import com.haoan.ahmujw.ui.navigation.LocalRootBackdrop
 import com.haoan.ahmujw.ui.theme.AhmuColors
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlinx.coroutines.delay
+import java.time.DayOfWeek
 import java.time.LocalDate
 
 private var emptyRoomsWarmedUp = false
 
 internal fun shortCampusName(raw: String): String {
     val trimmed = raw.trim()
-    if (trimmed.contains("杏林路")) return "杏林路"
-    val cleaned = trimmed
-        .replace("新医科中心", "")
-        .replace("（", "")
-        .replace("）", "")
-        .replace("(", "")
-        .replace(")", "")
-        .removeSuffix("校区")
-        .removeSuffix("学院")
-        .trim()
-    return cleaned.ifBlank { trimmed }
+    return when {
+        trimmed.contains("杏林") -> "杏林路"
+        trimmed.contains("梅山") -> "梅山路"
+        trimmed.contains("翡翠") -> "翡翠路"
+        trimmed.contains("见习") -> "见习"
+        else -> {
+            val cleaned = trimmed
+                .replace("新医科中心", "")
+                .replace("（", "")
+                .replace("）", "")
+                .replace("(", "")
+                .replace(")", "")
+                .removeSuffix("校区")
+                .removeSuffix("学院")
+                .trim()
+            cleaned.ifBlank { trimmed }
+        }
+    }
 }
 
-private enum class RoomPeriodPreset(val label: String, val range: IntRange?) {
-    ALL("全部节次", null),
-    MORNING("1–4 节", 1..4),
-    AFTERNOON("5–8 节", 5..8),
-    EVENING("9–13 节", 9..13)
-}
+private data class RoomDateOption(
+    val date: LocalDate,
+    val dateStr: String,
+    val topLabel: String,
+    val dayLabel: String,
+    val isWeekend: Boolean
+)
 
 @Composable
 fun EmptyRoomsScreen(
@@ -109,7 +119,7 @@ fun EmptyRoomsScreen(
     backdrop: LayerBackdrop?,
     effectiveGlass: GlassLevel,
     onEnterScreen: () -> Unit,
-    onSelectBuilding: (String) -> Unit,
+    onSelectBuilding: (campusId: String, buildingId: String) -> Unit,
     onSelectDate: (String) -> Unit,
     onOpenLocationPopup: (
         anchorBounds: Rect?,
@@ -123,23 +133,25 @@ fun EmptyRoomsScreen(
 
     LaunchedEffect(Unit) {
         if (!fullListReady) {
-            delay(240L)
+            // Wait until the 550ms open animation fully settles before appending off-screen items
+            // so high-res tablets never stutter mid-flight.
+            delay(580L)
             fullListReady = true
             emptyRoomsWarmedUp = true
-            delay(360L)
+            delay(40L)
         } else {
             delay(600L)
         }
         onEnterScreen()
     }
 
-    var selectedCampusId by remember(campuses, selectedBuildingId) {
+    var selectedCampusId by remember(campuses, selectedBuildingId, preferences.activeCampusId) {
         val matched = campuses.firstOrNull { c -> c.buildings.any { it.id == selectedBuildingId } }?.id
+            ?: campuses.firstOrNull { it.id == preferences.activeCampusId }?.id
             ?: campuses.firstOrNull()?.id.orEmpty()
         mutableStateOf(matched)
     }
     var selectedFloor by remember { mutableStateOf("ALL") }
-    var periodPreset by remember { mutableStateOf(RoomPeriodPreset.ALL) }
     var locationTriggerBounds by remember { mutableStateOf<Rect?>(null) }
 
     val activeCampus = campuses.firstOrNull { it.id == selectedCampusId } ?: campuses.firstOrNull()
@@ -163,21 +175,44 @@ fun EmptyRoomsScreen(
             .sortedBy { it.filter(Char::isDigit).toIntOrNull() ?: 99 }
     }
 
-    val filteredRooms = remember(rooms, selectedFloor, periodPreset) {
+    val filteredRooms = remember(rooms, selectedFloor) {
         rooms.filter { r ->
-            val floorMatch = selectedFloor == "ALL" || r.floor.trim() == selectedFloor
-            val rangeMatch = periodPreset.range?.let { rng -> r.isFreeInRange(rng.first, rng.last) } ?: true
-            floorMatch && rangeMatch
+            selectedFloor == "ALL" || r.floor.trim() == selectedFloor
         }
     }
 
     val dateOptions = remember {
         val today = LocalDate.now()
-        listOf(
-            "今天" to today.toString(),
-            "明天" to today.plusDays(1).toString(),
-            "后天" to today.plusDays(2).toString()
-        )
+        (0L..9L).map { offset ->
+            val d = today.plusDays(offset)
+            val top = when (offset) {
+                0L -> "今天"
+                1L -> "明天"
+                2L -> "后天"
+                else -> when (d.dayOfWeek) {
+                    DayOfWeek.MONDAY -> "周一"
+                    DayOfWeek.TUESDAY -> "周二"
+                    DayOfWeek.WEDNESDAY -> "周三"
+                    DayOfWeek.THURSDAY -> "周四"
+                    DayOfWeek.FRIDAY -> "周五"
+                    DayOfWeek.SATURDAY -> "周六"
+                    DayOfWeek.SUNDAY -> "周日"
+                }
+            }
+            val dayText = if (offset > 0L && d.dayOfMonth == 1) {
+                "${d.monthValue}月1"
+            } else {
+                d.dayOfMonth.toString()
+            }
+            val isWknd = d.dayOfWeek == DayOfWeek.SATURDAY || d.dayOfWeek == DayOfWeek.SUNDAY
+            RoomDateOption(
+                date = d,
+                dateStr = d.toString(),
+                topLabel = top,
+                dayLabel = dayText,
+                isWeekend = isWknd
+            )
+        }
     }
 
     val isDark = isDarkPalette(preferences.themeMode)
@@ -202,7 +237,7 @@ fun EmptyRoomsScreen(
                         ) { cId, bId ->
                             selectedCampusId = cId
                             selectedFloor = "ALL"
-                            onSelectBuilding(bId)
+                            onSelectBuilding(cId, bId)
                         }
                     }
                 ) {
@@ -225,24 +260,53 @@ fun EmptyRoomsScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             item {
+                val selBg = if (isDark) Color(0xFFF1F5F9) else Color(0xFF0F172A)
+                val selFg = if (isDark) Color(0xFF0F172A) else Color.White
+                val wkndFg = if (isDark) Color(0xFFFCA5A5) else Color(0xFFDC2626)
+                val cardBg = MaterialTheme.colorScheme.surface
+                val borderCol = MaterialTheme.colorScheme.outline
                 LazyRow(
                     modifier = Modifier.fillMaxWidth(),
                     contentPadding = PaddingValues(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    items(RoomPeriodPreset.entries) { preset ->
-                        FilterPillChip(
-                            label = preset.label,
-                            selected = periodPreset == preset,
-                            onClick = { periodPreset = preset }
-                        )
-                    }
-                    items(dateOptions) { (label, dateStr) ->
-                        FilterPillChip(
-                            label = label,
-                            selected = selectedDate == dateStr,
-                            onClick = { onSelectDate(dateStr) }
-                        )
+                    items(dateOptions, key = { it.dateStr }) { opt ->
+                        val isSel = selectedDate == opt.dateStr
+                        val tileShape = RoundedCornerShape(16.dp)
+                        Column(
+                            modifier = Modifier
+                                .width(56.dp)
+                                .clip(tileShape)
+                                .background(if (isSel) selBg else cardBg)
+                                .let { m -> if (!isSel) m.border(1.dp, borderCol, tileShape) else m }
+                                .clickable { onSelectDate(opt.dateStr) }
+                                .padding(vertical = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = opt.topLabel,
+                                fontSize = 11.sp,
+                                fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
+                                color = when {
+                                    isSel -> selFg.copy(alpha = 0.85f)
+                                    opt.isWeekend -> wkndFg
+                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                maxLines = 1
+                            )
+                            Text(
+                                text = opt.dayLabel,
+                                fontSize = if (opt.dayLabel.length > 2) 13.sp else 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = when {
+                                    isSel -> selFg
+                                    opt.isWeekend -> wkndFg
+                                    else -> MaterialTheme.colorScheme.onSurface
+                                },
+                                maxLines = 1
+                            )
+                        }
                     }
                 }
             }
@@ -293,7 +357,7 @@ fun EmptyRoomsScreen(
                     }
                 }
             } else {
-                val displayedRooms = if (fullListReady) filteredRooms else filteredRooms.take(5)
+                val displayedRooms = if (fullListReady) filteredRooms else filteredRooms.take(6)
                 items(displayedRooms, key = { it.roomId.ifBlank { it.roomName } }) { room ->
                     Box(modifier = Modifier.padding(horizontal = 16.dp)) {
                         RoomOccupancyCard(
@@ -322,7 +386,11 @@ internal fun SubpageScaffold(
     trailing: (@Composable (LayerBackdrop) -> Unit)? = null,
     content: @Composable (topInset: Dp) -> Unit
 ) {
-    val scrollBackdrop = rememberLayerBackdrop()
+    // Reuse the root backdrop whenever available to avoid allocating a full-screen 3K offscreen
+    // LayerBackdrop texture (~25MB on tablets) on every subpage open & re-recording on every scroll.
+    val sharedBackdrop = LocalRootBackdrop.current
+    val fallbackBackdrop = if (sharedBackdrop == null) rememberLayerBackdrop() else null
+    val activeBackdrop = sharedBackdrop ?: fallbackBackdrop!!
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val topInset = statusTop + 60.dp
     val fadeHeight = 18.dp
@@ -331,7 +399,11 @@ internal fun SubpageScaffold(
     val solidStop = topInset.value / (topInset.value + fadeHeight.value)
 
     Box(modifier = Modifier.fillMaxSize()) {
-        Box(modifier = Modifier.fillMaxSize().layerBackdrop(scrollBackdrop)) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (fallbackBackdrop != null) Modifier.layerBackdrop(fallbackBackdrop) else Modifier)
+        ) {
             content(topInset)
         }
         // Soft translucent frosted fade mask matching Type 2 secondary-page backdrop
@@ -353,11 +425,11 @@ internal fun SubpageScaffold(
             SubpageTopBar(
                 title = title,
                 preferences = preferences,
-                backdrop = scrollBackdrop,
+                backdrop = activeBackdrop,
                 effectiveGlass = effectiveGlass,
                 onBack = onBack,
                 trailing = if (trailing != null) {
-                    { trailing(scrollBackdrop) }
+                    { trailing(activeBackdrop) }
                 } else null
             )
         }

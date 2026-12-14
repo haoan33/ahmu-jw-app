@@ -442,11 +442,21 @@ fun TodayScreen(
                                     .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
                                     .padding(horizontal = 10.dp, vertical = 4.dp)
                             ) {
+                                val mins = nextOrCurrent.minutesUntilBoundary.coerceAtLeast(1)
+                                val timeSpan = if (mins >= 60) {
+                                    val h = mins / 60
+                                    val m = mins % 60
+                                    if (m == 0) "$h 小时" else "$h 小时 $m 分钟"
+                                } else {
+                                    "$mins 分钟"
+                                }
                                 Text(
                                     text = if (nextOrCurrent.isOngoing) {
-                                        "正在上课 · 认真听讲 · 余 ${nextOrCurrent.minutesUntilBoundary} 分钟"
+                                        "正在上课 · 认真听讲 · 余 $timeSpan"
+                                    } else if (mins >= 60) {
+                                        "${timeSpan}后上课"
                                     } else {
-                                        "${nextOrCurrent.minutesUntilBoundary} 分钟后上课 · 别迟到啦"
+                                        "${timeSpan}后上课 · 别迟到啦"
                                     },
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,

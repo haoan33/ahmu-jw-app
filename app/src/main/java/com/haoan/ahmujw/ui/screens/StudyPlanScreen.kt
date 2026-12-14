@@ -75,6 +75,7 @@ private fun formatSuggestedTerm(termIndex: Int): String {
 fun StudyPlanScreen(
     preferences: AppPreferences,
     bundle: StudyPlanBundle?,
+    precomputedTerms: List<Int> = emptyList(),
     backdrop: LayerBackdrop?,
     effectiveGlass: GlassLevel,
     onEnterScreen: () -> Unit,
@@ -85,10 +86,12 @@ fun StudyPlanScreen(
 
     LaunchedEffect(Unit) {
         if (!fullListReady) {
-            delay(240L)
+            // Wait until the 550ms open animation fully settles before appending off-screen rows
+            // so high-res tablets never stutter mid-flight.
+            delay(580L)
             fullListReady = true
             studyPlanWarmedUp = true
-            delay(360L)
+            delay(40L)
         } else {
             delay(600L)
         }
@@ -100,13 +103,16 @@ fun StudyPlanScreen(
     var selectedTermFilter by remember { mutableStateOf<Int?>(null) }
     var showRefreshNoticeSheet by remember { mutableStateOf(false) }
 
-    val availableTerms = remember(bundle) {
-        bundle?.groups
-            ?.flatMap { it.courses }
-            ?.flatMap { it.suggestedTerms }
-            ?.distinct()
-            ?.sorted()
-            .orEmpty()
+    val availableTerms = if (precomputedTerms.isNotEmpty() || bundle == null) {
+        precomputedTerms
+    } else {
+        remember(bundle) {
+            bundle.groups
+                .flatMap { it.courses }
+                .flatMap { it.suggestedTerms }
+                .distinct()
+                .sorted()
+        }
     }
 
     val filteredGroups = remember(bundle, selectedExamFilter, selectedTermFilter) {
@@ -250,7 +256,7 @@ fun StudyPlanScreen(
                     // stitching them into ONE seamless rounded card with hairline dividers (0dp gaps).
                     val surfaceBg = if (isDark) Color(0xFF141821) else Color.White
                     val borderCol = if (isDark) Color.White.copy(alpha = 0.07f) else Color(0xFF0F172A).copy(alpha = 0.06f)
-                    var coldBudget = if (fullListReady) Int.MAX_VALUE else 5
+                    var coldBudget = if (fullListReady) Int.MAX_VALUE else 7
                     filteredGroups.forEach { group ->
                         if (coldBudget <= 0) return@forEach
                         val totalCourses = group.courses
