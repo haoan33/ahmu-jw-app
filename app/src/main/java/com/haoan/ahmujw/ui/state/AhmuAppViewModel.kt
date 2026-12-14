@@ -77,8 +77,7 @@ enum class SubRoute {
     SETTINGS,
     SETTINGS_BELLS,
     SETTINGS_BG,
-    SETTINGS_NOTIF_WIDGET,
-    SETTINGS_WIDGET_STYLE
+    SETTINGS_NOTIF_WIDGET
 }
 
 data class WallpaperDecoded(

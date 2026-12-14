@@ -22,7 +22,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -31,7 +33,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -69,9 +70,11 @@ import com.haoan.ahmujw.domain.model.WidgetBgStyle
 import com.haoan.ahmujw.domain.model.WidgetColorScheme
 import com.haoan.ahmujw.domain.model.WidgetStyleConfig
 import com.haoan.ahmujw.domain.schedule.BellScheduleDefaults
+import com.haoan.ahmujw.domain.schedule.OemWidgetBrand
 import com.haoan.ahmujw.domain.schedule.WidgetAgendaItem
 import com.haoan.ahmujw.domain.schedule.WidgetAgendaKind
 import com.haoan.ahmujw.domain.schedule.WidgetScheduleResolver
+import kotlin.math.roundToInt
 import com.haoan.ahmujw.ui.components.AhmuFrostedBottomSheet
 import com.haoan.ahmujw.ui.components.AhmuIcons
 import com.haoan.ahmujw.ui.components.SheetHighlightPill
@@ -316,6 +319,9 @@ private enum class PermissionGuideType {
 @Composable
 fun SettingsNotifWidgetScreen(
     preferences: AppPreferences,
+    todayCourses: List<CourseScheduleItem>,
+    semesterCourses: List<CourseScheduleItem>,
+    examTasks: List<ExamTaskItem>,
     effectiveGlass: GlassLevel,
     onInspectDiagnostic: () -> LiveNotificationDiagnostic,
     onSetLiveClassEnabled: (Boolean) -> Unit,
@@ -327,12 +333,27 @@ fun SettingsNotifWidgetScreen(
     onOpenLiveNotificationSettings: () -> Unit,
     onOpenExactAlarmSettings: () -> Unit,
     onOpenBatteryKeepAliveSettings: () -> Unit,
-    onNavigateWidgetStyle: () -> Unit,
     onBack: () -> Unit
 ) {
     val isDark = isDarkPalette(preferences.themeMode)
+    val style = preferences.widgetStyle
     var diag by remember { mutableStateOf(onInspectDiagnostic()) }
     var guideSheetType by remember { mutableStateOf<PermissionGuideType?>(null) }
+
+    var previewSize by remember { mutableStateOf(WidgetPreviewSize.SIZE_4X2) }
+    var previewDayMode by remember { mutableStateOf(WidgetPreviewDayMode.TODAY) }
+    var stageBg by remember { mutableStateOf(WidgetPreviewStageBg.WALLPAPER) }
+
+    val detectedBrand = remember { OemWidgetBrand.detectCurrentDevice() }
+    var selectedGuideBrand by remember { mutableStateOf(detectedBrand) }
+    var showAllBrands by remember { mutableStateOf(false) }
+
+    var cornerSliderPos by remember { mutableStateOf(style.cornerRadiusDp.toFloat()) }
+    LaunchedEffect(style.cornerRadiusDp) {
+        if (kotlin.math.abs(cornerSliderPos - style.cornerRadiusDp.toFloat()) >= 1f) {
+            cornerSliderPos = style.cornerRadiusDp.toFloat()
+        }
+    }
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -343,6 +364,108 @@ fun SettingsNotifWidgetScreen(
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val today = remember { LocalDate.now() }
+    val tomorrow = remember(today) { today.plusDays(1) }
+    val todayStr = today.toString()
+    val tomorrowStr = tomorrow.toString()
+
+    val tomorrowCourses = remember(semesterCourses, tomorrowStr) {
+        semesterCourses.filter { it.date.take(10) == tomorrowStr }
+    }
+    val todayExams = remember(examTasks, todayStr) {
+        examTasks.filter { it.date.take(10) == todayStr }
+    }
+    val tomorrowExams = remember(examTasks, tomorrowStr) {
+        examTasks.filter { it.date.take(10) == tomorrowStr }
+    }
+    val todaySchedules = remember(preferences.customSchedules, todayStr) {
+        preferences.customSchedules.filter { it.date.take(10) == todayStr }
+    }
+    val tomorrowSchedules = remember(preferences.customSchedules, tomorrowStr) {
+        preferences.customSchedules.filter { it.date.take(10) == tomorrowStr }
+    }
+
+    val previewAgenda = remember(
+        previewDayMode, todayCourses, tomorrowCourses, todayExams, tomorrowExams, todaySchedules, tomorrowSchedules, style.tomorrowSwitchHour
+    ) {
+        when (previewDayMode) {
+            WidgetPreviewDayMode.TODAY -> WidgetScheduleResolver.resolve(
+                todayCourses = todayCourses,
+                tomorrowCourses = tomorrowCourses,
+                currentWeek = 1,
+                tomorrowWeek = 1,
+                now = LocalDateTime.now(),
+                tomorrowSwitchHour = style.tomorrowSwitchHour,
+                todayExams = todayExams,
+                tomorrowExams = tomorrowExams,
+                todaySchedules = todaySchedules,
+                tomorrowSchedules = tomorrowSchedules
+            )
+            WidgetPreviewDayMode.TOMORROW -> WidgetScheduleResolver.resolve(
+                todayCourses = emptyList(),
+                tomorrowCourses = tomorrowCourses.ifEmpty {
+                    listOf(
+                        CourseScheduleItem(
+                            lessonId = 0L,
+                            lessonNo = "01",
+                            courseCode = "DEMO",
+                            courseName = "医学英语视听说",
+                            date = tomorrowStr,
+                            startUnit = 1,
+                            endUnit = 2,
+                            startTime = "08:00",
+                            endTime = "09:40",
+                            roomName = "E201",
+                            buildingName = "知源楼东",
+                            fullAddress = "知源楼东 E201",
+                            teacherNames = listOf("李老师"),
+                            weeksText = "1-16",
+                            weekState = "normal"
+                        )
+                    )
+                },
+                currentWeek = 1,
+                tomorrowWeek = 1,
+                now = LocalDateTime.now(),
+                tomorrowSwitchHour = 0,
+                todayExams = emptyList(),
+                tomorrowExams = tomorrowExams,
+                todaySchedules = emptyList(),
+                tomorrowSchedules = tomorrowSchedules.ifEmpty {
+                    listOf(
+                        CustomScheduleItem(
+                            id = -1L,
+                            title = "自定义日程示例",
+                            date = tomorrowStr,
+                            allDay = false,
+                            time = "19:00",
+                            place = "图书馆 3 楼",
+                            tag = "日程"
+                        )
+                    )
+                }
+            )
+            WidgetPreviewDayMode.EMPTY -> WidgetScheduleResolver.resolve(
+                todayCourses = emptyList(),
+                tomorrowCourses = emptyList(),
+                currentWeek = 1,
+                tomorrowWeek = 1,
+                now = LocalDateTime.now(),
+                tomorrowSwitchHour = 0
+            )
+        }
+    }
+
+    val upcomingExam = remember(examTasks, today) {
+        examTasks
+            .filter { !it.finished }
+            .mapNotNull { ex ->
+                val d = runCatching { LocalDate.parse(ex.date.take(10)) }.getOrNull() ?: return@mapNotNull null
+                if (d.isBefore(today)) null else ex to ChronoUnit.DAYS.between(today, d)
+            }
+            .minByOrNull { it.second }
     }
 
     SubpageScaffold(
@@ -356,6 +479,7 @@ fun SettingsNotifWidgetScreen(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topInset + 4.dp, bottom = 36.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            // 1. 通知提醒设置
             item {
                 Column(
                     modifier = Modifier
@@ -496,7 +620,36 @@ fun SettingsNotifWidgetScreen(
                 }
             }
 
+            // 2. 桌面小组件实时预览（紧凑内嵌在二级页里，单行平衡工具栏）
             item {
+                val stageBrush = when (stageBg) {
+                    WidgetPreviewStageBg.WALLPAPER -> Brush.linearGradient(
+                        listOf(Color(0xFF3B82F6), Color(0xFF8B5CF6), Color(0xFFEC4899))
+                    )
+                    WidgetPreviewStageBg.LIGHT -> Brush.linearGradient(
+                        listOf(Color(0xFFF1F5F9), Color(0xFFE2E8F0))
+                    )
+                    WidgetPreviewStageBg.DARK -> Brush.linearGradient(
+                        listOf(Color(0xFF1E293B), Color(0xFF09090B))
+                    )
+                }
+                val barChipBg = if (stageBg == WidgetPreviewStageBg.LIGHT) {
+                    Color(0xFF0F172A).copy(alpha = 0.08f)
+                } else {
+                    Color.Black.copy(alpha = 0.24f)
+                }
+                val barActiveBg = if (stageBg == WidgetPreviewStageBg.LIGHT) {
+                    Color.White
+                } else {
+                    Color.White.copy(alpha = 0.92f)
+                }
+                val barIdleText = if (stageBg == WidgetPreviewStageBg.LIGHT) {
+                    Color(0xFF334155)
+                } else {
+                    Color.White.copy(alpha = 0.90f)
+                }
+                val barActiveText = Color(0xFF0F172A)
+
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -504,25 +657,138 @@ fun SettingsNotifWidgetScreen(
                         .padding(horizontal = 14.dp, vertical = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text(
-                        text = "桌面小组件",
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Text(
-                            text = "次日课表自动切换",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onSurface
+                            text = "桌面小组件预览与样式",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f)
                         )
                         Text(
-                            text = "当天课程上完、或当天本就无课时，2×2 与 4×2 自动切到「明日课程与日程」",
+                            text = "重置默认",
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable {
+                                    onSaveWidgetStyle(WidgetStyleConfig(tomorrowSwitchHour = style.tomorrowSwitchHour))
+                                }
+                                .padding(horizontal = 6.dp, vertical = 3.dp)
+                        )
+                    }
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(stageBrush)
+                            .padding(horizontal = 12.dp, vertical = 12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        // 单行左对齐尺寸切换 + 右对齐状态/背景快捷切换，告别左上角三排杂乱与右侧留白
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(barChipBg)
+                                    .padding(3.dp),
+                                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                WidgetPreviewSize.entries.forEach { sz ->
+                                    val selected = previewSize == sz
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .background(if (selected) barActiveBg else Color.Transparent)
+                                            .clickable { previewSize = sz }
+                                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                                    ) {
+                                        Text(
+                                            text = sz.shortLabel,
+                                            fontSize = 11.sp,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (selected) barActiveText else barIdleText
+                                        )
+                                    }
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.weight(1f))
+
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(barChipBg)
+                                        .clickable {
+                                            previewDayMode = when (previewDayMode) {
+                                                WidgetPreviewDayMode.TODAY -> WidgetPreviewDayMode.TOMORROW
+                                                WidgetPreviewDayMode.TOMORROW -> WidgetPreviewDayMode.EMPTY
+                                                WidgetPreviewDayMode.EMPTY -> WidgetPreviewDayMode.TODAY
+                                            }
+                                        }
+                                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                                ) {
+                                    Text(
+                                        text = "状态：${previewDayMode.shortLabel}",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = barIdleText
+                                    )
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(barChipBg)
+                                        .clickable {
+                                            stageBg = when (stageBg) {
+                                                WidgetPreviewStageBg.WALLPAPER -> WidgetPreviewStageBg.LIGHT
+                                                WidgetPreviewStageBg.LIGHT -> WidgetPreviewStageBg.DARK
+                                                WidgetPreviewStageBg.DARK -> WidgetPreviewStageBg.WALLPAPER
+                                            }
+                                        }
+                                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                                ) {
+                                    Text(
+                                        text = stageBg.shortLabel,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = barIdleText
+                                    )
+                                }
+                            }
+                        }
+
+                        WidgetLivePreviewCard(
+                            size = previewSize,
+                            style = style,
+                            isSystemDark = isDark,
+                            stageBg = stageBg,
+                            dayState = previewAgenda,
+                            semesterCourses = semesterCourses,
+                            customSchedules = preferences.customSchedules,
+                            upcomingExam = upcomingExam,
+                            showWeekend = preferences.showWeekend
+                        )
+                    }
+
+                    // 样式选项区（合在同一模块节奏里）
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("次日课表自动切换", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                        Text(
+                            text = "当天课程上完或当天无课时，2×2 与 4×2 自动切到明日安排",
                             fontSize = 11.5.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Spacer(modifier = Modifier.height(4.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf(
                                 0 to "上完即切",
@@ -532,10 +798,8 @@ fun SettingsNotifWidgetScreen(
                             ).forEach { (hour, label) ->
                                 FilterPillChip(
                                     label = label,
-                                    selected = preferences.widgetStyle.tomorrowSwitchHour == hour,
-                                    onClick = {
-                                        onSaveWidgetStyle(preferences.widgetStyle.copy(tomorrowSwitchHour = hour))
-                                    }
+                                    selected = style.tomorrowSwitchHour == hour,
+                                    onClick = { onSaveWidgetStyle(style.copy(tomorrowSwitchHour = hour)) }
                                 )
                             }
                         }
@@ -543,10 +807,257 @@ fun SettingsNotifWidgetScreen(
 
                     HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
-                    SettingsQuickLinkRow(
-                        text = "自定义小组件样式（尺寸预览 · 背景 · 配色）",
-                        isDark = isDark,
-                        onClick = onNavigateWidgetStyle
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("深浅外观", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(
+                                ThemeMode.SYSTEM to "跟随系统",
+                                ThemeMode.LIGHT to "浅色",
+                                ThemeMode.DARK to "深色"
+                            ).forEach { (mode, label) ->
+                                FilterPillChip(
+                                    label = label,
+                                    selected = style.themeMode == mode,
+                                    onClick = { onSaveWidgetStyle(style.copy(themeMode = mode)) }
+                                )
+                            }
+                        }
+                    }
+
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("背景风格", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(
+                                WidgetBgStyle.SOLID to "纯色卡片",
+                                WidgetBgStyle.FROSTED to "半透明磨砂",
+                                WidgetBgStyle.TRANSPARENT to "全透明贴纸"
+                            ).forEach { (bg, label) ->
+                                FilterPillChip(
+                                    label = label,
+                                    selected = style.bgStyle == bg,
+                                    onClick = { onSaveWidgetStyle(style.copy(bgStyle = bg)) }
+                                )
+                            }
+                        }
+                    }
+
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("课程配色", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(
+                                WidgetColorScheme.MINIMAL to "极简黑白灰",
+                                WidgetColorScheme.SOFT_BLUE to "柔和浅蓝",
+                                WidgetColorScheme.COLORFUL to "多彩课块"
+                            ).forEach { (cs, label) ->
+                                FilterPillChip(
+                                    label = label,
+                                    selected = style.colorScheme == cs,
+                                    onClick = { onSaveWidgetStyle(style.copy(colorScheme = cs)) }
+                                )
+                            }
+                        }
+                    }
+
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("文字大小", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(
+                                0.9f to "紧凑",
+                                1.0f to "标准",
+                                1.1f to "偏大"
+                            ).forEach { (sc, label) ->
+                                FilterPillChip(
+                                    label = label,
+                                    selected = kotlin.math.abs(style.fontScale - sc) < 0.04f,
+                                    onClick = { onSaveWidgetStyle(style.copy(fontScale = sc)) }
+                                )
+                            }
+                        }
+                    }
+
+                    HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("显示授课老师", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+                        Switch(
+                            checked = style.showTeacher,
+                            onCheckedChange = { onSaveWidgetStyle(style.copy(showTeacher = it)) }
+                        )
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("4×2 底部显示近期考试", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+                        Switch(
+                            checked = style.showExamFooter,
+                            onCheckedChange = { onSaveWidgetStyle(style.copy(showExamFooter = it)) }
+                        )
+                    }
+                }
+            }
+
+            // 3. 透明度与圆角调节（与自定义背景页完全一致的液态玻璃滑块）
+            item {
+                val widgetSliderBackdrop = rememberLayerBackdrop()
+                val isLight = !isDark
+                val cardShape = RoundedCornerShape(18.dp)
+                val borderCol = if (isDark) Color.White.copy(alpha = 0.07f) else Color(0xFF0F172A).copy(alpha = 0.06f)
+                val shadowCol = if (isDark) Color.Black.copy(alpha = 0.32f) else Color(0xFF0F172A).copy(alpha = 0.055f)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .softBoxShadow(cardShape, if (isDark) 18.dp else 14.dp, offsetY = if (isDark) 5.dp else 3.dp, color = shadowCol)
+                        .clip(cardShape)
+                        .border(1.dp, borderCol, cardShape)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .background(MaterialTheme.colorScheme.surface)
+                            .layerBackdrop(widgetSliderBackdrop)
+                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        if (style.bgStyle == WidgetBgStyle.FROSTED) {
+                            Text(
+                                text = "背景不透明度  ${(style.bgOpacity * 100).toInt()}%",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            LiquidSlider(
+                                value = { style.bgOpacity.coerceIn(0.20f, 1.0f) },
+                                onValueChange = { op ->
+                                    onSaveWidgetStyle(style.copy(bgOpacity = op))
+                                },
+                                valueRange = 0.20f..1.0f,
+                                visibilityThreshold = 0.01f,
+                                backdrop = widgetSliderBackdrop,
+                                isLightTheme = isLight
+                            )
+                        }
+
+                        Text(
+                            text = "卡片圆角  ${cornerSliderPos.roundToInt().coerceIn(10, 28)}dp",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        LiquidSlider(
+                            value = { cornerSliderPos.coerceIn(10f, 28f) },
+                            onValueChange = { r ->
+                                cornerSliderPos = r
+                                val rounded = r.roundToInt().coerceIn(10, 28)
+                                if (rounded != style.cornerRadiusDp) {
+                                    onSaveWidgetStyle(style.copy(cornerRadiusDp = rounded))
+                                }
+                            },
+                            valueRange = 10f..28f,
+                            visibilityThreshold = 0.05f,
+                            backdrop = widgetSliderBackdrop,
+                            isLightTheme = isLight
+                        )
+                    }
+                }
+            }
+
+            // 4. 如何添加到桌面（自动识别用户设备品牌，支持切换看其他品牌）
+            item {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .softCardSurface(cornerRadius = 20.dp, isDark = isDark)
+                        .padding(horizontal = 14.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "如何添加到桌面",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            val badgeText = if (selectedGuideBrand == detectedBrand) {
+                                "已识别你的设备：${selectedGuideBrand.systemTitle}"
+                            } else {
+                                "当前查看：${selectedGuideBrand.systemTitle}"
+                            }
+                            Text(
+                                text = badgeText,
+                                fontSize = 11.5.sp,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.padding(top = 2.dp)
+                            )
+                        }
+                        Text(
+                            text = if (showAllBrands) "收起" else "其他品牌 ›",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { showAllBrands = !showAllBrands }
+                                .padding(horizontal = 6.dp, vertical = 4.dp)
+                        )
+                    }
+
+                    if (showAllBrands) {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(OemWidgetBrand.entries) { brand ->
+                                val label = if (brand == detectedBrand) "${brand.shortLabel}(本机)" else brand.shortLabel
+                                FilterPillChip(
+                                    label = label,
+                                    selected = selectedGuideBrand == brand,
+                                    onClick = { selectedGuideBrand = brand }
+                                )
+                            }
+                        }
+                    }
+
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        selectedGuideBrand.steps.forEachIndexed { idx, stepText ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.Top
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(20.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.22f else 0.12f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "${idx + 1}",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                                Text(
+                                    text = stepText,
+                                    fontSize = 13.sp,
+                                    lineHeight = 19.sp,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+
+                    Text(
+                        text = selectedGuideBrand.tip,
+                        fontSize = 11.5.sp,
+                        lineHeight = 17.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -679,350 +1190,22 @@ private fun NotificationPermissionGuideSheet(
     }
 }
 
-private enum class WidgetPreviewSize(val label: String) {
-    SIZE_2X2("2×2 小块"),
-    SIZE_4X2("4×2 中条"),
-    SIZE_4X4("4×4 全周")
+private enum class WidgetPreviewSize(val shortLabel: String) {
+    SIZE_2X2("2×2"),
+    SIZE_4X2("4×2"),
+    SIZE_4X4("4×4")
 }
 
-private enum class WidgetPreviewDayMode(val label: String) {
-    TODAY("当前状态"),
-    TOMORROW("切到明日"),
-    EMPTY("无课空态")
+private enum class WidgetPreviewDayMode(val shortLabel: String) {
+    TODAY("今日"),
+    TOMORROW("明日"),
+    EMPTY("无课")
 }
 
-private enum class WidgetPreviewStageBg(val label: String) {
-    WALLPAPER("彩色壁纸"),
-    LIGHT("浅色桌面"),
-    DARK("深色桌面")
-}
-
-@Composable
-fun SettingsWidgetStyleScreen(
-    preferences: AppPreferences,
-    todayCourses: List<CourseScheduleItem>,
-    semesterCourses: List<CourseScheduleItem>,
-    examTasks: List<ExamTaskItem>,
-    effectiveGlass: GlassLevel,
-    onSaveWidgetStyle: (WidgetStyleConfig) -> Unit,
-    onBack: () -> Unit
-) {
-    val isDark = isDarkPalette(preferences.themeMode)
-    val style = preferences.widgetStyle
-
-    var previewSize by remember { mutableStateOf(WidgetPreviewSize.SIZE_4X2) }
-    var previewDayMode by remember { mutableStateOf(WidgetPreviewDayMode.TODAY) }
-    var stageBg by remember { mutableStateOf(WidgetPreviewStageBg.WALLPAPER) }
-
-    val today = remember { LocalDate.now() }
-    val tomorrow = remember(today) { today.plusDays(1) }
-    val todayStr = today.toString()
-    val tomorrowStr = tomorrow.toString()
-
-    val tomorrowCourses = remember(semesterCourses, tomorrowStr) {
-        semesterCourses.filter { it.date.take(10) == tomorrowStr }
-    }
-    val todayExams = remember(examTasks, todayStr) {
-        examTasks.filter { it.date.take(10) == todayStr }
-    }
-    val tomorrowExams = remember(examTasks, tomorrowStr) {
-        examTasks.filter { it.date.take(10) == tomorrowStr }
-    }
-    val todaySchedules = remember(preferences.customSchedules, todayStr) {
-        preferences.customSchedules.filter { it.date.take(10) == todayStr }
-    }
-    val tomorrowSchedules = remember(preferences.customSchedules, tomorrowStr) {
-        preferences.customSchedules.filter { it.date.take(10) == tomorrowStr }
-    }
-
-    val previewAgenda = remember(
-        previewDayMode, todayCourses, tomorrowCourses, todayExams, tomorrowExams, todaySchedules, tomorrowSchedules, style.tomorrowSwitchHour
-    ) {
-        when (previewDayMode) {
-            WidgetPreviewDayMode.TODAY -> WidgetScheduleResolver.resolve(
-                todayCourses = todayCourses,
-                tomorrowCourses = tomorrowCourses,
-                currentWeek = 1,
-                tomorrowWeek = 1,
-                now = LocalDateTime.now(),
-                tomorrowSwitchHour = style.tomorrowSwitchHour,
-                todayExams = todayExams,
-                tomorrowExams = tomorrowExams,
-                todaySchedules = todaySchedules,
-                tomorrowSchedules = tomorrowSchedules
-            )
-            WidgetPreviewDayMode.TOMORROW -> WidgetScheduleResolver.resolve(
-                todayCourses = emptyList(),
-                tomorrowCourses = tomorrowCourses.ifEmpty {
-                    listOf(
-                        CourseScheduleItem(
-                            lessonId = 0L,
-                            lessonNo = "01",
-                            courseCode = "DEMO",
-                            courseName = "医学英语视听说",
-                            date = tomorrowStr,
-                            startUnit = 1,
-                            endUnit = 2,
-                            startTime = "08:00",
-                            endTime = "09:40",
-                            roomName = "E201",
-                            buildingName = "知源楼东",
-                            fullAddress = "知源楼东 E201",
-                            teacherNames = listOf("李老师"),
-                            weeksText = "1-16",
-                            weekState = "normal"
-                        )
-                    )
-                },
-                currentWeek = 1,
-                tomorrowWeek = 1,
-                now = LocalDateTime.now(),
-                tomorrowSwitchHour = 0,
-                todayExams = emptyList(),
-                tomorrowExams = tomorrowExams,
-                todaySchedules = emptyList(),
-                tomorrowSchedules = tomorrowSchedules.ifEmpty {
-                    listOf(
-                        CustomScheduleItem(
-                            id = -1L,
-                            title = "自定义日程示例",
-                            date = tomorrowStr,
-                            allDay = false,
-                            time = "19:00",
-                            place = "图书馆 3 楼",
-                            tag = "日程"
-                        )
-                    )
-                }
-            )
-            WidgetPreviewDayMode.EMPTY -> WidgetScheduleResolver.resolve(
-                todayCourses = emptyList(),
-                tomorrowCourses = emptyList(),
-                currentWeek = 1,
-                tomorrowWeek = 1,
-                now = LocalDateTime.now(),
-                tomorrowSwitchHour = 0
-            )
-        }
-    }
-
-    val upcomingExam = remember(examTasks, today) {
-        examTasks
-            .filter { !it.finished }
-            .mapNotNull { ex ->
-                val d = runCatching { LocalDate.parse(ex.date.take(10)) }.getOrNull() ?: return@mapNotNull null
-                if (d.isBefore(today)) null else ex to ChronoUnit.DAYS.between(today, d)
-            }
-            .minByOrNull { it.second }
-    }
-
-    SubpageScaffold(
-        title = "自定义小组件样式",
-        preferences = preferences,
-        effectiveGlass = effectiveGlass,
-        onBack = onBack,
-        trailing = {
-            TextButton(onClick = { onSaveWidgetStyle(WidgetStyleConfig(tomorrowSwitchHour = style.tomorrowSwitchHour)) }) {
-                Text("重置", fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
-            }
-        }
-    ) { topInset ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topInset + 4.dp, bottom = 36.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            // Preview control chips
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        WidgetPreviewSize.entries.forEach { sz ->
-                            FilterPillChip(
-                                label = sz.label,
-                                selected = previewSize == sz,
-                                onClick = { previewSize = sz }
-                            )
-                        }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        WidgetPreviewDayMode.entries.forEach { md ->
-                            FilterPillChip(
-                                label = md.label,
-                                selected = previewDayMode == md,
-                                onClick = { previewDayMode = md }
-                            )
-                        }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        WidgetPreviewStageBg.entries.forEach { sb ->
-                            FilterPillChip(
-                                label = sb.label,
-                                selected = stageBg == sb,
-                                onClick = { stageBg = sb }
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Live Interactive Widget Preview Stage
-            item {
-                val stageBrush = when (stageBg) {
-                    WidgetPreviewStageBg.WALLPAPER -> Brush.linearGradient(
-                        listOf(Color(0xFF3B82F6), Color(0xFF8B5CF6), Color(0xFFEC4899))
-                    )
-                    WidgetPreviewStageBg.LIGHT -> Brush.linearGradient(
-                        listOf(Color(0xFFF1F5F9), Color(0xFFE2E8F0))
-                    )
-                    WidgetPreviewStageBg.DARK -> Brush.linearGradient(
-                        listOf(Color(0xFF1E293B), Color(0xFF09090B))
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(stageBrush)
-                        .padding(16.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    WidgetLivePreviewCard(
-                        size = previewSize,
-                        style = style,
-                        isSystemDark = isDark,
-                        stageBg = stageBg,
-                        dayState = previewAgenda,
-                        semesterCourses = semesterCourses,
-                        customSchedules = preferences.customSchedules,
-                        upcomingExam = upcomingExam,
-                        showWeekend = preferences.showWeekend
-                    )
-                }
-            }
-
-            // Style controls
-            item {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .softCardSurface(cornerRadius = 20.dp, isDark = isDark)
-                        .padding(horizontal = 14.dp, vertical = 14.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("深浅外观", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf(
-                                ThemeMode.SYSTEM to "跟随系统",
-                                ThemeMode.LIGHT to "浅色",
-                                ThemeMode.DARK to "深色"
-                            ).forEach { (mode, label) ->
-                                FilterPillChip(
-                                    label = label,
-                                    selected = style.themeMode == mode,
-                                    onClick = { onSaveWidgetStyle(style.copy(themeMode = mode)) }
-                                )
-                            }
-                        }
-                    }
-
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("背景风格", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf(
-                                WidgetBgStyle.SOLID to "纯色卡片",
-                                WidgetBgStyle.FROSTED to "半透明磨砂",
-                                WidgetBgStyle.TRANSPARENT to "全透明贴纸"
-                            ).forEach { (bg, label) ->
-                                FilterPillChip(
-                                    label = label,
-                                    selected = style.bgStyle == bg,
-                                    onClick = { onSaveWidgetStyle(style.copy(bgStyle = bg)) }
-                                )
-                            }
-                        }
-                    }
-
-                    if (style.bgStyle == WidgetBgStyle.FROSTED) {
-                        Column {
-                            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Text("背景不透明度", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
-                                Text("${(style.bgOpacity * 100).toInt()}%", fontSize = 12.5.sp, color = MaterialTheme.colorScheme.primary)
-                            }
-                            Slider(
-                                value = style.bgOpacity.coerceIn(0.2f, 1.0f),
-                                onValueChange = { onSaveWidgetStyle(style.copy(bgOpacity = it)) },
-                                valueRange = 0.2f..1.0f
-                            )
-                        }
-                    }
-
-                    Column {
-                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text("卡片圆角", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
-                            Text("${style.cornerRadiusDp}dp", fontSize = 12.5.sp, color = MaterialTheme.colorScheme.primary)
-                        }
-                        Slider(
-                            value = style.cornerRadiusDp.toFloat().coerceIn(10f, 28f),
-                            onValueChange = { onSaveWidgetStyle(style.copy(cornerRadiusDp = it.toInt())) },
-                            valueRange = 10f..28f
-                        )
-                    }
-
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("课程配色", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf(
-                                WidgetColorScheme.MINIMAL to "极简黑白灰",
-                                WidgetColorScheme.SOFT_BLUE to "柔和浅蓝",
-                                WidgetColorScheme.COLORFUL to "多彩课块"
-                            ).forEach { (cs, label) ->
-                                FilterPillChip(
-                                    label = label,
-                                    selected = style.colorScheme == cs,
-                                    onClick = { onSaveWidgetStyle(style.copy(colorScheme = cs)) }
-                                )
-                            }
-                        }
-                    }
-
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("文字大小", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf(
-                                0.9f to "紧凑",
-                                1.0f to "标准",
-                                1.1f to "偏大"
-                            ).forEach { (sc, label) ->
-                                FilterPillChip(
-                                    label = label,
-                                    selected = kotlin.math.abs(style.fontScale - sc) < 0.04f,
-                                    onClick = { onSaveWidgetStyle(style.copy(fontScale = sc)) }
-                                )
-                            }
-                        }
-                    }
-
-                    HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-
-                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("显示授课老师", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
-                        Switch(
-                            checked = style.showTeacher,
-                            onCheckedChange = { onSaveWidgetStyle(style.copy(showTeacher = it)) }
-                        )
-                    }
-                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("4×2 底部显示近期考试", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
-                        Switch(
-                            checked = style.showExamFooter,
-                            onCheckedChange = { onSaveWidgetStyle(style.copy(showExamFooter = it)) }
-                        )
-                    }
-                }
-            }
-        }
-    }
+private enum class WidgetPreviewStageBg(val shortLabel: String) {
+    WALLPAPER("彩底"),
+    LIGHT("浅底"),
+    DARK("深底")
 }
 
 @Composable
@@ -1136,6 +1319,7 @@ private fun WidgetLivePreviewCard(
             val hasSch = dayState.displayAgenda.any { it.kind == WidgetAgendaKind.SCHEDULE }
             Column(
                 modifier = Modifier
+                    .widthIn(max = 360.dp)
                     .fillMaxWidth()
                     .clip(shape)
                     .background(cardBg)
@@ -1254,6 +1438,7 @@ private fun WidgetLivePreviewCard(
             val dayCount = if (showWeekend) 7 else 5
             Column(
                 modifier = Modifier
+                    .widthIn(max = 360.dp)
                     .fillMaxWidth()
                     .clip(shape)
                     .background(cardBg)

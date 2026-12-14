@@ -95,7 +95,6 @@ import com.haoan.ahmujw.ui.screens.SettingsBackgroundScreen
 import com.haoan.ahmujw.ui.screens.SettingsBellsScreen
 import com.haoan.ahmujw.ui.screens.SettingsHomeScreen
 import com.haoan.ahmujw.ui.screens.SettingsNotifWidgetScreen
-import com.haoan.ahmujw.ui.screens.SettingsWidgetStyleScreen
 import com.haoan.ahmujw.ui.screens.StudyPlanScreen
 import com.haoan.ahmujw.ui.screens.TodayScreen
 import com.haoan.ahmujw.ui.state.AhmuAppViewModel
@@ -713,6 +712,9 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                             )
                             SubRoute.SETTINGS_NOTIF_WIDGET -> SettingsNotifWidgetScreen(
                                 preferences = preferences,
+                                todayCourses = todayCourses,
+                                semesterCourses = semesterCourses,
+                                examTasks = examTasks,
                                 effectiveGlass = effectiveGlass,
                                 onInspectDiagnostic = viewModel::inspectLiveNotificationStatus,
                                 onSetLiveClassEnabled = viewModel::setLiveClassReminderEnabled,
@@ -724,16 +726,6 @@ fun AhmuAppRoot(viewModel: AhmuAppViewModel) {
                                 onOpenLiveNotificationSettings = viewModel::openLiveNotificationSystemSettings,
                                 onOpenExactAlarmSettings = viewModel::openExactAlarmSystemSettings,
                                 onOpenBatteryKeepAliveSettings = viewModel::openBatteryKeepAliveSystemSettings,
-                                onNavigateWidgetStyle = { openSub(SubRoute.SETTINGS_WIDGET_STYLE, null, 20f) },
-                                onBack = closeTopSub
-                            )
-                            SubRoute.SETTINGS_WIDGET_STYLE -> SettingsWidgetStyleScreen(
-                                preferences = preferences,
-                                todayCourses = todayCourses,
-                                semesterCourses = semesterCourses,
-                                examTasks = examTasks,
-                                effectiveGlass = effectiveGlass,
-                                onSaveWidgetStyle = viewModel::saveWidgetStyle,
                                 onBack = closeTopSub
                             )
                         }
