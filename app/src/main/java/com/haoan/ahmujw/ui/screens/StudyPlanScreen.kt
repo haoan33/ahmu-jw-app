@@ -76,7 +76,7 @@ fun StudyPlanScreen(
     onBack: () -> Unit
 ) {
     LaunchedEffect(Unit) {
-        delay(420L)
+        delay(600L)
         onEnterScreen()
     }
 
@@ -137,11 +137,11 @@ fun StudyPlanScreen(
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(top = topInset + 6.dp, bottom = 36.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.Top
         ) {
             if (bundle == null || bundle.groups.isEmpty()) {
                 item {
-                    Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                    Box(modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
                         GlassCard(
                             backdrop = backdrop,
                             glassLevel = GlassLevel.OFF,
@@ -169,7 +169,7 @@ fun StudyPlanScreen(
                 // Plan vs Completion switch
                 item {
                     Row(
-                        modifier = Modifier.padding(horizontal = 16.dp),
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         FilterPillChip(
@@ -190,7 +190,7 @@ fun StudyPlanScreen(
                 if (!showCompletionTab) {
                     item {
                         Row(
-                            modifier = Modifier.padding(horizontal = 16.dp),
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             listOf("全部", "考试课", "考查课").forEach { mode ->
@@ -206,7 +206,9 @@ fun StudyPlanScreen(
                     if (availableTerms.isNotEmpty()) {
                         item {
                             LazyRow(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 12.dp),
                                 contentPadding = PaddingValues(horizontal = 16.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
@@ -228,14 +230,16 @@ fun StudyPlanScreen(
                         }
                     }
 
-                    // Flatten each group's courses into virtualized LazyColumn items so opening
-                    // a 60+ course study plan never blocks the first animation frame.
+                    // Flatten each group's courses into virtualized LazyColumn rows while visually
+                    // stitching them into ONE seamless rounded card with hairline dividers (0dp gaps).
+                    val surfaceBg = if (isDark) Color(0xFF141821) else Color.White
+                    val borderCol = if (isDark) Color.White.copy(alpha = 0.07f) else Color(0xFF0F172A).copy(alpha = 0.06f)
                     filteredGroups.forEach { group ->
                         item(key = "hdr_${group.category}") {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(start = 20.dp, end = 20.dp, top = 4.dp),
+                                    .padding(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
@@ -255,29 +259,56 @@ fun StudyPlanScreen(
                             }
                         }
                         val courses = group.courses
-                        val surfaceBg = if (isDark) Color(0xFF141821) else Color.White
-                        val borderCol = if (isDark) Color.White.copy(alpha = 0.07f) else Color(0xFF0F172A).copy(alpha = 0.06f)
                         itemsIndexed(
                             items = courses,
                             key = { idx, c -> "c_${group.category}_${c.courseCode}_$idx" }
                         ) { idx, course ->
                             val isFirst = idx == 0
                             val isLast = idx == courses.lastIndex
-                            val rowShape = when {
+                            val outerShape = when {
                                 isFirst && isLast -> RoundedCornerShape(22.dp)
                                 isFirst -> RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
                                 isLast -> RoundedCornerShape(bottomStart = 22.dp, bottomEnd = 22.dp)
                                 else -> RoundedCornerShape(0.dp)
                             }
-                            Column(
+                            val innerShape = when {
+                                isFirst && isLast -> RoundedCornerShape(21.dp)
+                                isFirst -> RoundedCornerShape(topStart = 21.dp, topEnd = 21.dp)
+                                isLast -> RoundedCornerShape(bottomStart = 21.dp, bottomEnd = 21.dp)
+                                else -> RoundedCornerShape(0.dp)
+                            }
+                            Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 16.dp)
-                                    .clip(rowShape)
-                                    .background(surfaceBg)
-                                    .border(0.6.dp, borderCol, rowShape)
+                                    .padding(
+                                        start = 16.dp,
+                                        end = 16.dp,
+                                        bottom = if (isLast) 14.dp else 0.dp
+                                    )
+                                    .clip(outerShape)
+                                    .background(borderCol)
                             ) {
-                                StudyPlanCourseRow(course = course)
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(
+                                            start = 1.dp,
+                                            end = 1.dp,
+                                            top = if (isFirst) 1.dp else 0.dp,
+                                            bottom = if (isLast) 1.dp else 0.dp
+                                        )
+                                        .clip(innerShape)
+                                        .background(surfaceBg)
+                                ) {
+                                    if (idx > 0) {
+                                        HorizontalDivider(
+                                            thickness = 0.6.dp,
+                                            color = MaterialTheme.colorScheme.outline,
+                                            modifier = Modifier.padding(horizontal = 16.dp)
+                                        )
+                                    }
+                                    StudyPlanCourseRow(course = course)
+                                }
                             }
                         }
                     }
@@ -288,7 +319,7 @@ fun StudyPlanScreen(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 16.dp)
+                                    .padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
                                     .softCardSurface(cornerRadius = 22.dp, isDark = isDark)
                                     .padding(16.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -310,7 +341,7 @@ fun StudyPlanScreen(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 16.dp)
+                                    .padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
                                     .softCardSurface(cornerRadius = 22.dp, isDark = isDark)
                                     .padding(14.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp)

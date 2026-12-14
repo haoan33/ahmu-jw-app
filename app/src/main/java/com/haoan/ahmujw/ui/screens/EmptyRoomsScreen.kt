@@ -118,7 +118,7 @@ fun EmptyRoomsScreen(
     onBack: () -> Unit
 ) {
     LaunchedEffect(Unit) {
-        delay(420L)
+        delay(600L)
         onEnterScreen()
     }
 
