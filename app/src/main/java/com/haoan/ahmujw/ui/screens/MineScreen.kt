@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -42,24 +41,18 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.haoan.ahmujw.core.storage.AppPreferences
 import com.haoan.ahmujw.domain.model.GlassLevel
+import com.haoan.ahmujw.ui.components.AhmuFrostedBottomSheet
 import com.haoan.ahmujw.ui.components.AhmuIcons
 import com.haoan.ahmujw.ui.components.GlassCard
 import com.haoan.ahmujw.ui.components.GlassCircleButton
 import com.haoan.ahmujw.ui.components.isDarkPalette
-import com.haoan.ahmujw.ui.components.softBoxShadow
 import com.haoan.ahmujw.ui.state.SubRoute
 import com.haoan.ahmujw.ui.theme.AhmuColors
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.blur
-import com.kyant.backdrop.effects.colorControls
-import com.kyant.backdrop.effects.lens
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -345,100 +338,81 @@ fun MineScreen(
     }
 
     if (showLogoutDialog) {
-        Dialog(
-            onDismissRequest = { showLogoutDialog = false },
-            properties = DialogProperties(usePlatformDefaultWidth = false)
-        ) {
-            val dialogShape = RoundedCornerShape(28.dp)
-            val dialogShadowColor = if (isDark) Color.Black.copy(alpha = 0.42f) else Color(0xFF0F172A).copy(alpha = 0.14f)
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 28.dp)
-            ) {
-                Column(
+        AhmuFrostedBottomSheet(
+            isDark = isDark,
+            onDismiss = { showLogoutDialog = false }
+        ) { dismissAnimated ->
+            Text(
+                text = "退出当前账号",
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = "退出后会清除本机登录凭据与网页登录痕迹，可选择保留离线课表或清空全部缓存。",
+                fontSize = 13.5.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(18.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .softBoxShadow(
-                            shape = dialogShape,
-                            blurRadius = 24.dp,
-                            offsetY = 8.dp,
-                            color = dialogShadowColor
-                        )
-                        .drawBackdrop(
-                            backdrop = mineScrollBackdrop,
-                            shape = { dialogShape },
-                            effects = {
-                                colorControls(brightness = if (isDark) -0.04f else 0.14f, saturation = 1.45f)
-                                val mb = com.haoan.ahmujw.ui.components.GlassStyle.menuBlur * 32f.dp.toPx()
-                                if (mb > 0.5f) blur(mb)
-                                lens(16f.dp.toPx(), 32f.dp.toPx(), depthEffect = true)
-                            },
-                            highlight = null,
-                            shadow = null,
-                            onDrawSurface = {
-                                drawRect(if (isDark) Color(0xFF14171D).copy(0.76f) else Color.White.copy(0.84f))
-                            }
-                        )
-                        .padding(22.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                        .clip(CircleShape)
+                        .background(AhmuColors.DangerRed)
+                        .clickable {
+                            dismissAnimated()
+                            onLogout(true)
+                        }
+                        .padding(vertical = 12.dp),
+                    contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "退出当前账号",
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
+                        text = "退出并清空缓存",
+                        color = Color.White,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 14.5.sp
                     )
-                    Text(
-                        text = "退出后会清除本机登录凭据与网页登录痕迹，可选择保留离线课表或清空全部缓存。",
-                        fontSize = 13.5.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(CircleShape)
-                                .background(AhmuColors.DangerRed)
-                                .clickable {
-                                    showLogoutDialog = false
-                                    onLogout(true)
-                                }
-                                .padding(vertical = 12.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text("退出并清空缓存", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                                    .clickable { showLogoutDialog = false }
-                                    .padding(vertical = 11.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text("取消", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Medium, fontSize = 14.sp)
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.72f else 0.85f))
+                            .clickable { dismissAnimated() }
+                            .padding(vertical = 11.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "取消",
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 14.sp
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.22f else 0.14f))
+                            .clickable {
+                                dismissAnimated()
+                                onLogout(false)
                             }
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
-                                    .clickable {
-                                        showLogoutDialog = false
-                                        onLogout(false)
-                                    }
-                                    .padding(vertical = 11.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text("保留离线数据", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                            }
-                        }
+                            .padding(vertical = 11.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "保留离线数据",
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.sp
+                        )
                     }
                 }
             }
