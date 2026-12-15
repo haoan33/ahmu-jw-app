@@ -26,7 +26,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -106,11 +105,11 @@ fun ExamsAndCalendarScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .then(if (metrics.isLandscape) Modifier.widthIn(max = 760.dp) else Modifier),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topInset + 6.dp, bottom = 36.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topInset + 4.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     ExamOnlyTab.entries.forEach { tab ->
                         FilterPillChip(
                             label = tab.label,
@@ -134,9 +133,9 @@ fun ExamsAndCalendarScreen(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .softCardSurface(cornerRadius = 22.dp, isDark = isDark)
-                                    .padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(5.dp)
+                                    .softCardSurface(cornerRadius = 15.dp, isDark = isDark)
+                                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -144,22 +143,25 @@ fun ExamsAndCalendarScreen(
                                 ) {
                                     Text(
                                         text = task.courseName,
-                                        fontSize = 16.sp,
-                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.SemiBold,
                                         color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.weight(1f)
                                     )
+                                    Spacer(modifier = Modifier.width(6.dp))
                                     val badge = when {
-                                        task.finished -> "已考完 ✨"
+                                        task.finished -> "已考完"
                                         daysLeft == null -> task.examTypeName
-                                        daysLeft == 0L -> "今天开考 · 必过"
-                                        daysLeft == 1L -> "明天开考 · 稳住"
+                                        daysLeft == 0L -> "今天开考"
+                                        daysLeft == 1L -> "明天开考"
                                         daysLeft > 0 -> "还剩 $daysLeft 天"
-                                        else -> "已考完 ✨"
+                                        else -> "已考完"
                                     }
                                     Text(
                                         text = badge,
-                                        fontSize = 12.sp,
+                                        fontSize = 11.5.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = if (!task.finished && daysLeft != null && daysLeft in 0..7) {
                                             AhmuColors.DangerRed
@@ -170,13 +172,17 @@ fun ExamsAndCalendarScreen(
                                 }
                                 Text(
                                     text = "${task.date}  ${task.timeStart}–${task.timeEnd}",
-                                    fontSize = 13.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
                                     text = "${task.placeName.ifBlank { "考场待定" }} · ${task.examTypeName}",
-                                    fontSize = 12.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    fontSize = 11.5.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
@@ -215,19 +221,19 @@ fun ExamsAndCalendarScreen(
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .softCardSurface(cornerRadius = 22.dp, isDark = isDark)
-                                        .padding(14.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                        .softCardSurface(cornerRadius = 15.dp, isDark = isDark)
+                                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
                                 ) {
                                     Text(
                                         text = s.subject,
-                                        fontSize = 15.sp,
-                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.SemiBold,
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
                                         text = "${s.startDateTime} ~ ${s.endDateTime} · ${s.paymentStatus}",
-                                        fontSize = 12.sp,
+                                        fontSize = 11.5.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
@@ -239,26 +245,29 @@ fun ExamsAndCalendarScreen(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .softCardSurface(cornerRadius = 22.dp, isDark = isDark)
-                                        .padding(14.dp),
+                                        .softCardSurface(cornerRadius = 15.dp, isDark = isDark)
+                                        .padding(horizontal = 12.dp, vertical = 9.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Column(modifier = Modifier.weight(1f)) {
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
                                         Text(
                                             text = g.subject,
-                                            fontSize = 15.sp,
+                                            fontSize = 14.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             color = MaterialTheme.colorScheme.onSurface
                                         )
                                         Text(
                                             text = "${g.projectName} · ${g.semesterName}",
-                                            fontSize = 12.sp,
+                                            fontSize = 11.5.sp,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
                                     Text(
                                         text = g.scoreText,
-                                        fontSize = 17.sp,
+                                        fontSize = 15.5.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = if (g.passed) MaterialTheme.colorScheme.primary else AhmuColors.DangerRed
                                     )
@@ -933,7 +942,7 @@ private fun CalendarDayCell(
 
     Box(
         modifier = modifier
-            .height(48.dp)
+            .height(42.dp)
             .padding(horizontal = 1.5.dp)
             .clip(cellShape)
             .background(cellBg)
@@ -1105,9 +1114,9 @@ private fun SelectedDayAgendaCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .softCardSurface(cornerRadius = 22.dp, isDark = isDark)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+            .softCardSurface(cornerRadius = 18.dp, isDark = isDark)
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -1171,28 +1180,28 @@ private fun SelectedDayAgendaCard(
         }
 
         if (summary.exams.isNotEmpty()) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 summary.exams.forEach { exam ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
+                            .clip(RoundedCornerShape(12.dp))
                             .background(AhmuColors.DangerRed.copy(alpha = if (isDark) 0.14f else 0.07f))
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Box(
                             modifier = Modifier
                                 .width(3.dp)
-                                .height(30.dp)
+                                .height(24.dp)
                                 .clip(CircleShape)
                                 .background(AhmuColors.DangerRed)
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "${exam.courseName}（${exam.examTypeName.ifBlank { "考试" }}）",
-                                fontSize = 14.sp,
+                                fontSize = 13.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
@@ -1200,7 +1209,7 @@ private fun SelectedDayAgendaCard(
                             )
                             Text(
                                 text = "${exam.timeStart}–${exam.timeEnd} · ${exam.placeName.ifBlank { "考场待定" }}",
-                                fontSize = 12.sp,
+                                fontSize = 11.5.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -1212,31 +1221,31 @@ private fun SelectedDayAgendaCard(
         }
 
         if (summary.courses.isNotEmpty()) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 summary.courses.forEach { c ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
+                            .clip(RoundedCornerShape(12.dp))
                             .background(
                                 if (isDark) Color.White.copy(alpha = 0.05f)
                                 else Color(0xFF0F172A).copy(alpha = 0.035f)
                             )
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Box(
                             modifier = Modifier
                                 .width(3.dp)
-                                .height(30.dp)
+                                .height(24.dp)
                                 .clip(CircleShape)
                                 .background(accentBlue)
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = c.courseName,
-                                fontSize = 14.sp,
+                                fontSize = 13.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
@@ -1245,7 +1254,7 @@ private fun SelectedDayAgendaCard(
                             val roomText = c.fullAddress.ifBlank { c.roomName.ifBlank { "地点待定" } }
                             Text(
                                 text = "${c.startTime}–${c.endTime} · 第${c.startUnit}–${c.endUnit}节 · $roomText",
-                                fontSize = 12.sp,
+                                fontSize = 11.5.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -1258,38 +1267,38 @@ private fun SelectedDayAgendaCard(
 
         if (summary.customSchedules.isNotEmpty()) {
             val scheduleGreen = if (isDark) Color(0xFF34D399) else Color(0xFF059669)
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 summary.customSchedules.forEach { sc ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
+                            .clip(RoundedCornerShape(12.dp))
                             .background(scheduleGreen.copy(alpha = if (isDark) 0.14f else 0.08f))
                             .border(
                                 width = 1.dp,
                                 color = scheduleGreen.copy(alpha = 0.35f),
-                                shape = RoundedCornerShape(14.dp)
+                                shape = RoundedCornerShape(12.dp)
                             )
                             .clickable { onEditSchedule(sc) }
-                            .padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
+                            .padding(start = 10.dp, top = 7.dp, bottom = 7.dp, end = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Box(
                             modifier = Modifier
                                 .width(3.dp)
-                                .height(30.dp)
+                                .height(24.dp)
                                 .clip(CircleShape)
                                 .background(scheduleGreen)
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
                                 Text(
                                     text = sc.title,
-                                    fontSize = 14.sp,
+                                    fontSize = 13.5.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSurface,
                                     maxLines = 1,
@@ -1298,7 +1307,7 @@ private fun SelectedDayAgendaCard(
                                 )
                                 Text(
                                     text = sc.tag.ifBlank { "日程" },
-                                    fontSize = 10.sp,
+                                    fontSize = 9.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = scheduleGreen,
                                     maxLines = 1,
@@ -1306,25 +1315,31 @@ private fun SelectedDayAgendaCard(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(5.dp))
                                         .background(scheduleGreen.copy(alpha = 0.16f))
-                                        .padding(horizontal = 6.dp, vertical = 1.5.dp)
+                                        .padding(horizontal = 5.dp, vertical = 1.dp)
                                 )
                             }
                             val timeText = if (sc.allDay) "全天" else sc.time.ifBlank { "全天" }
                             val placeText = if (sc.place.isNotBlank()) " · ${sc.place}" else ""
                             Text(
                                 text = "$timeText$placeText",
-                                fontSize = 12.sp,
+                                fontSize = 11.5.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
-                        IconButton(onClick = { onDeleteSchedule(sc.id) }) {
+                        Box(
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clip(CircleShape)
+                                .clickable { onDeleteSchedule(sc.id) },
+                            contentAlignment = Alignment.Center
+                        ) {
                             Icon(
                                 imageVector = AhmuIcons.Trash,
                                 contentDescription = "删除日程",
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(17.dp)
+                                modifier = Modifier.size(16.dp)
                             )
                         }
                     }
@@ -1375,10 +1390,10 @@ private fun EmptyStateCard(text: String, isDark: Boolean) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .softCardSurface(cornerRadius = 22.dp, isDark = isDark)
-            .padding(18.dp)
+            .softCardSurface(cornerRadius = 15.dp, isDark = isDark)
+            .padding(14.dp)
     ) {
-        Text(text = text, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(text = text, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -1386,9 +1401,9 @@ private fun EmptyStateCard(text: String, isDark: Boolean) {
 private fun SectionLabel(text: String) {
     Text(
         text = text,
-        fontSize = 14.sp,
+        fontSize = 13.sp,
         fontWeight = FontWeight.Bold,
         color = MaterialTheme.colorScheme.onBackground,
-        modifier = Modifier.padding(top = 4.dp, start = 4.dp)
+        modifier = Modifier.padding(top = 2.dp, start = 2.dp)
     )
 }

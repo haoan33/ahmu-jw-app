@@ -26,7 +26,6 @@ import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -38,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -63,8 +63,28 @@ import com.haoan.ahmujw.ui.theme.AhmuColors
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
+
+private fun parseScheduleClock(raw: String): LocalTime? {
+    val parts = raw.trim().split(":")
+    val h = parts.getOrNull(0)?.toIntOrNull() ?: return null
+    val m = parts.getOrNull(1)?.toIntOrNull() ?: return null
+    if (h !in 0..23 || m !in 0..59) return null
+    return LocalTime.of(h, m)
+}
+
+private fun isScheduleExpired(sc: CustomScheduleItem, now: LocalDateTime): Boolean {
+    val scDate = runCatching { LocalDate.parse(sc.date.take(10)) }.getOrNull() ?: return false
+    val today = now.toLocalDate()
+    if (scDate.isBefore(today)) return true
+    if (scDate.isAfter(today)) return false
+    if (sc.allDay) return false
+    val startTime = parseScheduleClock(sc.time) ?: return false
+    return now.isAfter(LocalDateTime.of(scDate, startTime).plusMinutes(30))
+}
 
 private enum class CountdownTab(val label: String) {
     ALL("全部"),
@@ -87,8 +107,10 @@ fun CountdownsScreen(
     var isCreatingCountdown by remember { mutableStateOf(false) }
     var editingSchedule by remember { mutableStateOf<CustomScheduleItem?>(null) }
     var isCreatingSchedule by remember { mutableStateOf(false) }
+    var showExpiredSchedules by remember { mutableStateOf(false) }
 
-    val today = remember { LocalDate.now() }
+    val now = remember(preferences.customSchedules) { LocalDateTime.now() }
+    val today = remember(now) { now.toLocalDate() }
     val isDark = isDarkPalette(preferences.themeMode)
     val metrics = LocalAhmuWindowMetrics.current
     val scheduleGreen = if (isDark) Color(0xFF34D399) else Color(0xFF059669)
@@ -99,12 +121,19 @@ fun CountdownsScreen(
         }
     }
 
-    val sortedSchedules = remember(preferences.customSchedules) {
-        preferences.customSchedules.sortedWith(
+    val (activeSchedules, expiredSchedules) = remember(preferences.customSchedules, now) {
+        val (expired, active) = preferences.customSchedules.partition { isScheduleExpired(it, now) }
+        val activeSorted = active.sortedWith(
             compareBy<CustomScheduleItem> { it.date.take(10) }
                 .thenBy { if (it.allDay) "" else it.time }
                 .thenBy { it.id }
         )
+        val expiredSorted = expired.sortedWith(
+            compareByDescending<CustomScheduleItem> { it.date.take(10) }
+                .thenByDescending { if (it.allDay) "" else it.time }
+                .thenByDescending { it.id }
+        )
+        activeSorted to expiredSorted
     }
 
     SubpageScaffold(
@@ -134,17 +163,17 @@ fun CountdownsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .then(if (metrics.isLandscape) Modifier.widthIn(max = 760.dp) else Modifier),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topInset + 6.dp, bottom = 36.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topInset + 4.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     CountdownTab.entries.forEach { tab ->
                         FilterPillChip(
                             label = when (tab) {
                                 CountdownTab.ALL -> "全部"
                                 CountdownTab.COUNTDOWNS -> "倒计时 (${preferences.countdowns.size})"
-                                CountdownTab.SCHEDULES -> "日程 (${preferences.customSchedules.size})"
+                                CountdownTab.SCHEDULES -> "日程 (${activeSchedules.size})"
                             },
                             selected = activeTab == tab,
                             onClick = { activeTab = tab }
@@ -156,101 +185,103 @@ fun CountdownsScreen(
             if (activeTab == CountdownTab.ALL || activeTab == CountdownTab.SCHEDULES) {
                 item {
                     Text(
-                        text = "自定义日程 · 同步显示到校历与小组件",
-                        fontSize = 12.5.sp,
+                        text = "自定义日程",
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 4.dp)
+                        modifier = Modifier.padding(top = 2.dp, start = 2.dp)
                     )
                 }
 
-                if (sortedSchedules.isEmpty()) {
+                if (activeSchedules.isEmpty() && expiredSchedules.isEmpty()) {
                     item {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .softCardSurface(cornerRadius = 22.dp, isDark = isDark)
-                                .padding(16.dp)
+                                .softCardSurface(cornerRadius = 15.dp, isDark = isDark)
+                                .padding(horizontal = 12.dp, vertical = 10.dp)
                         ) {
                             Text(
-                                text = "还没有自定义日程，点右上角「+」选择「新建日程」即可记录并同步到桌面小组件",
-                                fontSize = 13.sp,
+                                text = "还没有日程，点右上角「+」即可新建",
+                                fontSize = 12.5.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
                 } else {
-                    items(sortedSchedules, key = { "sch_${it.id}" }) { sc ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .softCardSurface(cornerRadius = 22.dp, isDark = isDark)
-                                .border(
-                                    width = 1.dp,
-                                    color = scheduleGreen.copy(alpha = 0.35f),
-                                    shape = RoundedCornerShape(22.dp)
-                                )
-                                .clickable {
-                                    isCreatingSchedule = false
-                                    editingSchedule = sc
-                                }
-                                .padding(start = 14.dp, top = 12.dp, bottom = 12.dp, end = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
+                    if (activeSchedules.isEmpty()) {
+                        item {
+                            Column(
                                 modifier = Modifier
-                                    .width(3.5.dp)
-                                    .height(34.dp)
-                                    .clip(CircleShape)
-                                    .background(scheduleGreen)
-                            )
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Text(
-                                        text = sc.title,
-                                        fontSize = 15.5.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f, fill = false)
-                                    )
-                                    Text(
-                                        text = sc.tag.ifBlank { "日程" },
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = scheduleGreen,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(6.dp))
-                                            .background(scheduleGreen.copy(alpha = 0.14f))
-                                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                                    )
-                                }
-                                Spacer(modifier = Modifier.height(4.dp))
-                                val timeDesc = if (sc.allDay) "全天" else sc.time.ifBlank { "全天" }
-                                val placeDesc = if (sc.place.isNotBlank()) " · ${sc.place}" else ""
+                                    .fillMaxWidth()
+                                    .softCardSurface(cornerRadius = 15.dp, isDark = isDark)
+                                    .padding(horizontal = 12.dp, vertical = 9.dp)
+                            ) {
                                 Text(
-                                    text = "${sc.date} · $timeDesc$placeDesc",
-                                    fontSize = 12.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    text = "暂无待办日程",
+                                    fontSize = 12.5.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            IconButton(onClick = {
-                                onSaveCustomSchedules(preferences.customSchedules.filterNot { it.id == sc.id })
-                            }) {
-                                Icon(
-                                    imageVector = AhmuIcons.Trash,
-                                    contentDescription = "删除日程",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(18.dp)
+                        }
+                    } else {
+                        items(activeSchedules, key = { "sch_${it.id}" }) { sc ->
+                            CompactScheduleCard(
+                                sc = sc,
+                                isDark = isDark,
+                                accentColor = scheduleGreen,
+                                expired = false,
+                                onEdit = {
+                                    isCreatingSchedule = false
+                                    editingSchedule = sc
+                                },
+                                onDelete = {
+                                    onSaveCustomSchedules(preferences.customSchedules.filterNot { it.id == sc.id })
+                                }
+                            )
+                        }
+                    }
+
+                    if (expiredSchedules.isNotEmpty()) {
+                        item(key = "expired_schedules_toggle") {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = if (isDark) 0.06f else 0.045f))
+                                    .clickable { showExpiredSchedules = !showExpiredSchedules }
+                                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "已过期日程 (${expiredSchedules.size})",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    text = if (showExpiredSchedules) "收起 ▴" else "展开 ▾",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        if (showExpiredSchedules) {
+                            items(expiredSchedules, key = { "sch_exp_${it.id}" }) { sc ->
+                                CompactScheduleCard(
+                                    sc = sc,
+                                    isDark = isDark,
+                                    accentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    expired = true,
+                                    onEdit = {
+                                        isCreatingSchedule = false
+                                        editingSchedule = sc
+                                    },
+                                    onDelete = {
+                                        onSaveCustomSchedules(preferences.customSchedules.filterNot { it.id == sc.id })
+                                    }
                                 )
                             }
                         }
@@ -262,10 +293,10 @@ fun CountdownsScreen(
                 item {
                     Text(
                         text = "重要倒计时",
-                        fontSize = 12.5.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 6.dp)
+                        modifier = Modifier.padding(top = 4.dp, start = 2.dp)
                     )
                 }
 
@@ -274,12 +305,12 @@ fun CountdownsScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .softCardSurface(cornerRadius = 22.dp, isDark = isDark)
-                                .padding(16.dp)
+                                .softCardSurface(cornerRadius = 15.dp, isDark = isDark)
+                                .padding(horizontal = 12.dp, vertical = 10.dp)
                         ) {
                             Text(
-                                text = "还没有倒计时呢，加个放假或考试目标，日子更有盼头～",
-                                fontSize = 13.sp,
+                                text = "还没有倒计时，加个考试或放假目标吧",
+                                fontSize = 12.5.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -293,43 +324,52 @@ fun CountdownsScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .softCardSurface(cornerRadius = 22.dp, isDark = isDark)
+                                .softCardSurface(cornerRadius = 15.dp, isDark = isDark)
                                 .clickable {
                                     isCreatingCountdown = false
                                     editingItem = cd
                                 }
-                                .padding(start = 16.dp, top = 14.dp, bottom = 14.dp, end = 6.dp),
+                                .padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
                                     Text(
-                                        text = cd.tag,
-                                        fontSize = 10.sp,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(6.dp))
-                                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
-                                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                                        text = cd.title,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false)
                                     )
                                     Text(
-                                        text = cd.title,
-                                        fontSize = 16.sp,
+                                        text = cd.tag,
+                                        fontSize = 9.5.sp,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.onSurface
+                                        color = MaterialTheme.colorScheme.primary,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(5.dp))
+                                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
+                                            .padding(horizontal = 5.dp, vertical = 1.dp)
                                     )
                                 }
-                                Spacer(modifier = Modifier.height(4.dp))
                                 Text(
                                     text = cd.targetDate,
-                                    fontSize = 12.sp,
+                                    fontSize = 11.5.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
 
+                            Spacer(modifier = Modifier.width(6.dp))
                             val daysText = when {
                                 days > 0 -> "还剩 $days 天"
                                 days == 0L -> "今天"
@@ -337,19 +377,26 @@ fun CountdownsScreen(
                             }
                             Text(
                                 text = daysText,
-                                fontSize = 14.sp,
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = if (days in 0..7) AhmuColors.DangerRed else MaterialTheme.colorScheme.primary
                             )
 
-                            IconButton(onClick = {
-                                onSaveCountdowns(preferences.countdowns.filterNot { it.id == cd.id })
-                            }) {
+                            Spacer(modifier = Modifier.width(2.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .clip(CircleShape)
+                                    .clickable {
+                                        onSaveCountdowns(preferences.countdowns.filterNot { it.id == cd.id })
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
                                 Icon(
                                     imageVector = AhmuIcons.Trash,
                                     contentDescription = "删除",
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.size(16.dp)
                                 )
                             }
                         }
@@ -913,6 +960,95 @@ private fun CompactTagGrid(
                     Spacer(modifier = Modifier.weight(1f))
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun CompactScheduleCard(
+    sc: CustomScheduleItem,
+    isDark: Boolean,
+    accentColor: Color,
+    expired: Boolean,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .alpha(if (expired) 0.66f else 1f)
+            .softCardSurface(cornerRadius = 15.dp, isDark = isDark)
+            .border(
+                width = 1.dp,
+                color = accentColor.copy(alpha = if (expired) 0.16f else 0.30f),
+                shape = RoundedCornerShape(15.dp)
+            )
+            .clickable(onClick = onEdit)
+            .padding(start = 11.dp, top = 8.dp, bottom = 8.dp, end = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .width(3.dp)
+                .height(26.dp)
+                .clip(CircleShape)
+                .background(accentColor)
+        )
+        Spacer(modifier = Modifier.width(9.dp))
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Text(
+                    text = sc.title,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                Text(
+                    text = sc.tag.ifBlank { "日程" },
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = accentColor,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(accentColor.copy(alpha = 0.13f))
+                        .padding(horizontal = 5.dp, vertical = 1.dp)
+                )
+            }
+            val timeDesc = if (sc.allDay) "全天" else sc.time.ifBlank { "全天" }
+            val placeDesc = if (sc.place.isNotBlank()) " · ${sc.place}" else ""
+            Text(
+                text = "${sc.date} · $timeDesc$placeDesc",
+                fontSize = 11.5.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Spacer(modifier = Modifier.width(4.dp))
+        Box(
+            modifier = Modifier
+                .size(30.dp)
+                .clip(CircleShape)
+                .clickable(onClick = onDelete),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = AhmuIcons.Trash,
+                contentDescription = "删除日程",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(16.dp)
+            )
         }
     }
 }

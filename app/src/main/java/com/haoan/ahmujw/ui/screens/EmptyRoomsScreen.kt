@@ -257,8 +257,8 @@ fun EmptyRoomsScreen(
     ) { topInset ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = topInset + 6.dp, bottom = 36.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            contentPadding = PaddingValues(top = topInset + 4.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
             item {
                 val selBg = if (isDark) Color(0xFFF1F5F9) else Color(0xFF0F172A)
@@ -269,25 +269,25 @@ fun EmptyRoomsScreen(
                 LazyRow(
                     modifier = Modifier.fillMaxWidth(),
                     contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     items(dateOptions, key = { it.dateStr }) { opt ->
                         val isSel = selectedDate == opt.dateStr
-                        val tileShape = RoundedCornerShape(16.dp)
+                        val tileShape = RoundedCornerShape(13.dp)
                         Column(
                             modifier = Modifier
-                                .width(56.dp)
+                                .width(48.dp)
                                 .clip(tileShape)
                                 .background(if (isSel) selBg else cardBg)
                                 .let { m -> if (!isSel) m.border(1.dp, borderCol, tileShape) else m }
                                 .clickable { onSelectDate(opt.dateStr) }
-                                .padding(vertical = 8.dp),
+                                .padding(vertical = 5.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                            verticalArrangement = Arrangement.spacedBy(1.dp)
                         ) {
                             Text(
                                 text = opt.topLabel,
-                                fontSize = 11.sp,
+                                fontSize = 10.5.sp,
                                 fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
                                 color = when {
                                     isSel -> selFg.copy(alpha = 0.85f)
@@ -298,7 +298,7 @@ fun EmptyRoomsScreen(
                             )
                             Text(
                                 text = opt.dayLabel,
-                                fontSize = if (opt.dayLabel.length > 2) 13.sp else 16.sp,
+                                fontSize = if (opt.dayLabel.length > 2) 12.sp else 14.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = when {
                                     isSel -> selFg
@@ -317,7 +317,7 @@ fun EmptyRoomsScreen(
                     LazyRow(
                         modifier = Modifier.fillMaxWidth(),
                         contentPadding = PaddingValues(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         item {
                             FilterPillChip(
@@ -471,20 +471,23 @@ private fun RoomOccupancyCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .softCardSurface(cornerRadius = 22.dp, isDark = isDark)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(9.dp)
+            .softCardSurface(cornerRadius = 15.dp, isDark = isDark)
+            .padding(horizontal = 12.dp, vertical = 9.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(modifier = Modifier.weight(1f)) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(1.dp)
+            ) {
                 val buildingPrefix = room.buildingName.takeIf { it.isNotBlank() }?.let { "$it · " }.orEmpty()
                 Text(
                     text = "$buildingPrefix${room.roomName}",
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Medium,
+                    fontSize = 14.5.sp,
+                    fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -494,22 +497,26 @@ private fun RoomOccupancyCard(
                     if (room.floor.isNotBlank()) add("${room.floor}楼")
                     if (room.capacity > 0) add("${room.capacity}座")
                 }.joinToString(" · ")
-                Text(
-                    text = meta,
-                    fontSize = 12.5.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                if (meta.isNotBlank()) {
+                    Text(
+                        text = meta,
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
             Spacer(modifier = Modifier.width(8.dp))
             Box(
                 modifier = Modifier
                     .clip(CircleShape)
                     .background(AhmuColors.AccentBlue.copy(alpha = 0.10f))
-                    .padding(horizontal = 12.dp, vertical = 5.dp)
+                    .padding(horizontal = 9.dp, vertical = 3.dp)
             ) {
                 Text(
                     text = "$freeCount 节空",
-                    fontSize = 12.5.sp,
+                    fontSize = 11.5.sp,
                     fontWeight = FontWeight.Medium,
                     color = if (isDark) Color(0xFF93C5FD) else AhmuColors.AccentBlue
                 )
@@ -533,13 +540,13 @@ private fun RoomOccupancyCard(
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(22.dp)
+                .height(19.dp)
         ) {
-            val gapPx = 4.dp.toPx()
-            val radiusPx = 6.dp.toPx()
+            val gapPx = 3.5.dp.toPx()
+            val radiusPx = 5.dp.toPx()
             val strokePx = 1.dp.toPx()
             val cellW = ((size.width - gapPx * (units - 1)) / units).coerceAtLeast(1f)
-            textPaint.textSize = 11.sp.toPx()
+            textPaint.textSize = 10.sp.toPx()
             val fm = textPaint.fontMetrics
             val textBaselineOffset = -(fm.ascent + fm.descent) / 2f
 
@@ -591,12 +598,12 @@ internal fun FilterPillChip(
             )
             .let { m -> if (!selected) m.border(1.dp, MaterialTheme.colorScheme.outline, CircleShape) else m }
             .clickable(onClick = onClick)
-            .padding(horizontal = 13.dp, vertical = 7.dp),
+            .padding(horizontal = 11.dp, vertical = 5.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = label,
-            fontSize = 12.5.sp,
+            fontSize = 12.sp,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
             softWrap = false,

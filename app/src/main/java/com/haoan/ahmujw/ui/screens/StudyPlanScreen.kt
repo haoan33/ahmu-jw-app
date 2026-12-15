@@ -191,8 +191,8 @@ fun StudyPlanScreen(
                 // Plan vs Completion switch
                 item {
                     Row(
-                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 7.dp),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
                     ) {
                         FilterPillChip(
                             label = "方案课程列表",
@@ -212,8 +212,8 @@ fun StudyPlanScreen(
                 if (!showCompletionTab) {
                     item {
                         Row(
-                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 7.dp),
+                            horizontalArrangement = Arrangement.spacedBy(7.dp)
                         ) {
                             listOf("全部", "考试课", "考查课").forEach { mode ->
                                 FilterPillChip(
@@ -230,9 +230,9 @@ fun StudyPlanScreen(
                             LazyRow(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(bottom = 12.dp),
+                                    .padding(bottom = 8.dp),
                                 contentPadding = PaddingValues(horizontal = 16.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 item {
                                     FilterPillChip(
@@ -272,12 +272,12 @@ fun StudyPlanScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 8.dp),
+                                    .padding(start = 18.dp, end = 18.dp, top = 2.dp, bottom = 5.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
                                     text = group.category,
-                                    fontSize = 14.sp,
+                                    fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onBackground,
                                     modifier = Modifier.weight(1f)
@@ -285,7 +285,7 @@ fun StudyPlanScreen(
                                 group.subtotalCredits?.let { cr ->
                                     Text(
                                         text = "$cr 学分",
-                                        fontSize = 12.sp,
+                                        fontSize = 11.5.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
@@ -322,14 +322,14 @@ fun StudyPlanScreen(
                                 }
                             } else {
                                 val outerShape = when {
-                                    isFirst && isLast -> RoundedCornerShape(22.dp)
-                                    isFirst -> RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
-                                    else -> RoundedCornerShape(bottomStart = 22.dp, bottomEnd = 22.dp)
+                                    isFirst && isLast -> RoundedCornerShape(16.dp)
+                                    isFirst -> RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
+                                    else -> RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp)
                                 }
                                 val innerShape = when {
-                                    isFirst && isLast -> RoundedCornerShape(21.dp)
-                                    isFirst -> RoundedCornerShape(topStart = 21.dp, topEnd = 21.dp)
-                                    else -> RoundedCornerShape(bottomStart = 21.dp, bottomEnd = 21.dp)
+                                    isFirst && isLast -> RoundedCornerShape(15.dp)
+                                    isFirst -> RoundedCornerShape(topStart = 15.dp, topEnd = 15.dp)
+                                    else -> RoundedCornerShape(bottomStart = 15.dp, bottomEnd = 15.dp)
                                 }
                                 Box(
                                     modifier = Modifier
@@ -337,7 +337,7 @@ fun StudyPlanScreen(
                                         .padding(
                                             start = 16.dp,
                                             end = 16.dp,
-                                            bottom = if (isLast) 14.dp else 0.dp
+                                            bottom = if (isLast) 10.dp else 0.dp
                                         )
                                         .clip(outerShape)
                                         .background(borderCol)
@@ -378,20 +378,20 @@ fun StudyPlanScreen(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
-                                    .softCardSurface(cornerRadius = 22.dp, isDark = isDark)
-                                    .padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    .padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
+                                    .softCardSurface(cornerRadius = 16.dp, isDark = isDark)
+                                    .padding(horizontal = 13.dp, vertical = 10.dp),
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
                                 Text(
                                     text = "总要求 ${comp.requiredCredits} 学分 · 已获 ${comp.earnedCredits} 学分",
-                                    fontSize = 15.sp,
+                                    fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
                                     text = "审核状态：${comp.auditStatus.ifBlank { "已核查" }}  ·  GPA ${comp.gpa}",
-                                    fontSize = 12.sp,
+                                    fontSize = 11.5.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
@@ -400,22 +400,22 @@ fun StudyPlanScreen(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
-                                    .softCardSurface(cornerRadius = 22.dp, isDark = isDark)
-                                    .padding(14.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    .padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
+                                    .softCardSurface(cornerRadius = 16.dp, isDark = isDark)
+                                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Row(modifier = Modifier.fillMaxWidth()) {
                                     Text(
                                         text = g.title,
-                                        fontSize = 14.sp,
+                                        fontSize = 13.5.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.onSurface,
                                         modifier = Modifier.weight(1f)
                                     )
                                     Text(
                                         text = "${g.earnedCredits}/${g.requiredCredits}",
-                                        fontSize = 13.sp,
+                                        fontSize = 12.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = MaterialTheme.colorScheme.primary
                                     )
@@ -427,7 +427,7 @@ fun StudyPlanScreen(
                                     ) {
                                         Text(
                                             text = c.courseName,
-                                            fontSize = 13.sp,
+                                            fontSize = 12.5.sp,
                                             color = MaterialTheme.colorScheme.onSurface,
                                             modifier = Modifier.weight(1f),
                                             maxLines = 1,
@@ -435,7 +435,7 @@ fun StudyPlanScreen(
                                         )
                                         Text(
                                             text = "${c.earnedCredits}分 · ${c.scoreText.ifBlank { "未修" }}",
-                                            fontSize = 12.sp,
+                                            fontSize = 11.5.sp,
                                             color = if (c.passed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
@@ -461,31 +461,36 @@ fun StudyPlanScreen(
 @Composable
 private fun StudyPlanCourseRow(course: StudyPlanCourse) {
     val isExam = course.examMode.contains("考试")
-    val termsLabel = remember(course.courseCode, course.suggestedTerms) {
-        course.suggestedTerms
-            .map { "${formatSuggestedTerm(it)}（第${it}学期）" }
-            .joinToString(" / ")
-            .ifBlank { "学期不限" }
+    val metaLine = remember(course.courseCode, course.suggestedTerms, course.totalHours, course.department) {
+        val terms = course.suggestedTerms
+            .map(::formatSuggestedTerm)
+            .joinToString("/")
+            .ifBlank { "不限学期" }
+        buildList {
+            add(terms)
+            if (course.totalHours > 0) add("${course.totalHours}学时")
+            if (course.department.isNotBlank()) add(course.department)
+        }.joinToString(" · ")
     }
     val reqBadgeBg = MaterialTheme.colorScheme.surfaceVariant
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 Text(
                     text = course.courseName,
-                    fontSize = 15.sp,
+                    fontSize = 13.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
@@ -496,47 +501,39 @@ private fun StudyPlanCourseRow(course: StudyPlanCourse) {
                 val badgeBg = if (isExam) Color(0x1AE11D48) else Color(0x1A2563EB)
                 val badgeFg = if (isExam) Color(0xFFE11D48) else AhmuColors.AccentBlue
                 Text(
-                    text = if (isExam) "考试课" else "考查课",
-                    fontSize = 10.sp,
+                    text = if (isExam) "考试" else "考查",
+                    fontSize = 9.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = badgeFg,
                     modifier = Modifier
                         .drawBehind {
-                            val r = 6.dp.toPx()
+                            val r = 5.dp.toPx()
                             drawRoundRect(color = badgeBg, cornerRadius = CornerRadius(r, r))
                         }
-                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                        .padding(horizontal = 5.dp, vertical = 1.dp)
                 )
                 Text(
                     text = if (course.isRequired) "必修" else "选修",
-                    fontSize = 10.sp,
+                    fontSize = 9.5.sp,
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier
                         .drawBehind {
-                            val r = 6.dp.toPx()
+                            val r = 5.dp.toPx()
                             drawRoundRect(color = reqBadgeBg, cornerRadius = CornerRadius(r, r))
                         }
-                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                        .padding(horizontal = 5.dp, vertical = 1.dp)
                 )
             }
             Text(
-                text = "$termsLabel · ${course.category}",
-                fontSize = 12.sp,
+                text = metaLine,
+                fontSize = 11.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            val deptStr = course.department.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()
-            Text(
-                text = "${course.totalHours}学时$deptStr",
-                fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
         }
-        Spacer(modifier = Modifier.width(12.dp))
+        Spacer(modifier = Modifier.width(10.dp))
         Column(horizontalAlignment = Alignment.End) {
             val creditStr = if (course.credits % 1.0 == 0.0) {
                 course.credits.toInt().toString()
@@ -545,14 +542,16 @@ private fun StudyPlanCourseRow(course: StudyPlanCourse) {
             }
             Text(
                 text = creditStr,
-                fontSize = 17.sp,
+                fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
+                color = MaterialTheme.colorScheme.onSurface,
+                lineHeight = 16.sp
             )
             Text(
                 text = "学分",
-                fontSize = 10.5.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                fontSize = 9.5.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                lineHeight = 11.sp
             )
         }
     }

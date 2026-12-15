@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -534,10 +535,14 @@ fun SettingsNotifWidgetScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(40.dp),
+                            .heightIn(min = 40.dp)
+                            .padding(vertical = 3.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
                             Text(
                                 text = "上课与日程实况提醒",
                                 fontSize = 14.sp,
@@ -553,6 +558,7 @@ fun SettingsNotifWidgetScreen(
                                 Text(
                                     text = permWarn,
                                     fontSize = 11.sp,
+                                    lineHeight = 14.sp,
                                     color = MaterialTheme.colorScheme.primary
                                 )
                             }
@@ -598,10 +604,14 @@ fun SettingsNotifWidgetScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(40.dp),
+                            .heightIn(min = 40.dp)
+                            .padding(vertical = 3.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
                             Text(
                                 text = "离后台准点唤醒",
                                 fontSize = 14.sp,
@@ -612,6 +622,7 @@ fun SettingsNotifWidgetScreen(
                                 Text(
                                     text = "建议放行后台省电与自启动",
                                     fontSize = 11.sp,
+                                    lineHeight = 14.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
@@ -635,7 +646,8 @@ fun SettingsNotifWidgetScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(40.dp),
+                            .heightIn(min = 38.dp)
+                            .padding(vertical = 2.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
@@ -924,7 +936,7 @@ fun SettingsNotifWidgetScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(40.dp),
+                            .heightIn(min = 38.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text("显示授课老师", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
@@ -937,7 +949,7 @@ fun SettingsNotifWidgetScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(40.dp),
+                            .heightIn(min = 38.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text("4×2 底部显示近期考试", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
@@ -1728,7 +1740,7 @@ private fun SettingGroupRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(50.dp)
+            .height(46.dp)
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -1766,8 +1778,8 @@ private fun SettingNavRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(50.dp)
-            .softCardSurface(cornerRadius = 18.dp, isDark = isDark)
+            .height(46.dp)
+            .softCardSurface(cornerRadius = 16.dp, isDark = isDark)
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -1842,7 +1854,7 @@ fun SettingsScheduleScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(48.dp)
+                                .height(44.dp)
                                 .padding(horizontal = 14.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -1867,7 +1879,7 @@ fun SettingsScheduleScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(48.dp)
+                                .height(44.dp)
                                 .padding(horizontal = 14.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -1920,7 +1932,7 @@ fun SettingsScheduleScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(44.dp)
+                                    .height(40.dp)
                                     .padding(horizontal = 14.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -2282,7 +2294,7 @@ fun SettingsBackgroundScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(44.dp),
+                                    .height(40.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
@@ -2347,9 +2359,9 @@ fun ElectiveStatusScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .then(if (metrics.isLandscape) Modifier.widthIn(max = 680.dp) else Modifier)
-                    .softCardSurface(cornerRadius = 22.dp, isDark = isDarkPalette(preferences.themeMode))
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .softCardSurface(cornerRadius = 16.dp, isDark = isDarkPalette(preferences.themeMode))
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 if (status == null) {
                     Text(

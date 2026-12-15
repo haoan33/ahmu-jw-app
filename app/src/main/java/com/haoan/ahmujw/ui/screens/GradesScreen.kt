@@ -363,14 +363,14 @@ fun GradesScreen(
             glassLevel = effectiveGlass,
             themeMode = preferences.themeMode,
             useGlassOnCard = useGlassOnPage,
-            cornerRadius = 22.dp
+            cornerRadius = 18.dp
         ) {
             if (displayedLessons.isEmpty()) {
                 Text(
                     text = if (grades == null) "还没拉到成绩单，登录同步后第一时间给你算绩点 ✨" else "这个分类下暂时还没有成绩记录哦～",
-                    fontSize = 14.sp,
+                    fontSize = 13.5.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.fillMaxWidth().padding(20.dp)
+                    modifier = Modifier.fillMaxWidth().padding(16.dp)
                 )
             } else {
                 Column(modifier = Modifier.fillMaxWidth()) {
@@ -379,7 +379,7 @@ fun GradesScreen(
                             HorizontalDivider(
                                 thickness = 0.6.dp,
                                 color = MaterialTheme.colorScheme.outline,
-                                modifier = Modifier.padding(horizontal = 16.dp)
+                                modifier = Modifier.padding(horizontal = 14.dp)
                             )
                         }
                         val isExam = GradeMetricsCalculator.isExamCourse(item, examCodesFromPlan)
@@ -387,7 +387,7 @@ fun GradesScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable { inspectedGrade = item to semCode }
-                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                                .padding(horizontal = 14.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {

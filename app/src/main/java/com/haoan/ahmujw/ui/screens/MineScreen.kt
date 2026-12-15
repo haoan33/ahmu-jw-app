@@ -219,12 +219,12 @@ fun MineScreen(
     val electiveCard: @Composable (Modifier) -> Unit = { cardMod ->
         val electiveBody: @Composable () -> Unit = {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = "选课",
-                    fontSize = 15.sp,
+                    fontSize = 14.5.sp,
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f)
@@ -245,8 +245,8 @@ fun MineScreen(
             glassLevel = effectiveGlass,
             themeMode = preferences.themeMode,
             useGlassOnCard = useGlassOnPage,
-            cornerRadius = 22.dp,
-            onClick = { onNavigateSubWithBounds(SubRoute.ELECTIVE, electiveBounds, 22f, electiveBody) }
+            cornerRadius = 18.dp,
+            onClick = { onNavigateSubWithBounds(SubRoute.ELECTIVE, electiveBounds, 18f, electiveBody) }
         ) {
             electiveBody()
         }

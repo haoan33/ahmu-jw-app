@@ -85,7 +85,7 @@ fun LiquidToggle(
             valueRange = 0f..1f,
             visibilityThreshold = 0.001f,
             initialScale = 1f,
-            pressedScale = 1.45f,
+            pressedScale = 1.32f,
             onDragStarted = {},
             onDragStopped = {
                 if (didDrag) {
@@ -161,7 +161,7 @@ fun LiquidToggle(
                     val current = dampedDragAnimation.value
                     drawRect(lerp(trackColor, accentColor, current))
                 }
-                .size(64f.dp, 28f.dp)
+                .size(48f.dp, 26f.dp)
         )
 
         Box(
@@ -196,8 +196,8 @@ fun LiquidToggle(
                     },
                     shadow = {
                         Shadow(
-                            radius = 4f.dp,
-                            color = Color.Black.copy(alpha = 0.06f)
+                            radius = 3f.dp,
+                            color = Color.Black.copy(alpha = 0.12f)
                         )
                     },
                     innerShadow = {
@@ -219,7 +219,7 @@ fun LiquidToggle(
                         drawRect(Color.White.copy(alpha = 1f - progress))
                     }
                 )
-                .size(40f.dp, 24f.dp)
+                .size(24f.dp, 22f.dp)
         )
     }
 }
