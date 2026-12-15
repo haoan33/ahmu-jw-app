@@ -625,8 +625,50 @@ private fun GradeDetailBottomSheet(
             val creditStr = grade.credit.toString().removeSuffix(".0")
             DetailKeyValueRow("绩点 / 学分", "$gpaStr / $creditStr 学分")
             if (grade.details.isNotEmpty()) {
-                val composition = grade.details.joinToString(" · ") { "${it.type} ${it.scoreText}" }
-                DetailKeyValueRow("成绩构成", composition)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "成绩构成",
+                        fontSize = 13.5.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    val tileBg = if (isDark) Color.White.copy(alpha = 0.06f) else Color(0xFF0F172A).copy(alpha = 0.04f)
+                    grade.details.chunked(3).forEach { rowItems ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            rowItems.forEach { d ->
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(tileBg)
+                                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text(
+                                        text = d.type,
+                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = d.scoreText,
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (d.passed) MaterialTheme.colorScheme.onSurface else AhmuColors.DangerRed,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                            repeat(3 - rowItems.size) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
             }
         }
         Spacer(modifier = Modifier.height(20.dp))

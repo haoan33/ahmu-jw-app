@@ -222,44 +222,58 @@ fun EmptyRoomsScreen(
         title = "空教室查询",
         preferences = preferences,
         effectiveGlass = effectiveGlass,
-        onBack = onBack,
-        trailing = if (campuses.isNotEmpty()) {
-            { barBackdrop ->
-                LiquidGlassPillButton(
-                    backdrop = barBackdrop,
-                    glassLevel = effectiveGlass,
-                    themeMode = preferences.themeMode,
-                    modifier = Modifier.onGloballyPositioned { locationTriggerBounds = it.boundsInRoot() },
-                    onClick = {
-                        onOpenLocationPopup(
-                            locationTriggerBounds,
-                            activeCampus?.id.orEmpty(),
-                            activeBuilding?.id.orEmpty()
-                        ) { cId, bId ->
-                            selectedCampusId = cId
-                            selectedFloor = "ALL"
-                            onSelectBuilding(cId, bId)
-                        }
-                    }
-                ) {
-                    Text(
-                        text = shortLocationLabel,
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-                    )
-                }
-            }
-        } else null
+        onBack = onBack
     ) { topInset ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = topInset + 4.dp, bottom = 32.dp),
+            contentPadding = PaddingValues(top = topInset + 2.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
+            if (campuses.isNotEmpty()) {
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = if (filteredRooms.isNotEmpty()) "共 ${filteredRooms.size} 间教室" else "选择校区与楼栋",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f)
+                        )
+                        LiquidGlassPillButton(
+                            backdrop = backdrop,
+                            glassLevel = effectiveGlass,
+                            themeMode = preferences.themeMode,
+                            modifier = Modifier.onGloballyPositioned { locationTriggerBounds = it.boundsInRoot() },
+                            onClick = {
+                                onOpenLocationPopup(
+                                    locationTriggerBounds,
+                                    activeCampus?.id.orEmpty(),
+                                    activeBuilding?.id.orEmpty()
+                                ) { cId, bId ->
+                                    selectedCampusId = cId
+                                    selectedFloor = "ALL"
+                                    onSelectBuilding(cId, bId)
+                                }
+                            }
+                        ) {
+                            Text(
+                                text = shortLocationLabel,
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
             item {
                 val selBg = if (isDark) Color(0xFFF1F5F9) else Color(0xFF0F172A)
                 val selFg = if (isDark) Color(0xFF0F172A) else Color.White
