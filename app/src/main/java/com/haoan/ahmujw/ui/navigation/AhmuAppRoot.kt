@@ -95,6 +95,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import androidx.core.view.WindowCompat
+import com.haoan.ahmujw.core.auth.AuthFlowRules
 import com.haoan.ahmujw.domain.model.CampusInfo
 import com.haoan.ahmujw.domain.model.GlassLevel
 import com.haoan.ahmujw.domain.schedule.ScheduleCalculator
@@ -120,6 +121,7 @@ import com.haoan.ahmujw.ui.screens.EmptyRoomsScreen
 import com.haoan.ahmujw.ui.screens.ExamsAndCalendarScreen
 import com.haoan.ahmujw.ui.screens.GradesScreen
 import com.haoan.ahmujw.ui.screens.MineScreen
+import com.haoan.ahmujw.ui.screens.QrScannerScreen
 import com.haoan.ahmujw.ui.screens.ScheduleScreen
 import com.haoan.ahmujw.ui.screens.SchoolCalendarScreen
 import com.haoan.ahmujw.ui.screens.SettingsAppearanceScreen
@@ -128,6 +130,7 @@ import com.haoan.ahmujw.ui.screens.SettingsHomeScreen
 import com.haoan.ahmujw.ui.screens.SettingsNotifWidgetScreen
 import com.haoan.ahmujw.ui.screens.SettingsScheduleScreen
 import com.haoan.ahmujw.ui.screens.StudyPlanScreen
+import com.haoan.ahmujw.ui.screens.TeachingPlatformScreen
 import com.haoan.ahmujw.ui.screens.TodayScreen
 import com.haoan.ahmujw.ui.state.AhmuAppViewModel
 import com.haoan.ahmujw.ui.state.MainTab
@@ -220,11 +223,17 @@ private data class MorphWindowShape(
     )
 }
 
+enum class LaunchAction {
+    TAB_SCHEDULE,
+    OPEN_QR_SCANNER,
+    OPEN_CALENDAR
+}
+
 @Composable
 fun AhmuAppRoot(
     viewModel: AhmuAppViewModel,
-    externalTabRequest: MainTab? = null,
-    externalTabSeq: Int = 0
+    externalLaunchAction: LaunchAction? = null,
+    externalLaunchSeq: Int = 0
 ) {
     val preferences by viewModel.preferences.collectAsState()
     val currentSemester by viewModel.currentSemester.collectAsState()
@@ -249,25 +258,19 @@ fun AhmuAppRoot(
     val activeLoginMode by viewModel.activeLoginMode.collectAsState()
     val showUnifiedLogin = activeLoginMode != null
 
-    var activeTab by remember { mutableStateOf(externalTabRequest ?: MainTab.TODAY) }
+    var activeTab by remember {
+        mutableStateOf(
+            if (externalLaunchAction == LaunchAction.TAB_SCHEDULE) MainTab.SCHEDULE else MainTab.TODAY
+        )
+    }
     val subStack = remember { mutableStateListOf<SubNavEntry>() }
     var isSubClosing by remember { mutableStateOf(false) }
     // Linear time progress (0..1) so spatial easing and opacity crossfade timing are decoupled
     val morphTime = remember { Animatable(0f) }
     var rootSize by remember { mutableStateOf(IntSize.Zero) }
     var activePopup by remember { mutableStateOf<AnchoredPopupState?>(null) }
-
-    LaunchedEffect(externalTabSeq) {
-        if (externalTabSeq > 0 && externalTabRequest != null) {
-            activeTab = externalTabRequest
-            activePopup = null
-            if (subStack.isNotEmpty()) {
-                subStack.clear()
-                isSubClosing = false
-                morphTime.snapTo(0f)
-            }
-        }
-    }
+    var teachingPlatformUrl by remember { mutableStateOf(AuthFlowRules.TEACHING_PLATFORM_URL) }
+    var teachingPlatformUrlSeq by remember { mutableStateOf(0) }
 
     fun openSub(
         route: SubRoute,
@@ -275,6 +278,10 @@ fun AhmuAppRoot(
         cornerDp: Float = 22f,
         sourceContent: (@Composable () -> Unit)? = null
     ) {
+        if (route == SubRoute.TEACHING_PLATFORM && bounds != null) {
+            teachingPlatformUrl = AuthFlowRules.TEACHING_PLATFORM_URL
+            teachingPlatformUrlSeq += 1
+        }
         isSubClosing = false
         subStack.add(
             SubNavEntry(
@@ -284,6 +291,34 @@ fun AhmuAppRoot(
                 sourceContent = sourceContent
             )
         )
+    }
+
+    LaunchedEffect(externalLaunchSeq) {
+        if (externalLaunchSeq > 0 && externalLaunchAction != null) {
+            activePopup = null
+            when (externalLaunchAction) {
+                LaunchAction.TAB_SCHEDULE -> {
+                    activeTab = MainTab.SCHEDULE
+                    if (subStack.isNotEmpty()) {
+                        subStack.clear()
+                        isSubClosing = false
+                        morphTime.snapTo(0f)
+                    }
+                }
+                LaunchAction.OPEN_QR_SCANNER -> {
+                    subStack.clear()
+                    isSubClosing = false
+                    morphTime.snapTo(0f)
+                    openSub(SubRoute.QR_SCANNER, null, 20f)
+                }
+                LaunchAction.OPEN_CALENDAR -> {
+                    subStack.clear()
+                    isSubClosing = false
+                    morphTime.snapTo(0f)
+                    openSub(SubRoute.CALENDAR, null, 20f)
+                }
+            }
+        }
     }
 
     val closeTopSub: () -> Unit = {
@@ -892,7 +927,9 @@ fun AhmuAppRoot(
                                 tabItems.forEach { (tab, label) ->
                                     val selected = tab == activeTab
                                     val verticalLabel = label.toCharArray().joinToString("\n")
+                                    val selectedPillBg = MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.18f else 0.10f)
                                     LiquidSideTab(
+                                        modifier = if (selected) Modifier.clip(CircleShape).background(selectedPillBg) else Modifier,
                                         onClick = { activeTab = tab },
                                         onLongClick = if (tab == MainTab.TODAY) {
                                             {
@@ -965,19 +1002,28 @@ fun AhmuAppRoot(
                             }
                         }
                     } else {
+                        val selectedPillBg = MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.18f else 0.10f)
                         Box(
-                            modifier = navMod.ahmuLiquidGlass(
-                                backdrop = null,
-                                glassLevel = GlassLevel.OFF,
-                                shape = CircleShape,
-                                fallbackSurfaceColor = MaterialTheme.colorScheme.surface,
-                                isDark = isDark
-                            )
+                            modifier = navMod
+                                .height(46.dp)
+                                .ahmuLiquidGlass(
+                                    backdrop = null,
+                                    glassLevel = GlassLevel.OFF,
+                                    shape = CircleShape,
+                                    fallbackSurfaceColor = MaterialTheme.colorScheme.surface,
+                                    isDark = isDark
+                                )
                         ) {
-                            Row(modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
                                 tabItems.forEach { (tab, label) ->
                                     val selected = tab == activeTab
                                     LiquidBottomTab(
+                                        modifier = if (selected) Modifier.clip(CircleShape).background(selectedPillBg) else Modifier,
                                         onClick = { activeTab = tab },
                                         onLongClick = if (tab == MainTab.TODAY) {
                                             {
@@ -990,8 +1036,7 @@ fun AhmuAppRoot(
                                             text = label,
                                             fontSize = 12.5.sp,
                                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                                            modifier = Modifier.padding(vertical = 6.dp)
+                                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                                         )
                                     }
                                 }
@@ -1078,6 +1123,7 @@ fun AhmuAppRoot(
                                 backdrop = bgBackdrop,
                                 effectiveGlass = effectiveGlass,
                                 onEnterScreen = viewModel::onEnterStudyPlan,
+                                onManualRefresh = viewModel::refreshStudyPlanManually,
                                 onOpenLogin = { viewModel.openLogin(LoginMode.WEBVPN_JWGL) },
                                 onBack = closeTopSub
                             )
@@ -1100,6 +1146,7 @@ fun AhmuAppRoot(
                                 syncedCalendarMonths = syncedCalendarMonths,
                                 effectiveGlass = effectiveGlass,
                                 onEnterScreen = viewModel::onEnterSchoolCalendar,
+                                onManualRefresh = viewModel::refreshSchoolCalendarManually,
                                 onSelectCalendarMonth = viewModel::syncCalendarMonth,
                                 onSaveCustomSchedules = viewModel::saveCustomSchedules,
                                 onOpenLogin = { viewModel.openLogin(LoginMode.WEBVPN_JWGL) },
@@ -1120,6 +1167,47 @@ fun AhmuAppRoot(
                                 effectiveGlass = effectiveGlass,
                                 onEnterScreen = viewModel::onEnterElective,
                                 onOpenLogin = { viewModel.openLogin(LoginMode.WEBVPN_JWGL) },
+                                onBack = closeTopSub
+                            )
+                            SubRoute.TEACHING_PLATFORM -> TeachingPlatformScreen(
+                                initialUrl = teachingPlatformUrl,
+                                urlSeq = teachingPlatformUrlSeq,
+                                preferences = preferences,
+                                onOpenQrScanner = { openSub(SubRoute.QR_SCANNER, null, 20f) },
+                                onBack = closeTopSub
+                            )
+                            SubRoute.QR_SCANNER -> QrScannerScreen(
+                                onQrScanned = { raw ->
+                                    val trimmed = raw.trim()
+                                    val isWebUrl = trimmed.startsWith("http://", ignoreCase = true) ||
+                                        trimmed.startsWith("https://", ignoreCase = true)
+                                    if (isWebUrl) {
+                                        teachingPlatformUrl = trimmed
+                                        teachingPlatformUrlSeq += 1
+                                        if (subStack.size > 1 && subStack[subStack.lastIndex - 1].route == SubRoute.TEACHING_PLATFORM) {
+                                            subStack.removeAt(subStack.lastIndex)
+                                        } else {
+                                            val replaceIdx = subStack.lastIndex
+                                            if (replaceIdx >= 0) {
+                                                subStack[replaceIdx] = SubNavEntry(
+                                                    route = SubRoute.TEACHING_PLATFORM,
+                                                    sourceBounds = null,
+                                                    cornerRadiusDp = 20f
+                                                )
+                                            } else {
+                                                openSub(SubRoute.TEACHING_PLATFORM, null, 20f)
+                                            }
+                                        }
+                                    } else {
+                                        runCatching {
+                                            val cm = view.context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+                                                as? android.content.ClipboardManager
+                                            cm?.setPrimaryClip(android.content.ClipData.newPlainText("扫码结果", trimmed))
+                                        }
+                                        viewModel.showToast("已识别并复制：$trimmed")
+                                        closeTopSub()
+                                    }
+                                },
                                 onBack = closeTopSub
                             )
                             SubRoute.SETTINGS -> SettingsHomeScreen(
@@ -1455,6 +1543,7 @@ fun AhmuAppRoot(
             UnifiedLoginWebView(
                 mode = mode,
                 hasJwwxSession = preferences.userDisplayName.isNotBlank() && !preferences.sessionExpired,
+                probeCampusReachable = viewModel::probeCampusJwglReachable,
                 onJwwxSecretKeyCaptured = viewModel::handleJwwxSecretKey,
                 onJwglCookiesCaptured = viewModel::handleJwglCookies,
                 onAllCompleted = viewModel::handleUnifiedLoginCompleted,

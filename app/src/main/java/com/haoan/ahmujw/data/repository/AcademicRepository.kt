@@ -76,6 +76,7 @@ class AcademicRepository(
     private val jwwxApi: JwwxApiService,
     private val jwglWeb: JwglWebService,
     private val silentReauth: (suspend (RefreshTarget) -> SilentRefreshOutcome)? = null,
+    private val campusDirectCheck: (suspend () -> Boolean)? = null,
     private val onClearExternalSessions: (suspend () -> Unit)? = null
 ) {
     private val json = Json { ignoreUnknownKeys = true }
@@ -264,33 +265,48 @@ class AcademicRepository(
     }
 
     private suspend fun withJwglAutoReauth(
-        block: suspend () -> SyncOutcome
+        block: suspend (useWebVpn: Boolean) -> SyncOutcome
     ): SyncOutcome {
         val hasAnyLogin = sessionStore.loadJwwxSession() != null || sessionStore.loadJwglSession() != null
         if (!hasAnyLogin) {
             return SyncOutcome.AuthExpired("尚未登录")
         }
 
-        if (sessionStore.loadJwglSession() == null) {
+        val onCampus = campusDirectCheck?.invoke() ?: false
+        val existingSession = sessionStore.loadJwglSession()
+        val routeMismatch = existingSession != null && (
+            (onCampus && existingSession.useWebVpn) ||
+                (!onCampus && !existingSession.useWebVpn)
+            )
+
+        if (existingSession == null || routeMismatch) {
             val refresher = silentReauth
             if (refresher == null) {
-                sessionStore.markJwglSessionExpired(true)
-                return SyncOutcome.AuthExpired("请先连接电脑版教务")
-            }
-            when (refresher(RefreshTarget.JWGL)) {
-                SilentRefreshOutcome.REFRESHED -> Unit
-                SilentRefreshOutcome.NEEDS_USER_LOGIN -> {
+                if (existingSession == null) {
                     sessionStore.markJwglSessionExpired(true)
-                    return SyncOutcome.AuthExpired("电脑版教务连接已过期，请重新验证")
+                    return SyncOutcome.AuthExpired("请先连接电脑版教务")
                 }
-                SilentRefreshOutcome.FAILED -> {
-                    return SyncOutcome.NetworkFailure("网络连接不佳，稍后会自动重试")
+            } else {
+                when (refresher(RefreshTarget.JWGL)) {
+                    SilentRefreshOutcome.REFRESHED -> Unit
+                    SilentRefreshOutcome.NEEDS_USER_LOGIN -> {
+                        if (existingSession == null || !onCampus) {
+                            sessionStore.markJwglSessionExpired(true)
+                            return SyncOutcome.AuthExpired("电脑版教务连接已过期，请重新验证")
+                        }
+                    }
+                    SilentRefreshOutcome.FAILED -> {
+                        if (existingSession == null) {
+                            return SyncOutcome.NetworkFailure("网络连接不佳，稍后会自动重试")
+                        }
+                    }
                 }
             }
         }
 
+        val activeUseWebVpn = sessionStore.loadJwglSession()?.useWebVpn ?: !onCampus
         return try {
-            val outcome = block()
+            val outcome = block(activeUseWebVpn)
             sessionStore.markJwglSessionExpired(false)
             outcome
         } catch (e: SessionExpiredException) {
@@ -301,8 +317,9 @@ class AcademicRepository(
             }
             when (refresher(RefreshTarget.JWGL)) {
                 SilentRefreshOutcome.REFRESHED -> {
+                    val retryUseWebVpn = sessionStore.loadJwglSession()?.useWebVpn ?: !onCampus
                     try {
-                        val retryOutcome = block()
+                        val retryOutcome = block(retryUseWebVpn)
                         sessionStore.markJwglSessionExpired(false)
                         retryOutcome
                     } catch (retryErr: SessionExpiredException) {
@@ -442,29 +459,48 @@ class AcademicRepository(
         SyncOutcome.Success(System.currentTimeMillis())
     }
 
-    suspend fun refreshStudyPlanSilent(): SyncOutcome = withJwglAutoReauth {
-        val groups = jwglWeb.fetchStudyPlan(useWebVpn = true)
-        val compl = runCatching { jwglWeb.fetchPlanCompletion(useWebVpn = true) }.getOrNull()
+    suspend fun refreshStudyPlanSilent(): SyncOutcome = withJwglAutoReauth { useWebVpn ->
+        val groups = jwglWeb.fetchStudyPlan(useWebVpn = useWebVpn)
+        val compl = runCatching { jwglWeb.fetchPlanCompletion(useWebVpn = useWebVpn) }.getOrNull()
         saveJsonDocument("study_plan_bundle", StudyPlanBundle(groups, compl))
         SyncOutcome.Success(System.currentTimeMillis())
     }
 
-    suspend fun refreshSchoolCalendarSilent(semesterId: String): SyncOutcome = withJwglAutoReauth {
-        val calendar = jwglWeb.fetchSchoolCalendar(semesterId, useWebVpn = true)
+    suspend fun refreshSchoolCalendarSilent(semesterId: String): SyncOutcome = withJwglAutoReauth { useWebVpn ->
+        val calendar = jwglWeb.fetchSchoolCalendar(semesterId, useWebVpn = useWebVpn)
         saveJsonDocument("school_calendar_$semesterId", calendar)
         SyncOutcome.Success(System.currentTimeMillis())
     }
 
     suspend fun fetchElectiveStatus(): Result<ElectiveCourseStatus> {
         var fetched: ElectiveCourseStatus? = null
-        return when (val outcome = withJwglAutoReauth {
-            fetched = jwglWeb.fetchElectiveStatus(useWebVpn = true)
+        return when (val outcome = withJwglAutoReauth { useWebVpn ->
+            fetched = jwglWeb.fetchElectiveStatus(useWebVpn = useWebVpn)
             SyncOutcome.Success(System.currentTimeMillis())
         }) {
             is SyncOutcome.Success -> Result.success(fetched!!)
             is SyncOutcome.AuthExpired -> Result.failure(SessionExpiredException(outcome.reason))
             is SyncOutcome.NetworkFailure -> Result.failure(IllegalStateException(outcome.message))
         }
+    }
+
+    /**
+     * When the device is connected to campus network (direct `jwgl.ahmu.edu.cn` reachable),
+     * silently refreshes study plan, school calendar, other exams, and elective status via
+     * direct Unified Identity Auth without ever touching WebVPN.
+     */
+    suspend fun syncJwglOnCampusSilent(semesterId: String?): ElectiveCourseStatus? {
+        if (campusDirectCheck?.invoke() != true) return null
+        if (sessionStore.loadJwwxSession() == null && sessionStore.loadJwglSession() == null) return null
+
+        val planOutcome = refreshStudyPlanSilent()
+        if (planOutcome is SyncOutcome.AuthExpired) return null
+
+        if (!semesterId.isNullOrBlank()) {
+            runCatching { refreshSchoolCalendarSilent(semesterId) }
+        }
+        runCatching { refreshOtherExamsSilent() }
+        return runCatching { fetchElectiveStatus().getOrNull() }.getOrNull()
     }
 
     suspend fun syncCoursesForDateRange(

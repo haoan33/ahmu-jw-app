@@ -20,16 +20,16 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.core.content.ContextCompat
 import com.haoan.ahmujw.ui.navigation.AhmuAppRoot
+import com.haoan.ahmujw.ui.navigation.LaunchAction
 import com.haoan.ahmujw.ui.state.AhmuAppViewModel
-import com.haoan.ahmujw.ui.state.MainTab
 import com.haoan.ahmujw.ui.theme.AhmuTheme
 
 class MainActivity : ComponentActivity() {
 
     private val appViewModel: AhmuAppViewModel by viewModels()
     private var isFirstContentComposed = false
-    private val requestedTab = mutableStateOf<MainTab?>(null)
-    private val requestedTabSeq = mutableIntStateOf(0)
+    private val requestedLaunchAction = mutableStateOf<LaunchAction?>(null)
+    private val requestedLaunchSeq = mutableIntStateOf(0)
 
     private val notifPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -42,7 +42,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        consumeIntentTab(intent)
+        consumeLaunchIntent(intent)
 
         // Eagerly initialize ViewModel so preferences & custom wallpaper decode start immediately
         appViewModel.isStartupReady
@@ -85,8 +85,8 @@ class MainActivity : ComponentActivity() {
                 ) {
                     AhmuAppRoot(
                         viewModel = appViewModel,
-                        externalTabRequest = requestedTab.value,
-                        externalTabSeq = requestedTabSeq.intValue
+                        externalLaunchAction = requestedLaunchAction.value,
+                        externalLaunchSeq = requestedLaunchSeq.intValue
                     )
                 }
             }
@@ -96,24 +96,32 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        consumeIntentTab(intent)
+        consumeLaunchIntent(intent)
     }
 
     override fun onResume() {
         super.onResume()
-        appViewModel.updateLiveClassNotification()
+        appViewModel.onAppForegrounded()
     }
 
-    private fun consumeIntentTab(intent: Intent?) {
-        val raw = intent?.getStringExtra(EXTRA_START_TAB) ?: return
-        if (raw == TAB_SCHEDULE) {
-            requestedTab.value = MainTab.SCHEDULE
-            requestedTabSeq.intValue += 1
-        }
+    private fun consumeLaunchIntent(intent: Intent?) {
+        if (intent == null) return
+        val action = when {
+            intent.action == ACTION_SHORTCUT_QR_SCAN -> LaunchAction.OPEN_QR_SCANNER
+            intent.action == ACTION_SHORTCUT_CALENDAR -> LaunchAction.OPEN_CALENDAR
+            intent.action == ACTION_SHORTCUT_SCHEDULE -> LaunchAction.TAB_SCHEDULE
+            intent.getStringExtra(EXTRA_START_TAB) == TAB_SCHEDULE -> LaunchAction.TAB_SCHEDULE
+            else -> null
+        } ?: return
+        requestedLaunchAction.value = action
+        requestedLaunchSeq.intValue += 1
     }
 
     companion object {
         const val EXTRA_START_TAB = "extra_start_tab"
         const val TAB_SCHEDULE = "schedule"
+        const val ACTION_SHORTCUT_QR_SCAN = "com.haoan.ahmujw.SHORTCUT_QR_SCAN"
+        const val ACTION_SHORTCUT_SCHEDULE = "com.haoan.ahmujw.SHORTCUT_SCHEDULE"
+        const val ACTION_SHORTCUT_CALENDAR = "com.haoan.ahmujw.SHORTCUT_CALENDAR"
     }
 }

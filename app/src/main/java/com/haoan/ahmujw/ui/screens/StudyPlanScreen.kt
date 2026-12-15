@@ -79,6 +79,7 @@ fun StudyPlanScreen(
     backdrop: LayerBackdrop?,
     effectiveGlass: GlassLevel,
     onEnterScreen: () -> Unit,
+    onManualRefresh: (onNeedWebVpnNotice: () -> Unit) -> Unit,
     onOpenLogin: () -> Unit,
     onBack: () -> Unit
 ) {
@@ -141,7 +142,7 @@ fun StudyPlanScreen(
         onBack = onBack,
         trailing = { sb ->
             GlassCircleButton(
-                onClick = { showRefreshNoticeSheet = true },
+                onClick = { onManualRefresh { showRefreshNoticeSheet = true } },
                 backdrop = sb,
                 glassLevel = effectiveGlass,
                 themeMode = preferences.themeMode,
@@ -180,7 +181,7 @@ fun StudyPlanScreen(
                                     fontSize = 14.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-                                Button(onClick = { showRefreshNoticeSheet = true }) {
+                                Button(onClick = { onManualRefresh { showRefreshNoticeSheet = true } }) {
                                     Text("连接并同步培养计划")
                                 }
                             }

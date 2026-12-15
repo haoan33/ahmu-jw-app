@@ -25,6 +25,7 @@ enum class SilentRefreshOutcome {
 object AuthFlowRules {
     const val WEBVPN_ENTRY_URL = "https://webvpn.ahmu.edu.cn/"
     const val JWGL_HOME_DIRECT_URL = "https://jwgl.ahmu.edu.cn/eams/homeExt.action"
+    const val TEACHING_PLATFORM_URL = "https://mobile.ahmu.edu.cn/"
     val JWGL_HOME_WEBVPN_URL: String = WebVpnCodec.encodeUrl(JWGL_HOME_DIRECT_URL)
 
     const val JWWX_OIDC_DIRECT_URL =
@@ -40,6 +41,9 @@ object AuthFlowRules {
 
     const val MOBILE_SAFARI_UA =
         "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"
+
+    const val ANDROID_MOBILE_CHROME_UA =
+        "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
 
     /** Auto-clicks "从教学平台登录" on jwgl login wall. */
     const val JS_CLICK_LOCAL_LOGIN =
@@ -86,6 +90,24 @@ object AuthFlowRules {
         val query = parsed.rawQuery?.let { "?$it" } ?: ""
         val fragment = parsed.rawFragment?.let { "#$it" } ?: ""
         return "$scheme://$host$portPart$path$query$fragment"
+    }
+
+    fun isWebVpnUrl(url: String): Boolean =
+        url.contains(WebVpnCodec.WEBVPN_HOST, ignoreCase = true)
+
+    /**
+     * Validates that a direct reachability probe to `jwgl.ahmu.edu.cn` actually reached AHMU's
+     * campus network rather than being hijacked by a third-party Wi-Fi captive portal.
+     */
+    fun isDirectCampusProbeResponse(httpCode: Int, locationHeader: String?): Boolean {
+        if (httpCode in 200..299) return true
+        if (httpCode in 300..399) {
+            val loc = locationHeader?.trim().orEmpty()
+            if (loc.isEmpty() || loc.startsWith("/")) return true
+            val host = runCatching { URI(loc).host?.lowercase() }.getOrNull().orEmpty()
+            return host == "ahmu.edu.cn" || host.endsWith(".ahmu.edu.cn")
+        }
+        return false
     }
 
     fun isWebVpnPortalHomeUrl(url: String): Boolean {

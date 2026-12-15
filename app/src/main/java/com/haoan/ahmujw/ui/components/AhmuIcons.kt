@@ -127,6 +127,23 @@ object AhmuIcons {
             }
         }.build()
     }
+
+    val QrScan: ImageVector by lazy {
+        ImageVector.Builder("QrScan", 24.dp, 24.dp, 24f, 24f).apply {
+            path(
+                stroke = androidx.compose.ui.graphics.SolidColor(Color.Black),
+                strokeLineWidth = 2.0f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round
+            ) {
+                moveTo(4f, 9f); lineTo(4f, 6f); arcTo(2f, 2f, 0f, false, true, 6f, 4f); lineTo(9f, 4f)
+                moveTo(15f, 4f); lineTo(18f, 4f); arcTo(2f, 2f, 0f, false, true, 20f, 6f); lineTo(20f, 9f)
+                moveTo(4f, 15f); lineTo(4f, 18f); arcTo(2f, 2f, 0f, false, false, 6f, 20f); lineTo(9f, 20f)
+                moveTo(15f, 20f); lineTo(18f, 20f); arcTo(2f, 2f, 0f, false, false, 20f, 18f); lineTo(20f, 15f)
+                moveTo(6.5f, 12f); lineTo(17.5f, 12f)
+            }
+        }.build()
+    }
 }
 
 @Composable
@@ -134,6 +151,7 @@ fun HomeTileVectorIcon(kind: HomeTileKind, modifier: Modifier = Modifier) {
     val bg = when (kind) {
         HomeTileKind.EMPTY_ROOMS -> Color(0x1F2563EB)
         HomeTileKind.GRADES -> Color(0x1F4F46E5)
+        HomeTileKind.TEACHING_PLATFORM -> Color(0x1F0D9488)
         HomeTileKind.COMING_SOON -> Color(0x1864748B)
         HomeTileKind.PLAN -> Color(0x1CE11D48)
         HomeTileKind.EXAMS -> Color(0x1F0891B2)
@@ -167,6 +185,19 @@ fun HomeTileVectorIcon(kind: HomeTileKind, modifier: Modifier = Modifier) {
                     drawRoundRect(Color(0xFF818CF8), Offset(w * 0.12f, h * 0.56f), Size(w * 0.2f, h * 0.32f), CornerRadius(w * 0.06f))
                     drawRoundRect(Color(0xFF4F46E5), Offset(w * 0.40f, h * 0.34f), Size(w * 0.2f, h * 0.54f), CornerRadius(w * 0.06f))
                     drawRoundRect(Color(0xFF2563EB), Offset(w * 0.68f, h * 0.14f), Size(w * 0.2f, h * 0.74f), CornerRadius(w * 0.06f))
+                }
+                HomeTileKind.TEACHING_PLATFORM -> {
+                    val teal = Color(0xFF0D9488)
+                    drawRoundRect(
+                        color = teal,
+                        topLeft = Offset(w * 0.12f, h * 0.16f),
+                        size = Size(w * 0.76f, h * 0.54f),
+                        cornerRadius = CornerRadius(w * 0.14f),
+                        style = Stroke(width = w * 0.10f)
+                    )
+                    drawLine(teal, Offset(w * 0.32f, h * 0.84f), Offset(w * 0.68f, h * 0.84f), w * 0.10f, StrokeCap.Round)
+                    drawLine(teal, Offset(w * 0.50f, h * 0.70f), Offset(w * 0.50f, h * 0.84f), w * 0.09f)
+                    drawCircle(teal, radius = w * 0.08f, center = Offset(w * 0.50f, h * 0.43f))
                 }
                 HomeTileKind.COMING_SOON -> {
                     val slate = Color(0xFF64748B)
@@ -233,5 +264,5 @@ fun HomeTileVectorIcon(kind: HomeTileKind, modifier: Modifier = Modifier) {
 }
 
 enum class HomeTileKind {
-    EMPTY_ROOMS, GRADES, COMING_SOON, PLAN, EXAMS
+    EMPTY_ROOMS, GRADES, TEACHING_PLATFORM, COMING_SOON, PLAN, EXAMS
 }

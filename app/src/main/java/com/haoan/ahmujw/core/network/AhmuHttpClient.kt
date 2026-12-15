@@ -72,7 +72,7 @@ class PersistentSessionCookieJar(
         }
         loadedFromStore = true
         runBlocking {
-            sessionStore.saveJwglSession(JwglSession(cookies = rawCookies, useWebVpn = true))
+            sessionStore.saveJwglSession(JwglSession(cookies = rawCookies, useWebVpn = useWebVpn))
         }
     }
 
@@ -148,6 +148,61 @@ class AhmuHttpClient(
         .followSslRedirects(true)
         .build()
 
+    private val campusProbeClient: OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(1500, TimeUnit.MILLISECONDS)
+        .readTimeout(2000, TimeUnit.MILLISECONDS)
+        .followRedirects(false)
+        .followSslRedirects(false)
+        .build()
+
+    @Volatile
+    private var lastCampusProbeAtMs: Long = 0L
+
+    @Volatile
+    private var lastCampusProbeResult: Boolean = false
+
+    /**
+     * Permission-free campus network check: sends a tiny 1.5s probe directly to `jwgl.ahmu.edu.cn`
+     * without requesting location or Wi-Fi SSID permissions. Cached briefly to avoid redundant hits.
+     */
+    fun isCampusJwglReachable(forceRefresh: Boolean = false): Boolean {
+        val now = System.currentTimeMillis()
+        if (!forceRefresh && lastCampusProbeAtMs > 0L && (now - lastCampusProbeAtMs) < CAMPUS_PROBE_CACHE_MS) {
+            return lastCampusProbeResult
+        }
+        val directProbeUrl = com.haoan.ahmujw.core.auth.AuthFlowRules.JWGL_HOME_DIRECT_URL
+        val reachable = runCatching {
+            val headReq = Request.Builder()
+                .url(directProbeUrl)
+                .header("User-Agent", DESKTOP_CHROME_UA)
+                .head()
+                .build()
+            campusProbeClient.newCall(headReq).execute().use { resp ->
+                if (resp.code == 405) {
+                    val getReq = Request.Builder()
+                        .url(directProbeUrl)
+                        .header("User-Agent", DESKTOP_CHROME_UA)
+                        .get()
+                        .build()
+                    campusProbeClient.newCall(getReq).execute().use { getResp ->
+                        com.haoan.ahmujw.core.auth.AuthFlowRules.isDirectCampusProbeResponse(
+                            getResp.code,
+                            getResp.header("Location")
+                        )
+                    }
+                } else {
+                    com.haoan.ahmujw.core.auth.AuthFlowRules.isDirectCampusProbeResponse(
+                        resp.code,
+                        resp.header("Location")
+                    )
+                }
+            }
+        }.getOrDefault(false)
+        lastCampusProbeResult = reachable
+        lastCampusProbeAtMs = System.currentTimeMillis()
+        return reachable
+    }
+
     fun postJwwxForm(url: String, token: String, signedFormBody: String): String {
         val request = Request.Builder()
             .url(url)
@@ -170,8 +225,7 @@ class AhmuHttpClient(
     fun getJwglHtml(eamsPath: String, useWebVpn: Boolean = true): String {
         val cleanPath = if (eamsPath.startsWith("/")) eamsPath else "/$eamsPath"
         val directUrl = "$JWGL_ORIGIN$cleanPath"
-        // Fixed network policy: desktop `jwgl` always routes through WebVPN across all networks.
-        val targetUrl = WebVpnCodec.encodeUrl(directUrl)
+        val targetUrl = if (useWebVpn) WebVpnCodec.encodeUrl(directUrl) else directUrl
 
         val request = Request.Builder()
             .url(targetUrl)
@@ -211,6 +265,7 @@ class AhmuHttpClient(
         const val JWWX_REFERER = "http://jwwx.ahmu.edu.cn/app-web/"
         const val JWWX_API_BASE = "http://jwwx.ahmu.edu.cn/app-ws/ws/app-service"
         const val JWGL_ORIGIN = "https://jwgl.ahmu.edu.cn"
+        private const val CAMPUS_PROBE_CACHE_MS = 12_000L
 
         private const val MOBILE_SAFARI_UA =
             "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"

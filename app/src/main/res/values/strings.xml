@@ -3,4 +3,7 @@
     <string name="widget_next_class_desc">下一节课倒计时、地点与任课教师</string>
     <string name="widget_today_classes_desc">今日课程列表与近期考试提醒</string>
     <string name="widget_week_schedule_desc">本周完整七日课程总览</string>
+    <string name="shortcut_scan_label">扫码签到</string>
+    <string name="shortcut_schedule_label">课表</string>
+    <string name="shortcut_calendar_label">校历</string>
 </resources>

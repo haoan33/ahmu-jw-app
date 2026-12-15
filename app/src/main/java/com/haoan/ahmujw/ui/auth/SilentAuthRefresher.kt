@@ -79,7 +79,7 @@ class SilentAuthRefresher(
         }
 
         val outcome = when (target) {
-            RefreshTarget.JWGL -> refreshJwglViaWebVpn()
+            RefreshTarget.JWGL -> refreshJwglAutoRoute()
             RefreshTarget.JWWX -> refreshJwwxWithFallback()
         }
 
@@ -100,6 +100,58 @@ class SilentAuthRefresher(
             SilentRefreshOutcome.FAILED -> Unit
         }
         outcome
+    }
+
+    private suspend fun refreshJwglAutoRoute(): SilentRefreshOutcome {
+        val onCampus = withContext(Dispatchers.IO) { httpClient.isCampusJwglReachable() }
+        return if (onCampus) {
+            refreshJwglDirect()
+        } else {
+            refreshJwglViaWebVpn()
+        }
+    }
+
+    private suspend fun refreshJwglDirect(): SilentRefreshOutcome {
+        val cookiesResult = runHeadlessFlow<List<StoredCookie>>(
+            startUrl = AuthFlowRules.JWGL_HOME_DIRECT_URL,
+            userAgent = AuthFlowRules.DESKTOP_CHROME_UA,
+            timeoutMs = FLOW_TIMEOUT_MS,
+            onShouldOverride = { _, _ -> false },
+            onUrlVisited = { _, _ -> null },
+            onPageFinished = { view, url, finishWithSuccess, finishWithNeedsLogin ->
+                when {
+                    AuthFlowRules.isJwglHomeUrl(url) -> {
+                        val cookies = collectAuthCookies()
+                        if (cookies.isNotEmpty()) {
+                            finishWithSuccess(cookies)
+                        }
+                    }
+                    AuthFlowRules.isJwglLoginWallUrl(url) -> {
+                        view.evaluateJavascript(AuthFlowRules.JS_CLICK_LOCAL_LOGIN, null)
+                    }
+                    AuthFlowRules.isKeycloakPickerUrl(url) -> {
+                        view.evaluateJavascript(AuthFlowRules.JS_CLICK_CAS_CLIENT, null)
+                    }
+                    AuthFlowRules.isCasLoginWallUrl(url) -> {
+                        view.evaluateJavascript(AuthFlowRules.JS_IS_CAS_PASSWORD_WALL) { raw ->
+                            if (raw?.trim() == "true") {
+                                finishWithNeedsLogin()
+                            }
+                        }
+                    }
+                }
+            }
+        )
+
+        return when (cookiesResult) {
+            is HeadlessResult.Success -> {
+                httpClient.cookieJar.replaceAllFromWebView(cookiesResult.data, useWebVpn = false)
+                sessionStore.saveJwglSession(JwglSession(cookies = cookiesResult.data, useWebVpn = false))
+                SilentRefreshOutcome.REFRESHED
+            }
+            HeadlessResult.NeedsUserLogin -> SilentRefreshOutcome.NEEDS_USER_LOGIN
+            HeadlessResult.Failed -> SilentRefreshOutcome.FAILED
+        }
     }
 
     private suspend fun refreshJwglViaWebVpn(): SilentRefreshOutcome {

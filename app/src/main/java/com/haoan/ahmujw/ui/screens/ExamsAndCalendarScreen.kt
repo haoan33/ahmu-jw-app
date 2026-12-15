@@ -292,6 +292,7 @@ fun SchoolCalendarScreen(
     syncedCalendarMonths: Set<YearMonth>,
     effectiveGlass: GlassLevel,
     onEnterScreen: () -> Unit,
+    onManualRefresh: (onNeedWebVpnNotice: () -> Unit) -> Unit,
     onSelectCalendarMonth: (YearMonth) -> Unit,
     onSaveCustomSchedules: (List<CustomScheduleItem>) -> Unit,
     onOpenLogin: () -> Unit,
@@ -310,7 +311,7 @@ fun SchoolCalendarScreen(
         onBack = onBack,
         trailing = { sb ->
             GlassCircleButton(
-                onClick = { showRefreshNoticeSheet = true },
+                onClick = { onManualRefresh { showRefreshNoticeSheet = true } },
                 backdrop = sb,
                 glassLevel = effectiveGlass,
                 themeMode = preferences.themeMode,
@@ -348,7 +349,7 @@ fun SchoolCalendarScreen(
                         isDark = isDark,
                         onSelectCalendarMonth = onSelectCalendarMonth,
                         onSaveCustomSchedules = onSaveCustomSchedules,
-                        onOpenLogin = { showRefreshNoticeSheet = true }
+                        onOpenLogin = { onManualRefresh { showRefreshNoticeSheet = true } }
                     )
                 }
             }

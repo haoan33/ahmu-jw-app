@@ -76,6 +76,8 @@ enum class SubRoute {
     CALENDAR,
     COUNTDOWNS,
     ELECTIVE,
+    TEACHING_PLATFORM,
+    QR_SCANNER,
     SETTINGS,
     SETTINGS_SCHEDULE,
     SETTINGS_APPEARANCE,
@@ -139,11 +141,15 @@ class AhmuAppViewModel(application: Application) : AndroidViewModel(application)
         jwwxApi = jwwxApi,
         jwglWeb = jwglWeb,
         silentReauth = silentAuthRefresher::refresh,
+        campusDirectCheck = { withContext(Dispatchers.IO) { httpClient.isCampusJwglReachable() } },
         onClearExternalSessions = {
             httpClient.cookieJar.clearAll()
             silentAuthRefresher.clearWebViewSessionData()
         }
     )
+
+    @Volatile
+    private var lastCampusAutoSyncAtMs: Long = 0L
 
     private val _preferences = MutableStateFlow(AppPreferences())
     val preferences: StateFlow<AppPreferences> = _preferences.asStateFlow()
@@ -379,6 +385,33 @@ class AhmuAppViewModel(application: Application) : AndroidViewModel(application)
                 }
             }
             _isSyncing.value = false
+            refreshCampusJwglIfReachable(force = !silent)
+        }
+    }
+
+    suspend fun probeCampusJwglReachable(): Boolean =
+        withContext(Dispatchers.IO) { httpClient.isCampusJwglReachable(forceRefresh = true) }
+
+    fun onAppForegrounded() {
+        updateLiveClassNotification()
+        refreshCampusJwglIfReachable(force = false)
+    }
+
+    private fun refreshCampusJwglIfReachable(force: Boolean) {
+        val now = System.currentTimeMillis()
+        if (!force && lastCampusAutoSyncAtMs > 0L && (now - lastCampusAutoSyncAtMs) < 5L * 60_000L) {
+            return
+        }
+        viewModelScope.launch {
+            val hasLogin = sessionStore.loadJwwxSession() != null || sessionStore.loadJwglSession() != null
+            if (!hasLogin) return@launch
+            val onCampus = withContext(Dispatchers.IO) { httpClient.isCampusJwglReachable(forceRefresh = force) }
+            if (!onCampus) return@launch
+            lastCampusAutoSyncAtMs = System.currentTimeMillis()
+            val refreshedElective = repository.syncJwglOnCampusSilent(currentSemester.value?.id)
+            if (refreshedElective != null) {
+                _electiveStatus.value = refreshedElective
+            }
         }
     }
 
@@ -520,6 +553,44 @@ class AhmuAppViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun refreshStudyPlanManually(onNeedWebVpnNotice: () -> Unit) {
+        viewModelScope.launch {
+            val onCampus = withContext(Dispatchers.IO) { httpClient.isCampusJwglReachable(forceRefresh = true) }
+            if (!onCampus) {
+                onNeedWebVpnNotice()
+                return@launch
+            }
+            _toastMessage.value = "正在通过校园网刷新培养计划…"
+            when (repository.refreshStudyPlanSilent()) {
+                is SyncOutcome.Success -> _toastMessage.value = "培养计划刷新成功 ✨"
+                is SyncOutcome.AuthExpired -> openLogin(LoginMode.WEBVPN_JWGL)
+                is SyncOutcome.NetworkFailure -> _toastMessage.value = "刷新失败，请稍后重试"
+            }
+        }
+    }
+
+    fun refreshSchoolCalendarManually(onNeedWebVpnNotice: () -> Unit) {
+        viewModelScope.launch {
+            val semId = currentSemester.value?.id
+            if (semId.isNullOrBlank()) {
+                _toastMessage.value = "尚未同步到当前学期，请先同步课表"
+                return@launch
+            }
+            val onCampus = withContext(Dispatchers.IO) { httpClient.isCampusJwglReachable(forceRefresh = true) }
+            if (!onCampus) {
+                onNeedWebVpnNotice()
+                return@launch
+            }
+            _toastMessage.value = "正在通过校园网刷新校历…"
+            repository.refreshExamTasksSilent(semId)
+            when (repository.refreshSchoolCalendarSilent(semId)) {
+                is SyncOutcome.Success -> _toastMessage.value = "学期校历刷新成功 ✨"
+                is SyncOutcome.AuthExpired -> openLogin(LoginMode.WEBVPN_JWGL)
+                is SyncOutcome.NetworkFailure -> _toastMessage.value = "刷新失败，请稍后重试"
+            }
+        }
+    }
+
     fun onEnterElective() {
         viewModelScope.launch {
             repository.fetchElectiveStatus()
@@ -553,13 +624,15 @@ class AhmuAppViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    fun handleJwglCookies(cookies: List<StoredCookie>) {
+    fun handleJwglCookies(cookies: List<StoredCookie>, useWebVpn: Boolean) {
         viewModelScope.launch {
-            httpClient.cookieJar.replaceAllFromWebView(cookies, useWebVpn = true)
-            sessionStore.saveJwglSession(JwglSession(cookies = cookies, useWebVpn = true))
+            httpClient.cookieJar.replaceAllFromWebView(cookies, useWebVpn = useWebVpn)
+            sessionStore.saveJwglSession(JwglSession(cookies = cookies, useWebVpn = useWebVpn))
             silentAuthRefresher.resetNeedsLoginCooldown()
             onEnterStudyPlan()
             currentSemester.value?.id?.let { repository.refreshSchoolCalendarSilent(it) }
+            repository.refreshOtherExamsSilent()
+            repository.fetchElectiveStatus().onSuccess { _electiveStatus.value = it }
         }
     }
 
@@ -657,6 +730,8 @@ class AhmuAppViewModel(application: Application) : AndroidViewModel(application)
             WidgetUpdater.updateAllWidgets(getApplication())
         }
     }
+
+    fun showToast(message: String) { _toastMessage.value = message }
 
     fun clearToast() { _toastMessage.value = null }
 

@@ -77,8 +77,9 @@ private enum class UnifiedLoginStage {
 fun UnifiedLoginWebView(
     mode: LoginMode = LoginMode.PRIMARY_MOBILE,
     hasJwwxSession: Boolean = false,
+    probeCampusReachable: (suspend () -> Boolean)? = null,
     onJwwxSecretKeyCaptured: (String) -> Unit,
-    onJwglCookiesCaptured: (List<StoredCookie>) -> Unit,
+    onJwglCookiesCaptured: (List<StoredCookie>, Boolean) -> Unit,
     onAllCompleted: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -86,6 +87,8 @@ fun UnifiedLoginWebView(
         mutableStateOf(if (mode == LoginMode.WEBVPN_JWGL) "连接电脑版教务" else "统一身份认证登录")
     }
     var isLoading by remember { mutableStateOf(true) }
+    var useDirectCampusJwgl by remember(mode) { mutableStateOf(false) }
+    var initialRouteReady by remember(mode) { mutableStateOf(mode == LoginMode.PRIMARY_MOBILE) }
     var stage by remember(mode) {
         mutableStateOf(
             if (mode == LoginMode.PRIMARY_MOBILE) UnifiedLoginStage.DIRECT_CAS_JWWX
@@ -96,6 +99,17 @@ fun UnifiedLoginWebView(
     var jwwxCaptured by remember(mode) { mutableStateOf(hasJwwxSession && mode == LoginMode.WEBVPN_JWGL) }
     var allowSkip by remember { mutableStateOf(false) }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
+
+    LaunchedEffect(mode) {
+        if (mode == LoginMode.WEBVPN_JWGL) {
+            val direct = runCatching { probeCampusReachable?.invoke() == true }.getOrDefault(false)
+            useDirectCampusJwgl = direct
+            if (direct) {
+                pageTitle = "校园网直连电脑教务"
+            }
+            initialRouteReady = true
+        }
+    }
 
     // Safety timer during automatic relay so the user is never stuck if school servers stall
     LaunchedEffect(stage) {
@@ -110,7 +124,7 @@ fun UnifiedLoginWebView(
                 if (hasJwwxSession) {
                     val partialCookies = collectAuthCookies()
                     if (partialCookies.isNotEmpty()) {
-                        onJwglCookiesCaptured(partialCookies)
+                        onJwglCookiesCaptured(partialCookies, !useDirectCampusJwgl)
                     }
                     onAllCompleted()
                 } else {
@@ -191,6 +205,7 @@ fun UnifiedLoginWebView(
             }
 
             Box(modifier = Modifier.fillMaxSize()) {
+                if (initialRouteReady) {
                 AndroidView(
                     modifier = Modifier.fillMaxSize(),
                     factory = { ctx ->
@@ -201,7 +216,11 @@ fun UnifiedLoginWebView(
                             settings.useWideViewPort = true
                             settings.loadWithOverviewMode = true
                             settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
-                            settings.userAgentString = AuthFlowRules.MOBILE_SAFARI_UA
+                            settings.userAgentString = if (mode == LoginMode.WEBVPN_JWGL && useDirectCampusJwgl) {
+                                AuthFlowRules.DESKTOP_CHROME_UA
+                            } else {
+                                AuthFlowRules.MOBILE_SAFARI_UA
+                            }
                             CookieManager.getInstance().setAcceptCookie(true)
                             CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
 
@@ -313,7 +332,8 @@ fun UnifiedLoginWebView(
                                         val cookies = collectAuthCookies()
                                         if (cookies.isNotEmpty()) {
                                             jwglCaptured = true
-                                            onJwglCookiesCaptured(cookies)
+                                            val usedWebVpn = AuthFlowRules.isWebVpnUrl(currentUrl)
+                                            onJwglCookiesCaptured(cookies, usedWebVpn)
                                             if (hasJwwxSession || jwwxCaptured) {
                                                 onAllCompleted()
                                             } else {
@@ -336,12 +356,16 @@ fun UnifiedLoginWebView(
                                 }
                             }
                             loadUrl(
-                                if (mode == LoginMode.PRIMARY_MOBILE) AuthFlowRules.JWWX_OIDC_DIRECT_URL
-                                else AuthFlowRules.WEBVPN_ENTRY_URL
+                                when {
+                                    mode == LoginMode.PRIMARY_MOBILE -> AuthFlowRules.JWWX_OIDC_DIRECT_URL
+                                    useDirectCampusJwgl -> AuthFlowRules.JWGL_HOME_DIRECT_URL
+                                    else -> AuthFlowRules.WEBVPN_ENTRY_URL
+                                }
                             )
                         }
                     }
                 )
+                }
 
                 // Sleek translucent overlay during automatic post-login relay (steps 1 & 2)
                 androidx.compose.animation.AnimatedVisibility(

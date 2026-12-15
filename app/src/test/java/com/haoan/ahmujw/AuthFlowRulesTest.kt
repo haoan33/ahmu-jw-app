@@ -66,6 +66,23 @@ class AuthFlowRulesTest {
         assertFalse(AuthFlowRules.isWebVpnPortalHomeUrl(AuthFlowRules.JWGL_HOME_WEBVPN_URL))
 
         assertTrue(AuthFlowRules.isJwglHomeUrl(AuthFlowRules.JWGL_HOME_WEBVPN_URL))
+        assertTrue(AuthFlowRules.isJwglHomeUrl(AuthFlowRules.JWGL_HOME_DIRECT_URL))
+        assertTrue(AuthFlowRules.isWebVpnUrl(AuthFlowRules.JWGL_HOME_WEBVPN_URL))
+        assertFalse(AuthFlowRules.isWebVpnUrl(AuthFlowRules.JWGL_HOME_DIRECT_URL))
         assertTrue(AuthFlowRules.isXAhmuPortalUrl("https://x.ahmu.edu.cn/"))
+    }
+
+    @Test
+    fun `direct campus probe validates ahmu responses and rejects captive portals`() {
+        assertTrue(AuthFlowRules.isDirectCampusProbeResponse(200, null))
+        assertTrue(AuthFlowRules.isDirectCampusProbeResponse(302, "/eams/login.action"))
+        assertTrue(AuthFlowRules.isDirectCampusProbeResponse(302, "https://jwgl.ahmu.edu.cn/eams/loginExt.action"))
+        assertTrue(AuthFlowRules.isDirectCampusProbeResponse(302, "https://identity.ahmu.edu.cn/auth/realms/ahmu"))
+        assertTrue(AuthFlowRules.isDirectCampusProbeResponse(302, "https://sso.ahmu.edu.cn/sso/login"))
+
+        assertFalse(AuthFlowRules.isDirectCampusProbeResponse(302, "http://10.0.0.1/portal"))
+        assertFalse(AuthFlowRules.isDirectCampusProbeResponse(302, "https://wifi-portal.example.com/login"))
+        assertFalse(AuthFlowRules.isDirectCampusProbeResponse(502, null))
+        assertFalse(AuthFlowRules.isDirectCampusProbeResponse(404, null))
     }
 }

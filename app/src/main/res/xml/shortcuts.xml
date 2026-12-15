@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="shortcut_qr_scan"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_scan"
+        android:shortcutShortLabel="@string/shortcut_scan_label"
+        android:shortcutLongLabel="@string/shortcut_scan_label">
+        <intent
+            android:action="com.haoan.ahmujw.SHORTCUT_QR_SCAN"
+            android:targetPackage="com.haoan.ahmujw"
+            android:targetClass="com.haoan.ahmujw.MainActivity" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="shortcut_schedule"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_schedule"
+        android:shortcutShortLabel="@string/shortcut_schedule_label"
+        android:shortcutLongLabel="@string/shortcut_schedule_label">
+        <intent
+            android:action="com.haoan.ahmujw.SHORTCUT_SCHEDULE"
+            android:targetPackage="com.haoan.ahmujw"
+            android:targetClass="com.haoan.ahmujw.MainActivity" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="shortcut_calendar"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_calendar"
+        android:shortcutShortLabel="@string/shortcut_calendar_label"
+        android:shortcutLongLabel="@string/shortcut_calendar_label">
+        <intent
+            android:action="com.haoan.ahmujw.SHORTCUT_CALENDAR"
+            android:targetPackage="com.haoan.ahmujw"
+            android:targetClass="com.haoan.ahmujw.MainActivity" />
+    </shortcut>
+</shortcuts>

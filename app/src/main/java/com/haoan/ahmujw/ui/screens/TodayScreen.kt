@@ -706,17 +706,21 @@ fun TodayScreen(
                     onClickWithBounds = { rect, content -> onNavigateSubWithBounds(SubRoute.EMPTY_ROOMS, rect, content) }
                 )
                 HomeShortcutTile(
-                    title = "更多功能",
-                    subtitle = "敬请期待 · 待开发",
-                    kind = HomeTileKind.COMING_SOON,
+                    title = "教学平台",
+                    subtitle = "签到 · 课程资源",
+                    kind = HomeTileKind.TEACHING_PLATFORM,
                     backdrop = backdrop,
                     effectiveGlass = effectiveGlass,
                     preferences = preferences,
                     useGlassOnPage = useGlassOnPage,
                     compactHorizontal = compactTile,
                     spaciousTablet = spaciousTile,
-                    modifier = Modifier.weight(1f),
-                    onClickWithBounds = null
+                    modifier = Modifier
+                        .weight(1f)
+                        .alpha(if (hiddenSourceRoute == SubRoute.TEACHING_PLATFORM) 0f else 1f),
+                    quickActionLabel = "扫码",
+                    onQuickActionClick = { onNavigateSubWithBounds(SubRoute.QR_SCANNER, null, null) },
+                    onClickWithBounds = { rect, content -> onNavigateSubWithBounds(SubRoute.TEACHING_PLATFORM, rect, content) }
                 )
             }
             Row(
@@ -1552,9 +1556,40 @@ private fun HomeShortcutTile(
     compactHorizontal: Boolean = false,
     spaciousTablet: Boolean = false,
     modifier: Modifier = Modifier,
+    quickActionLabel: String? = null,
+    onQuickActionClick: (() -> Unit)? = null,
     onClickWithBounds: ((Rect?, @Composable () -> Unit) -> Unit)?
 ) {
     var bounds by remember { mutableStateOf<Rect?>(null) }
+
+    val quickActionChip: (@Composable () -> Unit)? = if (quickActionLabel != null && onQuickActionClick != null) {
+        {
+            Row(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
+                    .clickable(onClick = onQuickActionClick)
+                    .padding(horizontal = 8.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Icon(
+                    imageVector = AhmuIcons.QrScan,
+                    contentDescription = quickActionLabel,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(13.dp)
+                )
+                Text(
+                    text = quickActionLabel,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+        }
+    } else null
 
     val tileBody: @Composable () -> Unit = {
         if (compactHorizontal) {
@@ -1585,6 +1620,7 @@ private fun HomeShortcutTile(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+                quickActionChip?.invoke()
             }
         } else {
             Column(
@@ -1596,7 +1632,16 @@ private fun HomeShortcutTile(
                     ),
                 verticalArrangement = Arrangement.spacedBy(if (spaciousTablet) 12.dp else 8.dp)
             ) {
-                HomeTileVectorIcon(kind = kind)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    HomeTileVectorIcon(kind = kind)
+                    if (quickActionChip != null) {
+                        Spacer(modifier = Modifier.weight(1f))
+                        quickActionChip()
+                    }
+                }
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(
                         text = title,
