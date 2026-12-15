@@ -28,6 +28,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -45,11 +46,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import com.haoan.ahmujw.core.storage.AppPreferences
 import com.haoan.ahmujw.domain.model.CourseScheduleItem
 import com.haoan.ahmujw.domain.model.ExamTaskItem
@@ -58,6 +62,8 @@ import com.haoan.ahmujw.domain.model.SchoolCalendarInfo
 import com.haoan.ahmujw.domain.model.SemesterInfo
 import com.haoan.ahmujw.domain.schedule.CalendarDayKind
 import com.haoan.ahmujw.domain.schedule.CalendarDaySummary
+import com.haoan.ahmujw.domain.schedule.CampusNameFormatter
+import com.haoan.ahmujw.domain.schedule.CustomSchedulePolicy
 import com.haoan.ahmujw.domain.schedule.ScheduleCalculator
 import com.haoan.ahmujw.domain.schedule.SchoolCalendarHelper
 import com.haoan.ahmujw.ui.components.AhmuIcons
@@ -73,6 +79,7 @@ import com.haoan.ahmujw.ui.state.SubRoute
 import com.haoan.ahmujw.ui.theme.AhmuColors
 import com.haoan.ahmujw.ui.theme.WallpaperInkProfile
 import com.kyant.backdrop.backdrops.LayerBackdrop
+import kotlinx.coroutines.delay
 import java.time.DayOfWeek
 import java.time.Duration
 import java.time.LocalDate
@@ -142,15 +149,35 @@ fun TodayScreen(
     onReloginClick: () -> Unit
 ) {
     val isDark = isDarkPalette(preferences.themeMode)
-    val now = remember { LocalDateTime.now() }
-    val today = remember { LocalDate.now() }
+    var now by remember { mutableStateOf(LocalDateTime.now()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            now = LocalDateTime.now()
+            delay(30_000L)
+        }
+    }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                now = LocalDateTime.now()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    val today = now.toLocalDate()
     val weekNum = remember(currentSemester, today) {
         ScheduleCalculator.computeTeachingWeek(currentSemester, today) ?: 1
     }
     val nextOrCurrent = remember(todayCourses, now) {
         ScheduleCalculator.findCurrentOrNextCourse(todayCourses, now)
     }
-    val sortedToday = remember(todayCourses) { todayCourses.sortedBy { it.startTime } }
+    val sortedToday = remember(todayCourses, today) {
+        todayCourses
+            .filter { it.date.take(10) == today.toString() }
+            .sortedBy { it.startTime }
+    }
     var inspectedCourse by remember { mutableStateOf<CourseScheduleItem?>(null) }
     var freePromptIndex by remember(today) { mutableIntStateOf(today.dayOfYear % FreeDayPrompts.size) }
     var selectedCalDate by remember(today) { mutableStateOf(today) }
@@ -530,8 +557,9 @@ fun TodayScreen(
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         val teacherLine = c.teacherNames.takeIf { it.isNotEmpty() }?.joinToString(" · ") ?: "任课教师待定"
+                        val placeText = CampusNameFormatter.normalize(c.fullAddress.ifBlank { c.roomName })
                         Text(
-                            text = "${c.startTime}–${c.endTime}  ·  ${c.fullAddress.ifBlank { c.roomName }}",
+                            text = "${c.startTime}–${c.endTime}  ·  $placeText",
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Medium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -598,13 +626,20 @@ fun TodayScreen(
             }
     }
 
-    val remainingScheduleBlock: (@Composable () -> Unit)? = if (sortedToday.isNotEmpty()) {
-        {
-            val nowTime = LocalTime.now()
-            val remainingCount = sortedToday.count { course ->
-                val end = runCatching { LocalTime.parse(course.endTime.trim()) }.getOrNull()
-                end == null || nowTime.isBefore(end)
+    val remainingTodayCourses = remember(sortedToday, now) {
+        sortedToday.filter { course ->
+            val courseDate = runCatching { LocalDate.parse(course.date.take(10)) }.getOrNull() ?: today
+            val end = CustomSchedulePolicy.parseClock(course.endTime)
+            if (end == null) {
+                !courseDate.isBefore(today)
+            } else {
+                now.isBefore(LocalDateTime.of(courseDate, end))
             }
+        }
+    }
+
+    val remainingScheduleBlock: (@Composable () -> Unit)? = if (remainingTodayCourses.isNotEmpty()) {
+        {
             GlassCard(
                 modifier = Modifier.ahmuOrientationGlide("today_rest"),
                 backdrop = backdrop,
@@ -617,65 +652,66 @@ fun TodayScreen(
                     modifier = Modifier.fillMaxWidth().padding(if (metrics.isTabletLandscape) 18.dp else 16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                        Text(
-                            text = if (remainingCount > 0) "今日日程 · 还剩 $remainingCount 场" else "今日课程回顾",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        sortedToday.forEach { course ->
-                            val start = runCatching { LocalTime.parse(course.startTime.trim()) }.getOrNull()
-                            val end = runCatching { LocalTime.parse(course.endTime.trim()) }.getOrNull()
-                            val status = when {
-                                start != null && end != null && !nowTime.isBefore(start) && nowTime.isBefore(end) -> "上课中"
-                                end != null && !nowTime.isBefore(end) -> "已结"
-                                else -> "待上"
-                            }
-                            Row(
+                    Text(
+                        text = "今日日程 · 还剩 ${remainingTodayCourses.size} 场",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    remainingTodayCourses.forEach { course ->
+                        val courseDate = runCatching { LocalDate.parse(course.date.take(10)) }.getOrNull() ?: today
+                        val start = CustomSchedulePolicy.parseClock(course.startTime)
+                        val end = CustomSchedulePolicy.parseClock(course.endTime)
+                        val isOngoing = start != null && end != null &&
+                            !now.isBefore(LocalDateTime.of(courseDate, start)) &&
+                            now.isBefore(LocalDateTime.of(courseDate, end))
+                        val status = if (isOngoing) "上课中" else "待上"
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable { inspectedCourse = course }
+                                .padding(vertical = 4.dp, horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .clickable { inspectedCourse = course }
-                                    .padding(vertical = 4.dp, horizontal = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .width(4.dp)
-                                        .height(32.dp)
-                                        .clip(CircleShape)
-                                        .background(courseAccentColor(course.courseName))
-                                )
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = course.courseName,
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    val t = course.teacherNames.firstOrNull()?.let { " · $it" }.orEmpty()
-                                    Text(
-                                        text = "${course.startTime}–${course.endTime} · ${course.roomName}$t",
-                                        fontSize = 12.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
+                                    .width(4.dp)
+                                    .height(32.dp)
+                                    .clip(CircleShape)
+                                    .background(courseAccentColor(course.courseName))
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = status,
+                                    text = course.courseName,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                val t = course.teacherNames.firstOrNull()?.let { " · $it" }.orEmpty()
+                                val roomDisplay = CampusNameFormatter.normalize(course.roomName)
+                                Text(
+                                    text = "${course.startTime}–${course.endTime} · $roomDisplay$t",
                                     fontSize = 12.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = if (status == "已结") MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
+                            Text(
+                                text = status,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.primary
+                            )
                         }
                     }
                 }
             }
+        }
     } else null
 
     val quickTilesBlock: @Composable () -> Unit = {
@@ -802,12 +838,9 @@ fun TodayScreen(
                     cd to ChronoUnit.DAYS.between(today, d)
                 }.sortedBy { it.second }
             }
-            val upcomingSchedules = remember(preferences.customSchedules, today) {
+            val upcomingSchedules = remember(preferences.customSchedules, now) {
                 preferences.customSchedules
-                    .filter { sc ->
-                        val d = runCatching { LocalDate.parse(sc.date.take(10)) }.getOrNull()
-                        d != null && !d.isBefore(today)
-                    }
+                    .filterNot { CustomSchedulePolicy.isExpired(it, now) }
                     .sortedWith(compareBy({ it.date }, { if (it.allDay) "" else it.time }))
             }
 
@@ -1081,7 +1114,7 @@ fun TodayScreen(
                             Spacer(modifier = Modifier.weight(1f))
                         }
                         Text(
-                            text = "管理 (${preferences.countdowns.size + preferences.customSchedules.size}) ›",
+                            text = "管理 (${preferences.countdowns.size + upcomingSchedules.size}) ›",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.primary,

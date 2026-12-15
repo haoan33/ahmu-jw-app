@@ -29,6 +29,7 @@ import com.haoan.ahmujw.domain.model.SchoolCalendarInfo
 import com.haoan.ahmujw.domain.model.SemesterGradeGroup
 import com.haoan.ahmujw.domain.model.SemesterInfo
 import com.haoan.ahmujw.domain.model.StudyPlanGroup
+import com.haoan.ahmujw.domain.schedule.CampusNameFormatter
 import com.haoan.ahmujw.domain.schedule.ScheduleCalculator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -118,9 +119,9 @@ class AcademicRepository(
         endUnit = endUnit,
         startTime = startTime,
         endTime = endTime,
-        roomName = roomName,
-        buildingName = buildingName,
-        fullAddress = fullAddress,
+        roomName = CampusNameFormatter.normalize(roomName),
+        buildingName = CampusNameFormatter.normalize(buildingName),
+        fullAddress = CampusNameFormatter.normalize(fullAddress),
         teacherNames = teacherNamesJoined.split("|").filter(String::isNotBlank),
         weeksText = weeksText,
         weekState = weekState
@@ -187,7 +188,7 @@ class AcademicRepository(
                     date = it.date,
                     timeStart = it.timeStart,
                     timeEnd = it.timeEnd,
-                    placeName = it.placeName,
+                    placeName = CampusNameFormatter.normalize(it.placeName),
                     examType = it.examType,
                     examTypeName = it.examTypeName,
                     finished = it.finished
@@ -196,10 +197,24 @@ class AcademicRepository(
         }.flowOn(Dispatchers.Default)
 
     fun observeCampuses(): Flow<List<CampusInfo>> =
-        observeJsonDocument("campuses_buildings")
+        observeJsonDocument<CampusInfo>("campuses_buildings").map { list ->
+            list.map { c ->
+                c.copy(
+                    name = CampusNameFormatter.normalize(c.name),
+                    buildings = c.buildings.map { b -> b.copy(name = CampusNameFormatter.normalize(b.name)) }
+                )
+            }
+        }
 
     fun observeBuildingOccupancy(buildingId: String, date: String): Flow<List<ClassroomOccupancyItem>> =
-        observeJsonDocument("occupancy_${buildingId}_$date")
+        observeJsonDocument<ClassroomOccupancyItem>("occupancy_${buildingId}_$date").map { list ->
+            list.map { r ->
+                r.copy(
+                    buildingName = CampusNameFormatter.normalize(r.buildingName),
+                    campusName = CampusNameFormatter.normalize(r.campusName)
+                )
+            }
+        }
 
     fun observeStudyPlanBundle(): Flow<StudyPlanBundle?> =
         observeJsonDocumentNullable("study_plan_bundle")

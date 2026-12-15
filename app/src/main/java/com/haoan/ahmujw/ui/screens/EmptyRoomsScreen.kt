@@ -61,6 +61,7 @@ import com.haoan.ahmujw.core.storage.AppPreferences
 import com.haoan.ahmujw.domain.model.CampusInfo
 import com.haoan.ahmujw.domain.model.ClassroomOccupancyItem
 import com.haoan.ahmujw.domain.model.GlassLevel
+import com.haoan.ahmujw.domain.schedule.CampusNameFormatter
 import com.haoan.ahmujw.ui.components.AhmuIcons
 import com.haoan.ahmujw.ui.components.GlassCard
 import com.haoan.ahmujw.ui.components.GlassCircleButton
@@ -80,15 +81,14 @@ import java.time.LocalDate
 private var emptyRoomsWarmedUp = false
 
 internal fun shortCampusName(raw: String): String {
-    val trimmed = raw.trim()
+    val trimmed = CampusNameFormatter.normalize(raw).trim()
     return when {
-        trimmed.contains("杏林") -> "杏林路"
+        trimmed.contains("杏林") -> "杏林路校区"
         trimmed.contains("梅山") -> "梅山路"
         trimmed.contains("翡翠") -> "翡翠路"
         trimmed.contains("见习") -> "见习"
         else -> {
             val cleaned = trimmed
-                .replace("新医科中心", "")
                 .replace("（", "")
                 .replace("）", "")
                 .replace("(", "")
@@ -569,7 +569,7 @@ private fun RoomOccupancyCard(
                     )
                 }
                 textPaint.color = if (isFree) freeTextArgb else busyTextArgb
-                textPaint.isStrikeThruText = !isFree
+                textPaint.isStrikeThruText = false
                 drawIntoCanvas { canvas ->
                     canvas.nativeCanvas.drawText(
                         unit.toString(),
@@ -659,7 +659,7 @@ internal fun SubpageTopBar(
             modifier = Modifier.weight(1f)
         )
         if (trailing != null) {
-            Box(modifier = Modifier.padding(start = 8.dp).widthIn(max = 152.dp)) { trailing() }
+            Box(modifier = Modifier.padding(start = 8.dp).widthIn(max = 186.dp)) { trailing() }
         }
     }
 }

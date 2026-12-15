@@ -21,6 +21,7 @@ import com.haoan.ahmujw.domain.model.WidgetBgStyle
 import com.haoan.ahmujw.domain.model.WidgetColorScheme
 import com.haoan.ahmujw.domain.model.WidgetStyleConfig
 import com.haoan.ahmujw.domain.schedule.BellScheduleDefaults
+import com.haoan.ahmujw.domain.schedule.CampusNameFormatter
 import com.haoan.ahmujw.domain.schedule.ScheduleCalculator
 import com.haoan.ahmujw.domain.schedule.UpcomingExamNotice
 import com.haoan.ahmujw.domain.schedule.WidgetDayScheduleState
@@ -254,7 +255,7 @@ internal object WidgetDataLoader {
                 date = e.date,
                 timeStart = e.timeStart,
                 timeEnd = e.timeEnd,
-                placeName = e.placeName,
+                placeName = CampusNameFormatter.normalize(e.placeName),
                 examType = e.examType,
                 examTypeName = e.examTypeName,
                 finished = e.finished
@@ -363,9 +364,9 @@ internal object WidgetDataLoader {
         endUnit = endUnit,
         startTime = startTime,
         endTime = endTime,
-        roomName = roomName,
-        buildingName = buildingName,
-        fullAddress = fullAddress,
+        roomName = CampusNameFormatter.normalize(roomName),
+        buildingName = CampusNameFormatter.normalize(buildingName),
+        fullAddress = CampusNameFormatter.normalize(fullAddress),
         teacherNames = teacherNamesJoined.split('|', ',').map { it.trim() }.filter { it.isNotEmpty() },
         weeksText = weeksText,
         weekState = weekState

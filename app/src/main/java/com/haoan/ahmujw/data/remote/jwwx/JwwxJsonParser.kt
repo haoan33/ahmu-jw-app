@@ -15,6 +15,7 @@ import com.haoan.ahmujw.domain.model.OtherExamSignedUp
 import com.haoan.ahmujw.domain.model.SemesterGradeGroup
 import com.haoan.ahmujw.domain.model.SemesterInfo
 import com.haoan.ahmujw.domain.schedule.BellScheduleDefaults
+import com.haoan.ahmujw.domain.schedule.CampusNameFormatter
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -323,9 +324,9 @@ object JwwxJsonParser {
                 endUnit = item.endUnit,
                 startTime = startTime,
                 endTime = endTime,
-                roomName = firstRoom?.name.orEmpty(),
-                buildingName = firstRoom?.building.orEmpty(),
-                fullAddress = firstRoom?.address.orEmpty(),
+                roomName = CampusNameFormatter.normalize(firstRoom?.name.orEmpty()),
+                buildingName = CampusNameFormatter.normalize(firstRoom?.building.orEmpty()),
+                fullAddress = CampusNameFormatter.normalize(firstRoom?.address.orEmpty()),
                 teacherNames = item.teachers.mapNotNull { it.name.takeIf(String::isNotBlank) },
                 weeksText = item.weeks,
                 weekState = item.weekstate
@@ -383,7 +384,7 @@ object JwwxJsonParser {
                 date = dto.date,
                 timeStart = dto.timeStart,
                 timeEnd = dto.timeEnd,
-                placeName = dto.placeName,
+                placeName = CampusNameFormatter.normalize(dto.placeName),
                 examType = dto.examType,
                 examTypeName = dto.examTypeName,
                 finished = dto.finished
@@ -398,9 +399,9 @@ object JwwxJsonParser {
             CampusInfo(
                 id = campus.id,
                 code = campus.code,
-                name = campus.name,
+                name = CampusNameFormatter.normalize(campus.name),
                 buildings = campus.buildings.map { b ->
-                    BuildingInfo(id = b.id, code = b.code, name = b.name)
+                    BuildingInfo(id = b.id, code = b.code, name = CampusNameFormatter.normalize(b.name))
                 }
             )
         }
@@ -417,9 +418,9 @@ object JwwxJsonParser {
                     roomName = r.roomName,
                     roomType = r.roomType,
                     buildingCode = r.buildingCode,
-                    buildingName = r.buildingName,
+                    buildingName = CampusNameFormatter.normalize(r.buildingName),
                     campusCode = r.campusCode,
-                    campusName = r.campusName,
+                    campusName = CampusNameFormatter.normalize(r.campusName),
                     floor = r.floor,
                     capacity = r.roomCapacity,
                     occupyUnits = r.occupyUnits,
@@ -438,7 +439,7 @@ object JwwxJsonParser {
                 subject = dto.subject,
                 startDateTime = dto.examStartDateTime,
                 endDateTime = dto.examEndDateTime,
-                campus = dto.campus,
+                campus = CampusNameFormatter.normalize(dto.campus),
                 location = "",
                 paymentStatus = "",
                 signUpDate = dto.signUpDate,

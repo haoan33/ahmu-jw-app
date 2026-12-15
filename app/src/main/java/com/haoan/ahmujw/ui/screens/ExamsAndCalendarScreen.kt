@@ -54,6 +54,7 @@ import com.haoan.ahmujw.domain.model.SchoolCalendarInfo
 import com.haoan.ahmujw.domain.model.SemesterInfo
 import com.haoan.ahmujw.domain.schedule.CalendarDayKind
 import com.haoan.ahmujw.domain.schedule.CalendarDaySummary
+import com.haoan.ahmujw.domain.schedule.CampusNameFormatter
 import com.haoan.ahmujw.domain.schedule.SchoolCalendarHelper
 import com.haoan.ahmujw.domain.schedule.SemesterCalendarBounds
 import com.haoan.ahmujw.ui.components.AhmuIcons
@@ -177,11 +178,12 @@ fun ExamsAndCalendarScreen(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
+                                val normalizedPlace = CampusNameFormatter.normalize(task.placeName).ifBlank { "考场待定" }
                                 Text(
-                                    text = "${task.placeName.ifBlank { "考场待定" }} · ${task.examTypeName}",
+                                    text = "$normalizedPlace · ${task.examTypeName}",
                                     fontSize = 11.5.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
@@ -1208,11 +1210,12 @@ private fun SelectedDayAgendaCard(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
+                            val examPlace = CampusNameFormatter.normalize(exam.placeName).ifBlank { "考场待定" }
                             Text(
-                                text = "${exam.timeStart}–${exam.timeEnd} · ${exam.placeName.ifBlank { "考场待定" }}",
+                                text = "${exam.timeStart}–${exam.timeEnd} · $examPlace",
                                 fontSize = 11.5.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }

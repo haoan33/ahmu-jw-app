@@ -51,6 +51,7 @@ import com.haoan.ahmujw.core.storage.AppPreferences
 import com.haoan.ahmujw.domain.model.CountdownItem
 import com.haoan.ahmujw.domain.model.CustomScheduleItem
 import com.haoan.ahmujw.domain.model.GlassLevel
+import com.haoan.ahmujw.domain.schedule.CustomSchedulePolicy
 import com.haoan.ahmujw.ui.components.AhmuFrostedBottomSheet
 import com.haoan.ahmujw.ui.components.AhmuIcons
 import com.haoan.ahmujw.ui.components.GlassCircleButton
@@ -64,27 +65,8 @@ import com.kyant.backdrop.backdrops.LayerBackdrop
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.LocalTime
 import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
-
-private fun parseScheduleClock(raw: String): LocalTime? {
-    val parts = raw.trim().split(":")
-    val h = parts.getOrNull(0)?.toIntOrNull() ?: return null
-    val m = parts.getOrNull(1)?.toIntOrNull() ?: return null
-    if (h !in 0..23 || m !in 0..59) return null
-    return LocalTime.of(h, m)
-}
-
-private fun isScheduleExpired(sc: CustomScheduleItem, now: LocalDateTime): Boolean {
-    val scDate = runCatching { LocalDate.parse(sc.date.take(10)) }.getOrNull() ?: return false
-    val today = now.toLocalDate()
-    if (scDate.isBefore(today)) return true
-    if (scDate.isAfter(today)) return false
-    if (sc.allDay) return false
-    val startTime = parseScheduleClock(sc.time) ?: return false
-    return now.isAfter(LocalDateTime.of(scDate, startTime).plusMinutes(30))
-}
 
 private enum class CountdownTab(val label: String) {
     ALL("全部"),
@@ -122,7 +104,7 @@ fun CountdownsScreen(
     }
 
     val (activeSchedules, expiredSchedules) = remember(preferences.customSchedules, now) {
-        val (expired, active) = preferences.customSchedules.partition { isScheduleExpired(it, now) }
+        val (expired, active) = preferences.customSchedules.partition { CustomSchedulePolicy.isExpired(it, now) }
         val activeSorted = active.sortedWith(
             compareBy<CustomScheduleItem> { it.date.take(10) }
                 .thenBy { if (it.allDay) "" else it.time }

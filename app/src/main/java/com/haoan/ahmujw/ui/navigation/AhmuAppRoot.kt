@@ -900,9 +900,9 @@ fun AhmuAppRoot(
                                         textAlign = TextAlign.Center,
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                         color = if (selected) {
-                                            if (isDark) Color.White else Color(0xFF2563EB)
+                                            if (isDark) Color.White else Color.Black
                                         } else {
-                                            MaterialTheme.colorScheme.onSurface
+                                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
                                         }
                                     )
                                 }
@@ -927,7 +927,7 @@ fun AhmuAppRoot(
                                 tabItems.forEach { (tab, label) ->
                                     val selected = tab == activeTab
                                     val verticalLabel = label.toCharArray().joinToString("\n")
-                                    val selectedPillBg = MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.18f else 0.10f)
+                                    val selectedPillBg = if (isDark) Color.White.copy(alpha = 0.14f) else Color(0xFF0F172A).copy(alpha = 0.08f)
                                     LiquidSideTab(
                                         modifier = if (selected) Modifier.clip(CircleShape).background(selectedPillBg) else Modifier,
                                         onClick = { activeTab = tab },
@@ -944,7 +944,11 @@ fun AhmuAppRoot(
                                             lineHeight = railLineHeight,
                                             textAlign = TextAlign.Center,
                                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                            color = if (selected) {
+                                                if (isDark) Color.White else Color.Black
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
+                                            }
                                         )
                                     }
                                 }
@@ -993,16 +997,16 @@ fun AhmuAppRoot(
                                         fontSize = 12.5.sp,
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                         color = if (selected) {
-                                            if (isDark) Color.White else Color(0xFF2563EB)
+                                            if (isDark) Color.White else Color.Black
                                         } else {
-                                            MaterialTheme.colorScheme.onSurface
+                                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
                                         }
                                     )
                                 }
                             }
                         }
                     } else {
-                        val selectedPillBg = MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.18f else 0.10f)
+                        val selectedPillBg = if (isDark) Color.White.copy(alpha = 0.14f) else Color(0xFF0F172A).copy(alpha = 0.08f)
                         Box(
                             modifier = navMod
                                 .height(46.dp)
@@ -1036,7 +1040,11 @@ fun AhmuAppRoot(
                                             text = label,
                                             fontSize = 12.5.sp,
                                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                            color = if (selected) {
+                                                if (isDark) Color.White else Color.Black
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
+                                            }
                                         )
                                     }
                                 }
@@ -1173,7 +1181,7 @@ fun AhmuAppRoot(
                                 initialUrl = teachingPlatformUrl,
                                 urlSeq = teachingPlatformUrlSeq,
                                 preferences = preferences,
-                                onOpenQrScanner = { openSub(SubRoute.QR_SCANNER, null, 20f) },
+                                effectiveGlass = effectiveGlass,
                                 onBack = closeTopSub
                             )
                             SubRoute.QR_SCANNER -> QrScannerScreen(

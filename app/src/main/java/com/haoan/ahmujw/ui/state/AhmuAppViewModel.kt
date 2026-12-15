@@ -192,9 +192,14 @@ class AhmuAppViewModel(application: Application) : AndroidViewModel(application)
             else repository.observeCoursesInRange(range.first.toString(), range.second.toString())
         }
 
-    val todayCourses: StateFlow<List<CourseScheduleItem>> =
-        repository.observeCoursesInRange(LocalDate.now().toString(), LocalDate.now().toString())
-            .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    private val _currentDate = MutableStateFlow(LocalDate.now())
+
+    val todayCourses: StateFlow<List<CourseScheduleItem>> = _currentDate
+        .flatMapLatest { d ->
+            val dayStr = d.toString()
+            repository.observeCoursesInRange(dayStr, dayStr)
+        }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val grades: StateFlow<GradeSummary?> = repository.observeGrades()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
@@ -355,6 +360,17 @@ class AhmuAppViewModel(application: Application) : AndroidViewModel(application)
             }
         }
 
+        // Keep today's date stream fresh across midnight when app stays alive in memory
+        viewModelScope.launch {
+            while (true) {
+                delay(60_000L)
+                val latestDate = LocalDate.now()
+                if (_currentDate.value != latestDate) {
+                    _currentDate.value = latestDate
+                }
+            }
+        }
+
         // Silent startup sync — defer slightly so cold-start first navigation never competes with Room/widget writes
         viewModelScope.launch {
             delay(2500L)
@@ -393,6 +409,10 @@ class AhmuAppViewModel(application: Application) : AndroidViewModel(application)
         withContext(Dispatchers.IO) { httpClient.isCampusJwglReachable(forceRefresh = true) }
 
     fun onAppForegrounded() {
+        val latestDate = LocalDate.now()
+        if (_currentDate.value != latestDate) {
+            _currentDate.value = latestDate
+        }
         updateLiveClassNotification()
         refreshCampusJwglIfReachable(force = false)
     }

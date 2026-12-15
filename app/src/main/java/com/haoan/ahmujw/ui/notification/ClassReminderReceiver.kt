@@ -11,6 +11,7 @@ import com.haoan.ahmujw.core.storage.EncryptedSessionStore
 import com.haoan.ahmujw.data.local.db.AhmuDatabase
 import com.haoan.ahmujw.domain.model.CourseScheduleItem
 import com.haoan.ahmujw.domain.model.ExamTaskItem
+import com.haoan.ahmujw.domain.schedule.CampusNameFormatter
 import com.haoan.ahmujw.domain.schedule.WidgetScheduleResolver
 import com.haoan.ahmujw.ui.widget.WidgetUpdater
 import kotlinx.coroutines.CoroutineScope
@@ -59,9 +60,9 @@ object ClassReminderScheduler {
                 endUnit = c.endUnit,
                 startTime = c.startTime,
                 endTime = c.endTime,
-                roomName = c.roomName,
-                buildingName = c.buildingName,
-                fullAddress = c.fullAddress,
+                roomName = CampusNameFormatter.normalize(c.roomName),
+                buildingName = CampusNameFormatter.normalize(c.buildingName),
+                fullAddress = CampusNameFormatter.normalize(c.fullAddress),
                 teacherNames = c.teacherNamesJoined.split("|").filter(String::isNotBlank),
                 weeksText = c.weeksText,
                 weekState = c.weekState
@@ -95,7 +96,7 @@ object ClassReminderScheduler {
                         date = e.date,
                         timeStart = e.timeStart,
                         timeEnd = e.timeEnd,
-                        placeName = e.placeName,
+                        placeName = CampusNameFormatter.normalize(e.placeName),
                         examType = e.examType,
                         examTypeName = e.examTypeName,
                         finished = e.finished

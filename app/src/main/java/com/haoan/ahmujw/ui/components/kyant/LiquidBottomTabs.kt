@@ -114,7 +114,7 @@ fun LiquidBottomTabs(
     modifier: Modifier = Modifier,
     content: @Composable RowScope.() -> Unit
 ) {
-    val accentColor = if (isLightTheme) Color(0xFF2563EB) else Color(0xFF60A5FA)
+    val accentColor = if (isLightTheme) Color.Black else Color.White
     val blurLevel = GlassStyle.menuBlur
     val containerColor = if (isLightTheme) {
         Color(0xFFFAFAFA).copy(lerp(0.14f, 0.45f, blurLevel))
@@ -329,8 +329,8 @@ fun LiquidBottomTabs(
                     onDrawSurface = {
                         val progress = dampedDragAnimation.pressProgress
                         drawRect(
-                            if (isLightTheme) Color.White.copy(0.68f) else Color.White.copy(0.18f),
-                            alpha = 1f - 0.75f * progress
+                            if (isLightTheme) Color.White.copy(0.28f) else Color.White.copy(0.16f),
+                            alpha = 1f - 0.72f * progress
                         )
                     }
                 )
@@ -387,7 +387,7 @@ fun LiquidSideTabs(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val accentColor = if (isLightTheme) Color(0xFF2563EB) else Color(0xFF60A5FA)
+    val accentColor = if (isLightTheme) Color.Black else Color.White
     val blurLevel = GlassStyle.menuBlur
     val containerColor = if (isLightTheme) {
         Color(0xFFFAFAFA).copy(lerp(0.14f, 0.45f, blurLevel))
@@ -592,7 +592,7 @@ fun LiquidSideTabs(
                         onDrawSurface = {
                             val progress = dampedDragAnimation.pressProgress
                             drawRect(
-                                if (isLightTheme) Color.White.copy(0.42f) else Color.White.copy(0.18f),
+                                if (isLightTheme) Color.White.copy(0.28f) else Color.White.copy(0.16f),
                                 alpha = 1f - 0.72f * progress
                             )
                         }
