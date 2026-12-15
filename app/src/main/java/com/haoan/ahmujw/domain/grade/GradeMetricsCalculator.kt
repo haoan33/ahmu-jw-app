@@ -42,6 +42,16 @@ object GradeMetricsCalculator {
         return trimmed.toDoubleOrNull() ?: LEVEL_SCORE_MAP[trimmed]
     }
 
+    fun computeExamCourseAvgGpa(
+        lessons: List<CourseGradeItem>,
+        examCourseCodesFromPlan: Set<String> = emptySet()
+    ): String {
+        val examGpas = lessons
+            .filter { isExamCourse(it, examCourseCodesFromPlan) }
+            .mapNotNull { it.gpa }
+        return if (examGpas.isNotEmpty()) "%.2f".format(examGpas.average()) else "--"
+    }
+
     fun computeMetrics(
         summary: GradeSummary?,
         examCourseCodesFromPlan: Set<String> = emptySet()
@@ -60,9 +70,7 @@ object GradeMetricsCalculator {
 
         val allLessons = summary.semesters.flatMap { it.lessons }
         val examLessons = allLessons.filter { isExamCourse(it, examCourseCodesFromPlan) }
-
-        val examGpas = examLessons.mapNotNull { it.gpa }
-        val examGpaAvg = if (examGpas.isNotEmpty()) "%.2f".format(examGpas.average()) else "--"
+        val examGpaAvg = computeExamCourseAvgGpa(allLessons, examCourseCodesFromPlan)
 
         val examScores = examLessons.mapNotNull { l -> parseNumericScore(l.scoreText)?.let { l to it } }
         val univBasic = if (examScores.isNotEmpty()) {

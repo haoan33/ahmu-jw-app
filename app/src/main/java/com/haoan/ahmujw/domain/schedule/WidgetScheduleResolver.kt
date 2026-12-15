@@ -1,11 +1,19 @@
 package com.haoan.ahmujw.domain.schedule
 
 import com.haoan.ahmujw.domain.model.CourseScheduleItem
+import com.haoan.ahmujw.domain.model.CountdownItem
 import com.haoan.ahmujw.domain.model.CustomScheduleItem
 import com.haoan.ahmujw.domain.model.ExamTaskItem
 import java.time.Duration
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.temporal.ChronoUnit
+
+data class UpcomingExamNotice(
+    val title: String,
+    val daysLeft: Long
+)
 
 enum class WidgetAgendaKind {
     CLASS,
@@ -196,14 +204,15 @@ object WidgetScheduleResolver {
         schedules.forEach { s ->
             val st = if (s.allDay) null else parseTimeOrNull(s.time)
             val finished = !isTomorrow && st != null && !nowTime.isBefore(st.plusHours(1))
+            val tagLabel = s.tag.ifBlank { "日程" }
             items.add(
                 WidgetAgendaItem(
                     kind = WidgetAgendaKind.SCHEDULE,
                     title = s.title,
-                    timeRange = if (s.allDay) "全天" else s.time.ifBlank { "日程" },
-                    place = s.place.ifBlank { s.tag.ifBlank { "自定义日程" } },
-                    statusBadge = if (s.allDay) "全天日程" else "日程",
-                    unitLabel = s.tag.ifBlank { "日程" },
+                    timeRange = if (s.allDay) "全天" else s.time.ifBlank { "全天" },
+                    place = s.place.trim(),
+                    statusBadge = tagLabel,
+                    unitLabel = tagLabel,
                     isFinished = finished,
                     sortKey = if (s.allDay) "23:59" else s.time.ifBlank { "12:00" }
                 )
@@ -225,7 +234,8 @@ object WidgetScheduleResolver {
     fun nextWidgetTransitionAt(
         todayCourses: List<CourseScheduleItem>,
         now: LocalDateTime,
-        tomorrowSwitchHour: Int
+        tomorrowSwitchHour: Int,
+        todaySchedules: List<CustomScheduleItem> = emptyList()
     ): LocalDateTime? {
         val today = now.toLocalDate()
         val candidates = mutableListOf<LocalDateTime>()
@@ -241,6 +251,14 @@ object WidgetScheduleResolver {
                 if (edt.isAfter(now)) candidates.add(edt)
             }
         }
+        for (s in todaySchedules) {
+            if (s.allDay) continue
+            val start = parseTimeOrNull(s.time) ?: continue
+            val sdt = LocalDateTime.of(today, start).plusSeconds(2)
+            if (sdt.isAfter(now)) candidates.add(sdt)
+            val edt = LocalDateTime.of(today, start).plusHours(1).plusSeconds(2)
+            if (edt.isAfter(now)) candidates.add(edt)
+        }
         if (tomorrowSwitchHour in 18..23) {
             val eveningDt = LocalDateTime.of(today, LocalTime.of(tomorrowSwitchHour, 0)).plusSeconds(2)
             if (eveningDt.isAfter(now)) candidates.add(eveningDt)
@@ -248,6 +266,37 @@ object WidgetScheduleResolver {
         val midnightDt = today.plusDays(1).atStartOfDay().plusSeconds(2)
         candidates.add(midnightDt)
         return candidates.minOrNull()
+    }
+
+    fun resolveUpcomingExamNotice(
+        exams: List<ExamTaskItem>,
+        countdowns: List<CountdownItem>,
+        today: LocalDate
+    ): UpcomingExamNotice? {
+        val examNotices = exams
+            .filter { !it.finished }
+            .mapNotNull { item ->
+                val date = runCatching { LocalDate.parse(item.date.take(10)) }.getOrNull() ?: return@mapNotNull null
+                if (date.isBefore(today)) return@mapNotNull null
+                UpcomingExamNotice(
+                    title = item.courseName,
+                    daysLeft = ChronoUnit.DAYS.between(today, date)
+                )
+            }
+        val countdownNotices = countdowns
+            .filter { cd ->
+                val tag = cd.tag.trim()
+                tag == "考试" || tag == "考证" || tag.contains("考")
+            }
+            .mapNotNull { cd ->
+                val date = runCatching { LocalDate.parse(cd.targetDate.take(10)) }.getOrNull() ?: return@mapNotNull null
+                if (date.isBefore(today)) return@mapNotNull null
+                UpcomingExamNotice(
+                    title = cd.title,
+                    daysLeft = ChronoUnit.DAYS.between(today, date)
+                )
+            }
+        return (examNotices + countdownNotices).minByOrNull { it.daysLeft }
     }
 
     private fun parseTimeOrNull(raw: String): LocalTime? =

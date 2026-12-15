@@ -77,7 +77,8 @@ enum class SubRoute {
     COUNTDOWNS,
     ELECTIVE,
     SETTINGS,
-    SETTINGS_BELLS,
+    SETTINGS_SCHEDULE,
+    SETTINGS_APPEARANCE,
     SETTINGS_BG,
     SETTINGS_NOTIF_WIDGET
 }
@@ -587,11 +588,19 @@ class AhmuAppViewModel(application: Application) : AndroidViewModel(application)
     fun setLandscapeBackgroundSettings(fit: String, landscapeUri: String) {
         viewModelScope.launch { sessionStore.setLandscapeBackgroundSettings(fit, landscapeUri) }
     }
-    fun saveCountdowns(items: List<CountdownItem>) { viewModelScope.launch { sessionStore.saveCountdowns(items) } }
+    fun saveCountdowns(items: List<CountdownItem>) {
+        viewModelScope.launch {
+            sessionStore.saveCountdowns(items)
+            WidgetUpdater.updateAllWidgets(getApplication())
+        }
+    }
     fun saveCustomSchedules(items: List<CustomScheduleItem>) {
         viewModelScope.launch {
             sessionStore.saveCustomSchedules(items)
             WidgetUpdater.updateAllWidgets(getApplication())
+            withContext(Dispatchers.IO) {
+                ClassReminderScheduler.refreshFromDatabaseAndSchedule(getApplication())
+            }
         }
     }
 

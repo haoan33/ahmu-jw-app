@@ -73,7 +73,8 @@ object ClassReminderScheduler {
             courses = courses,
             enabled = prefs.liveClassReminderEnabled,
             preClassMinutes = prefs.preClassReminderMinutes,
-            now = now
+            now = now,
+            customSchedules = prefs.customSchedules
         )
 
         // Update upcoming exam reminder
@@ -121,10 +122,12 @@ object ClassReminderScheduler {
         }
 
         val todayCourses = courses.filter { it.date == today.toString() }
+        val todaySchedules = prefs.customSchedules.filter { it.date.take(10) == today.toString() }
         val widgetTransition = WidgetScheduleResolver.nextWidgetTransitionAt(
             todayCourses = todayCourses,
             now = now,
-            tomorrowSwitchHour = prefs.widgetStyle.tomorrowSwitchHour
+            tomorrowSwitchHour = prefs.widgetStyle.tomorrowSwitchHour,
+            todaySchedules = todaySchedules
         )
         val nextClassWake = plan.nextWakeUpAt
         val earliestWake = listOfNotNull(nextClassWake, widgetTransition).minOrNull()

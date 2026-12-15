@@ -68,6 +68,9 @@ class GradeMetricsCalculatorTest {
         assertEquals("85.2", metrics.universityExamBasicScore)
         assertEquals("85.2", metrics.currentYearExamBasicScore)
         assertEquals("3.55", metrics.totalGpa)
+        assertEquals("3.50", metrics.examCourseAvgGpa)
+        assertEquals("3.08", GradeMetricsCalculator.computeExamCourseAvgGpa(sem1.lessons))
+        assertEquals("3.92", GradeMetricsCalculator.computeExamCourseAvgGpa(sem2.lessons))
         assertEquals(12, metrics.totalPassedCount)
         assertEquals(0, metrics.totalFailedCount)
     }

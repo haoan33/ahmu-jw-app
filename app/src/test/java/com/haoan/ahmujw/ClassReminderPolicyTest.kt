@@ -1,6 +1,7 @@
 package com.haoan.ahmujw.domain.schedule
 
 import com.haoan.ahmujw.domain.model.CourseScheduleItem
+import com.haoan.ahmujw.domain.model.CustomScheduleItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -78,5 +79,60 @@ class ClassReminderPolicyTest {
         assertEquals(LocalDateTime.of(2026, 12, 14, 19, 15, 1), plan.nextWakeUpAt)
         assertEquals(LocalDateTime.of(2026, 12, 14, 19, 15, 0), plan.boundaryTime)
         assertTrue(plan.isCriticalBoundaryWake)
+    }
+
+    @Test
+    fun `timed custom schedule activates live reminder and punctual window wake-up`() {
+        val schedule = CustomScheduleItem(
+            id = 10L,
+            title = "打扫卫生",
+            date = "2026-12-15",
+            allDay = false,
+            time = "21:00",
+            place = "宿舍",
+            tag = "提醒"
+        )
+        val allDay = CustomScheduleItem(
+            id = 11L,
+            title = "全天备忘",
+            date = "2026-12-15",
+            allDay = true,
+            time = "",
+            tag = "生活"
+        )
+
+        val beforeWindow = ClassReminderPolicy.evaluate(
+            courses = emptyList(),
+            now = LocalDateTime.of(2026, 12, 15, 19, 0, 0),
+            preClassWindowMinutes = 45L,
+            customSchedules = listOf(allDay, schedule)
+        )
+        assertNull(beforeWindow.activeLiveReminder)
+        assertEquals(LocalDateTime.of(2026, 12, 15, 20, 15, 1), beforeWindow.nextWakeUpAt)
+        assertTrue(beforeWindow.isCriticalBoundaryWake)
+
+        val insideWindow = ClassReminderPolicy.evaluate(
+            courses = emptyList(),
+            now = LocalDateTime.of(2026, 12, 15, 20, 20, 0),
+            preClassWindowMinutes = 45L,
+            customSchedules = listOf(allDay, schedule)
+        )
+        assertNotNull(insideWindow.activeLiveReminder)
+        assertEquals(LiveReminderKind.CUSTOM_SCHEDULE, insideWindow.activeLiveReminder!!.kind)
+        assertEquals("打扫卫生", insideWindow.activeLiveReminder!!.title)
+        assertEquals("提醒", insideWindow.activeLiveReminder!!.extraLabel)
+        assertEquals(40L, insideWindow.activeLiveReminder!!.minutesUntilBoundary)
+        assertFalse(insideWindow.activeLiveReminder!!.isOngoing)
+
+        val ongoing = ClassReminderPolicy.evaluate(
+            courses = emptyList(),
+            now = LocalDateTime.of(2026, 12, 15, 21, 10, 0),
+            preClassWindowMinutes = 45L,
+            customSchedules = listOf(schedule)
+        )
+        assertNotNull(ongoing.activeLiveReminder)
+        assertTrue(ongoing.activeLiveReminder!!.isOngoing)
+        assertEquals(20L, ongoing.activeLiveReminder!!.minutesUntilBoundary)
+        assertEquals(LocalDateTime.of(2026, 12, 15, 21, 30, 0), ongoing.boundaryTime)
     }
 }

@@ -1288,28 +1288,31 @@ private fun SelectedDayAgendaCard(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Text(
-                                    text = "日程",
-                                    fontSize = 9.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = scheduleGreen,
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(5.dp))
-                                        .background(scheduleGreen.copy(alpha = 0.16f))
-                                        .padding(horizontal = 5.dp, vertical = 1.dp)
-                                )
-                                Text(
                                     text = sc.title,
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSurface,
                                     maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
+                                )
+                                Text(
+                                    text = sc.tag.ifBlank { "日程" },
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = scheduleGreen,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(5.dp))
+                                        .background(scheduleGreen.copy(alpha = 0.16f))
+                                        .padding(horizontal = 6.dp, vertical = 1.5.dp)
                                 )
                             }
-                            val timeText = if (sc.allDay) "全天" else sc.time.ifBlank { "日程" }
+                            val timeText = if (sc.allDay) "全天" else sc.time.ifBlank { "全天" }
                             val placeText = if (sc.place.isNotBlank()) " · ${sc.place}" else ""
                             Text(
-                                text = "$timeText$placeText · ${sc.tag.ifBlank { "日程" }}",
+                                text = "$timeText$placeText",
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,

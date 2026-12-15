@@ -21,15 +21,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
@@ -42,8 +40,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.haoan.ahmujw.core.storage.AppPreferences
@@ -54,9 +55,9 @@ import com.haoan.ahmujw.ui.components.AhmuFrostedBottomSheet
 import com.haoan.ahmujw.ui.components.AhmuIcons
 import com.haoan.ahmujw.ui.components.GlassCircleButton
 import com.haoan.ahmujw.ui.components.LocalAhmuWindowMetrics
-import com.haoan.ahmujw.ui.components.SheetHighlightPill
 import com.haoan.ahmujw.ui.components.SheetPrimaryActionButton
 import com.haoan.ahmujw.ui.components.isDarkPalette
+import com.haoan.ahmujw.ui.components.kyant.LiquidToggle
 import com.haoan.ahmujw.ui.components.softCardSurface
 import com.haoan.ahmujw.ui.theme.AhmuColors
 import com.kyant.backdrop.backdrops.LayerBackdrop
@@ -210,29 +211,36 @@ fun CountdownsScreen(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     Text(
+                                        text = sc.title,
+                                        fontSize = 15.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false)
+                                    )
+                                    Text(
                                         text = sc.tag.ifBlank { "日程" },
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = scheduleGreen,
+                                        maxLines = 1,
+                                        softWrap = false,
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(6.dp))
                                             .background(scheduleGreen.copy(alpha = 0.14f))
                                             .padding(horizontal = 6.dp, vertical = 2.dp)
                                     )
-                                    Text(
-                                        text = sc.title,
-                                        fontSize = 15.5.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
                                 }
                                 Spacer(modifier = Modifier.height(4.dp))
-                                val timeDesc = if (sc.allDay) "全天" else sc.time.ifBlank { "日程" }
+                                val timeDesc = if (sc.allDay) "全天" else sc.time.ifBlank { "全天" }
                                 val placeDesc = if (sc.place.isNotBlank()) " · ${sc.place}" else ""
                                 Text(
                                     text = "${sc.date} · $timeDesc$placeDesc",
                                     fontSize = 12.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                             IconButton(onClick = {
@@ -357,24 +365,22 @@ fun CountdownsScreen(
             isDark = isDark,
             onDismiss = { showCreateTypeChooser = false }
         ) { dismissAnimated ->
-            SheetHighlightPill(text = "添加新项目", isDark = isDark)
-            Spacer(modifier = Modifier.height(10.dp))
             Text(
-                text = "想要新建哪一种？",
-                fontSize = 18.sp,
+                text = "新建",
+                fontSize = 16.5.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface
             )
-            Spacer(modifier = Modifier.height(14.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Spacer(modifier = Modifier.height(10.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .softCardSurface(cornerRadius = 18.dp, isDark = isDark)
+                        .softCardSurface(cornerRadius = 15.dp, isDark = isDark)
                         .border(
                             width = 1.dp,
-                            color = scheduleGreen.copy(alpha = 0.35f),
-                            shape = RoundedCornerShape(18.dp)
+                            color = scheduleGreen.copy(alpha = 0.30f),
+                            shape = RoundedCornerShape(15.dp)
                         )
                         .clickable {
                             dismissAnimated()
@@ -389,45 +395,48 @@ fun CountdownsScreen(
                                 tag = "学业"
                             )
                         }
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                        .padding(horizontal = 14.dp, vertical = 11.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(10.dp)
+                            .size(8.dp)
                             .clip(CircleShape)
                             .background(scheduleGreen)
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "新建日程",
-                            fontSize = 15.5.sp,
+                            fontSize = 14.5.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1
                         )
-                        Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = "记下值班、实验、会议等具体时间，同步到校历与小组件",
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            text = "记录值班、实验或会议安排",
+                            fontSize = 11.5.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                     Icon(
                         imageVector = AhmuIcons.ChevronRight,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
                     )
                 }
 
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .softCardSurface(cornerRadius = 18.dp, isDark = isDark)
+                        .softCardSurface(cornerRadius = 15.dp, isDark = isDark)
                         .border(
                             width = 1.dp,
-                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.28f),
-                            shape = RoundedCornerShape(18.dp)
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
+                            shape = RoundedCornerShape(15.dp)
                         )
                         .clickable {
                             dismissAnimated()
@@ -439,34 +448,37 @@ fun CountdownsScreen(
                                 tag = "考试"
                             )
                         }
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                        .padding(horizontal = 14.dp, vertical = 11.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(10.dp)
+                            .size(8.dp)
                             .clip(CircleShape)
                             .background(MaterialTheme.colorScheme.primary)
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "新建倒计时",
-                            fontSize = 15.5.sp,
+                            fontSize = 14.5.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1
                         )
-                        Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = "设置考试、放假或重要目标日期，直观显示剩余天数",
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            text = "记录考试、放假等目标日期",
+                            fontSize = 11.5.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                     Icon(
                         imageVector = AhmuIcons.ChevronRight,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             }
@@ -532,42 +544,37 @@ fun CustomScheduleEditBottomSheet(
         isDark = isDark,
         onDismiss = onDismiss
     ) { _ ->
-        SheetHighlightPill(
-            text = if (isNew) "新建自定义日程" else "编辑自定义日程",
-            isDark = isDark
+        Text(
+            text = if (isNew) "新建日程" else "编辑日程",
+            fontSize = 17.sp,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1
         )
         Spacer(modifier = Modifier.height(10.dp))
-        Text(
-            text = if (title.isNotBlank()) title else "给这一天安排件事",
-            fontSize = 20.sp,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-        Text(
-            text = "保存后会在校历标出绿色圆点，并在桌面小组件里与课程、考试区分展示",
-            fontSize = 12.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 3.dp)
-        )
-        Spacer(modifier = Modifier.height(12.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedTextField(
+        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            CompactSheetTextField(
                 value = title,
                 onValueChange = { title = it },
-                label = { Text("日程内容（如：课题组例会 / 英语角）") },
-                singleLine = true,
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth()
+                placeholder = "日程内容，如：课题组例会",
+                isDark = isDark
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                CompactPickerField(
+                    label = "日期",
+                    value = dateStr,
+                    isDark = isDark,
                     onClick = { showDatePicker = true },
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text("日期：$dateStr", fontSize = 12.5.sp)
-                }
-                OutlinedButton(
+                    modifier = Modifier.weight(1.28f)
+                )
+                CompactPickerField(
+                    label = "时间",
+                    value = if (allDay) "全天" else timeStr,
+                    enabled = !allDay,
+                    isDark = isDark,
                     onClick = {
                         val parts = timeStr.split(":").mapNotNull { it.toIntOrNull() }
                         val h = parts.getOrNull(0)?.coerceIn(0, 23) ?: 19
@@ -582,44 +589,42 @@ fun CustomScheduleEditBottomSheet(
                             true
                         ).show()
                     },
-                    enabled = !allDay,
-                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.weight(1f)
-                ) {
-                    Text(if (allDay) "全天日程" else "时间：$timeStr", fontSize = 12.5.sp)
-                }
+                )
             }
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(36.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "全天日程（不限具体时刻）",
+                    text = "全天日程",
                     fontSize = 13.5.sp,
+                    fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f)
                 )
-                Switch(checked = allDay, onCheckedChange = { allDay = it })
+                LiquidToggle(
+                    selected = { allDay },
+                    onSelect = { allDay = it },
+                    isLightTheme = !isDark
+                )
             }
-            OutlinedTextField(
+            CompactSheetTextField(
                 value = place,
                 onValueChange = { place = it },
-                label = { Text("地点或备注（选填）") },
-                singleLine = true,
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth()
+                placeholder = "地点或备注（选填）",
+                isDark = isDark
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("学业", "社团", "生活", "提醒").forEach { option ->
-                    FilterPillChip(
-                        label = option,
-                        selected = tag == option,
-                        onClick = { tag = option }
-                    )
-                }
-            }
+            CompactTagGrid(
+                options = listOf("学业", "工作", "社团", "勤工俭学", "志愿", "竞赛", "生活", "提醒"),
+                selected = tag,
+                isDark = isDark,
+                onSelect = { tag = it }
+            )
         }
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(12.dp))
         SheetPrimaryActionButton(
             text = "保存日程",
             isDark = isDark,
@@ -685,45 +690,36 @@ private fun CountdownEditBottomSheet(
         isDark = isDark,
         onDismiss = onDismiss
     ) { _ ->
-        SheetHighlightPill(
+        Text(
             text = if (isNew) "新建倒计时" else "编辑倒计时",
-            isDark = isDark
+            fontSize = 17.sp,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1
         )
         Spacer(modifier = Modifier.height(10.dp))
-        Text(
-            text = if (title.isNotBlank()) title else (if (isNew) "添加倒计时目标" else "修改倒计时"),
-            fontSize = 20.sp,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-        Spacer(modifier = Modifier.height(14.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedTextField(
+        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            CompactSheetTextField(
                 value = title,
                 onValueChange = { title = it },
-                label = { Text("标题") },
-                singleLine = true,
-                shape = RoundedCornerShape(14.dp),
+                placeholder = "倒计时名称，如：期末考试",
+                isDark = isDark
+            )
+            CompactPickerField(
+                label = "目标日期",
+                value = dateStr,
+                isDark = isDark,
+                onClick = { showDatePicker = true },
                 modifier = Modifier.fillMaxWidth()
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("考试", "放假", "自定义").forEach { option ->
-                    FilterPillChip(
-                        label = option,
-                        selected = tag == option,
-                        onClick = { tag = option }
-                    )
-                }
-            }
-            OutlinedButton(
-                onClick = { showDatePicker = true },
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("目标日期：$dateStr")
-            }
+            CompactTagGrid(
+                options = listOf("考试", "考证", "放假", "竞赛", "截止", "实践", "纪念", "自定义"),
+                selected = tag,
+                isDark = isDark,
+                onSelect = { tag = it }
+            )
         }
-        Spacer(modifier = Modifier.height(18.dp))
+        Spacer(modifier = Modifier.height(12.dp))
         SheetPrimaryActionButton(
             text = "保存",
             isDark = isDark,
@@ -758,6 +754,165 @@ private fun CountdownEditBottomSheet(
             }
         ) {
             DatePicker(state = pickerState)
+        }
+    }
+}
+
+@Composable
+private fun CompactSheetTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    isDark: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val shape = RoundedCornerShape(12.dp)
+    val bgColor = if (isDark) Color.White.copy(alpha = 0.06f) else Color.White.copy(alpha = 0.78f)
+    val borderColor = if (isDark) Color.White.copy(alpha = 0.14f) else Color(0xFF0F172A).copy(alpha = 0.12f)
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        singleLine = true,
+        textStyle = TextStyle(
+            fontSize = 14.sp,
+            color = MaterialTheme.colorScheme.onSurface
+        ),
+        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+        modifier = modifier
+            .fillMaxWidth()
+            .height(44.dp)
+            .clip(shape)
+            .background(bgColor)
+            .border(1.dp, borderColor, shape)
+            .padding(horizontal = 13.dp),
+        decorationBox = { innerTextField ->
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                if (value.isEmpty()) {
+                    Text(
+                        text = placeholder,
+                        fontSize = 13.5.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                innerTextField()
+            }
+        }
+    )
+}
+
+@Composable
+private fun CompactPickerField(
+    label: String,
+    value: String,
+    isDark: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
+) {
+    val shape = RoundedCornerShape(12.dp)
+    val bgColor = when {
+        !enabled -> MaterialTheme.colorScheme.onSurface.copy(alpha = if (isDark) 0.04f else 0.045f)
+        isDark -> Color.White.copy(alpha = 0.06f)
+        else -> Color.White.copy(alpha = 0.78f)
+    }
+    val borderColor = when {
+        !enabled -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f)
+        isDark -> Color.White.copy(alpha = 0.14f)
+        else -> Color(0xFF0F172A).copy(alpha = 0.12f)
+    }
+    Row(
+        modifier = modifier
+            .height(42.dp)
+            .clip(shape)
+            .background(bgColor)
+            .border(1.dp, borderColor, shape)
+            .let { if (enabled) it.clickable(onClick = onClick) else it }
+            .padding(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (enabled) 0.85f else 0.45f),
+            maxLines = 1,
+            softWrap = false
+        )
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(
+            text = value,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else 0.42f),
+            maxLines = 1,
+            softWrap = false
+        )
+    }
+}
+
+@Composable
+private fun CompactTagGrid(
+    options: List<String>,
+    selected: String,
+    isDark: Boolean,
+    onSelect: (String) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        options.chunked(4).forEach { rowItems ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                rowItems.forEach { option ->
+                    val isSelected = selected == option
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(CircleShape)
+                            .background(
+                                if (isSelected) {
+                                    if (isDark) Color(0xFFF1F5F9) else Color(0xFF0F172A)
+                                } else {
+                                    if (isDark) Color.White.copy(alpha = 0.06f) else Color.White.copy(alpha = 0.82f)
+                                }
+                            )
+                            .let { m ->
+                                if (!isSelected) {
+                                    m.border(
+                                        1.dp,
+                                        if (isDark) Color.White.copy(alpha = 0.12f) else Color(0xFF0F172A).copy(alpha = 0.10f),
+                                        CircleShape
+                                    )
+                                } else m
+                            }
+                            .clickable { onSelect(option) }
+                            .padding(horizontal = 4.dp, vertical = 6.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = option,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                            color = if (isSelected) {
+                                if (isDark) Color(0xFF0F172A) else Color.White
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            }
+                        )
+                    }
+                }
+                repeat(4 - rowItems.size) {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
+            }
         }
     }
 }

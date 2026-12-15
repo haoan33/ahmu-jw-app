@@ -1,12 +1,16 @@
 package com.haoan.ahmujw.domain.schedule
 
 import com.haoan.ahmujw.domain.model.CourseScheduleItem
+import com.haoan.ahmujw.domain.model.CountdownItem
 import com.haoan.ahmujw.domain.model.CustomScheduleItem
 import com.haoan.ahmujw.domain.model.ExamTaskItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDate
 import java.time.LocalDateTime
 
 class WidgetScheduleResolverTest {
@@ -97,5 +101,26 @@ class WidgetScheduleResolverTest {
 
         assertTrue(resolved.isShowingTomorrow)
         assertTrue(resolved.displayAgenda.isEmpty())
+    }
+
+    @Test
+    fun `upcoming exam notice merges user exam countdowns and hides when none exist`() {
+        val today = LocalDate.of(2026, 12, 15)
+        val holiday = CountdownItem(id = 1L, title = "寒假", targetDate = "2027-01-20", tag = "放假")
+        val userExam = CountdownItem(id = 2L, title = "生化", targetDate = "2027-01-13", tag = "考试")
+        val certExam = CountdownItem(id = 3L, title = "英语六级", targetDate = "2026-12-20", tag = "考证")
+        val schoolExam = ExamTaskItem("e1", 1L, "01", "PHARM", "药理学", "2027-01-05", "09:00", "11:00", "A101", 1, "期末", false)
+
+        assertNull(WidgetScheduleResolver.resolveUpcomingExamNotice(emptyList(), listOf(holiday), today))
+
+        val fromUserOnly = WidgetScheduleResolver.resolveUpcomingExamNotice(emptyList(), listOf(holiday, userExam), today)
+        assertNotNull(fromUserOnly)
+        assertEquals("生化", fromUserOnly!!.title)
+        assertEquals(29L, fromUserOnly.daysLeft)
+
+        val nearestMerged = WidgetScheduleResolver.resolveUpcomingExamNotice(listOf(schoolExam), listOf(userExam, certExam), today)
+        assertNotNull(nearestMerged)
+        assertEquals("英语六级", nearestMerged!!.title)
+        assertEquals(5L, nearestMerged.daysLeft)
     }
 }

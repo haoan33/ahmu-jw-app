@@ -22,6 +22,7 @@ import com.haoan.ahmujw.domain.model.WidgetColorScheme
 import com.haoan.ahmujw.domain.model.WidgetStyleConfig
 import com.haoan.ahmujw.domain.schedule.BellScheduleDefaults
 import com.haoan.ahmujw.domain.schedule.ScheduleCalculator
+import com.haoan.ahmujw.domain.schedule.UpcomingExamNotice
 import com.haoan.ahmujw.domain.schedule.WidgetDayScheduleState
 import com.haoan.ahmujw.domain.schedule.WidgetScheduleResolver
 import kotlinx.coroutines.flow.first
@@ -38,8 +39,7 @@ internal data class WidgetSnapshot(
     val customBellPeriods: List<BellPeriod>,
     val currentWeek: Int,
     val showWeekend: Boolean,
-    val upcomingExam: ExamTaskItem?,
-    val upcomingExamDaysLeft: Long?,
+    val upcomingExamNotice: UpcomingExamNotice?,
     val style: WidgetStyleConfig
 )
 
@@ -288,14 +288,11 @@ internal object WidgetDataLoader {
             tomorrowSchedules = tomorrowSchedules
         )
 
-        val upcoming = examDomainList
-            .filter { !it.finished }
-            .mapNotNull { item ->
-                val date = runCatching { LocalDate.parse(item.date.take(10)) }.getOrNull() ?: return@mapNotNull null
-                if (date.isBefore(today)) return@mapNotNull null
-                item to ChronoUnit.DAYS.between(today, date)
-            }
-            .minByOrNull { it.second }
+        val upcomingNotice = WidgetScheduleResolver.resolveUpcomingExamNotice(
+            exams = examDomainList,
+            countdowns = prefs.countdowns,
+            today = today
+        )
 
         return WidgetSnapshot(
             dayState = dayState,
@@ -305,8 +302,7 @@ internal object WidgetDataLoader {
             customBellPeriods = prefs.customBellPeriods,
             currentWeek = currentWeek,
             showWeekend = prefs.showWeekend,
-            upcomingExam = upcoming?.first,
-            upcomingExamDaysLeft = upcoming?.second,
+            upcomingExamNotice = upcomingNotice,
             style = prefs.widgetStyle
         )
     }

@@ -1199,27 +1199,36 @@ fun TodayScreen(
                                             horizontalArrangement = Arrangement.spacedBy(5.dp)
                                         ) {
                                             Text(
-                                                text = "日程",
-                                                fontSize = 9.5.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = scheduleGreen,
-                                                modifier = Modifier
-                                                    .clip(RoundedCornerShape(5.dp))
-                                                    .background(scheduleGreen.copy(alpha = 0.14f))
-                                                    .padding(horizontal = 5.dp, vertical = 1.dp)
-                                            )
-                                            Text(
                                                 text = sc.title,
                                                 fontSize = 14.sp,
                                                 fontWeight = FontWeight.SemiBold,
                                                 color = MaterialTheme.colorScheme.onSurface,
                                                 maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f, fill = false)
                                             )
+                                            Text(
+                                                text = sc.tag.ifBlank { "日程" },
+                                                fontSize = 9.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = scheduleGreen,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(5.dp))
+                                                    .background(scheduleGreen.copy(alpha = 0.14f))
+                                                    .padding(horizontal = 5.dp, vertical = 1.dp)
+                                            )
+                                        }
+                                        val subLine = if (sc.place.isNotBlank()) {
+                                            sc.place
+                                        } else {
+                                            val timePart = if (sc.allDay) "全天" else sc.time.ifBlank { "全天" }
+                                            "${sc.date.take(10)} · $timePart"
                                         }
                                         Spacer(modifier = Modifier.height(1.dp))
                                         Text(
-                                            text = "${sc.tag.ifBlank { "日程" }}${if (sc.place.isNotBlank()) " · ${sc.place}" else ""}",
+                                            text = subLine,
                                             fontSize = 11.5.sp,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             maxLines = 1,

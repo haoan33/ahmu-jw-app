@@ -23,10 +23,12 @@ import androidx.core.content.ContextCompat
 import com.haoan.ahmujw.MainActivity
 import com.haoan.ahmujw.R
 import com.haoan.ahmujw.domain.model.CourseScheduleItem
+import com.haoan.ahmujw.domain.model.CustomScheduleItem
 import com.haoan.ahmujw.domain.model.ExamTaskItem
+import com.haoan.ahmujw.domain.schedule.ActiveLiveReminder
 import com.haoan.ahmujw.domain.schedule.ClassReminderPlan
 import com.haoan.ahmujw.domain.schedule.ClassReminderPolicy
-import com.haoan.ahmujw.domain.schedule.NextOrCurrentCourse
+import com.haoan.ahmujw.domain.schedule.LiveReminderKind
 import java.time.LocalDateTime
 import java.time.ZoneId
 
@@ -60,13 +62,15 @@ object LiveClassNotificationManager {
         courses: List<CourseScheduleItem>,
         enabled: Boolean,
         preClassMinutes: Int = 60,
-        now: LocalDateTime = LocalDateTime.now()
+        now: LocalDateTime = LocalDateTime.now(),
+        customSchedules: List<CustomScheduleItem> = emptyList()
     ): LocalDateTime? = updateFromCoursesWithPlan(
         context = context,
         courses = courses,
         enabled = enabled,
         preClassMinutes = preClassMinutes,
-        now = now
+        now = now,
+        customSchedules = customSchedules
     ).nextWakeUpAt
 
     fun updateFromCoursesWithPlan(
@@ -74,7 +78,8 @@ object LiveClassNotificationManager {
         courses: List<CourseScheduleItem>,
         enabled: Boolean,
         preClassMinutes: Int = 60,
-        now: LocalDateTime = LocalDateTime.now()
+        now: LocalDateTime = LocalDateTime.now(),
+        customSchedules: List<CustomScheduleItem> = emptyList()
     ): ClassReminderPlan {
         if (!enabled) {
             cancelClassReminder(context)
@@ -83,7 +88,8 @@ object LiveClassNotificationManager {
         val plan = ClassReminderPolicy.evaluate(
             courses = courses,
             now = now,
-            preClassWindowMinutes = preClassMinutes.toLong()
+            preClassWindowMinutes = preClassMinutes.toLong(),
+            customSchedules = customSchedules
         )
         val boundaryEpochMs = plan.boundaryTime
             ?.atZone(ZoneId.systemDefault())
@@ -91,7 +97,7 @@ object LiveClassNotificationManager {
             ?.toEpochMilli()
         postReminderInternal(
             context = context,
-            nextOrCurrent = plan.activeReminder,
+            reminder = plan.activeLiveReminder,
             progressPercentOverride = plan.elapsedPercent,
             boundaryEpochMs = boundaryEpochMs
         )
@@ -258,14 +264,14 @@ object LiveClassNotificationManager {
 
     private fun postReminderInternal(
         context: Context,
-        nextOrCurrent: NextOrCurrentCourse?,
+        reminder: ActiveLiveReminder?,
         progressPercentOverride: Int,
         boundaryEpochMs: Long? = null
     ): Notification? {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return null
         ensureChannel(manager)
 
-        if (nextOrCurrent == null) {
+        if (reminder == null) {
             manager.cancel(NOTIFICATION_ID)
             return null
         }
@@ -278,31 +284,40 @@ object LiveClassNotificationManager {
             if (!granted) return null
         }
 
-        val item = nextOrCurrent.course
-        val title = if (nextOrCurrent.isOngoing) {
-            "正在上课 · ${item.courseName}"
-        } else {
-            "即将上课 · ${item.courseName}"
+        val isSchedule = reminder.kind == LiveReminderKind.CUSTOM_SCHEDULE
+        val title = when {
+            isSchedule && reminder.isOngoing -> "日程进行中 · ${reminder.title}"
+            isSchedule -> "即将开始 · ${reminder.title}"
+            reminder.isOngoing -> "正在上课 · ${reminder.title}"
+            else -> "即将上课 · ${reminder.title}"
         }
 
-        val detailLine = buildString {
-            if (item.roomName.isNotBlank()) {
-                append(item.roomName)
-                append(" · ")
-            }
-            append(item.startTime)
-            append("–")
-            append(item.endTime)
-            if (item.teacherNames.isNotEmpty()) {
-                append(" · ")
-                append(item.teacherNames.joinToString("/"))
+        val detailLine = if (isSchedule) {
+            listOfNotNull(
+                reminder.extraLabel.takeIf { it.isNotBlank() },
+                reminder.startTime.takeIf { it.isNotBlank() },
+                reminder.place.takeIf { it.isNotBlank() }
+            ).joinToString(" · ")
+        } else {
+            buildString {
+                if (reminder.place.isNotBlank()) {
+                    append(reminder.place)
+                    append(" · ")
+                }
+                append(reminder.startTime)
+                append("–")
+                append(reminder.endTime)
+                if (reminder.extraLabel.isNotBlank()) {
+                    append(" · ")
+                    append(reminder.extraLabel)
+                }
             }
         }
 
-        val shortText = if (nextOrCurrent.isOngoing) {
-            "余${nextOrCurrent.minutesUntilBoundary}分"
+        val shortText = if (reminder.isOngoing) {
+            "余${reminder.minutesUntilBoundary}分"
         } else {
-            "${nextOrCurrent.minutesUntilBoundary}分后"
+            "${reminder.minutesUntilBoundary}分后"
         }
 
         val contentIntent = PendingIntent.getActivity(
@@ -316,8 +331,9 @@ object LiveClassNotificationManager {
 
         val progressPercent = progressPercentOverride.coerceIn(5, 99)
         val activeColor = when {
-            nextOrCurrent.isOngoing && nextOrCurrent.minutesUntilBoundary <= 10 -> Color.parseColor("#10B981")
-            nextOrCurrent.isOngoing -> Color.parseColor("#2563EB")
+            isSchedule -> Color.parseColor("#10B981")
+            reminder.isOngoing && reminder.minutesUntilBoundary <= 10 -> Color.parseColor("#10B981")
+            reminder.isOngoing -> Color.parseColor("#2563EB")
             else -> Color.parseColor("#38BDF8")
         }
         val trackColor = Color.parseColor("#64748B")

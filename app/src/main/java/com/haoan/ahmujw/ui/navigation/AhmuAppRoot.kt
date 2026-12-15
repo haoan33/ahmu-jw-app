@@ -122,10 +122,11 @@ import com.haoan.ahmujw.ui.screens.GradesScreen
 import com.haoan.ahmujw.ui.screens.MineScreen
 import com.haoan.ahmujw.ui.screens.ScheduleScreen
 import com.haoan.ahmujw.ui.screens.SchoolCalendarScreen
+import com.haoan.ahmujw.ui.screens.SettingsAppearanceScreen
 import com.haoan.ahmujw.ui.screens.SettingsBackgroundScreen
-import com.haoan.ahmujw.ui.screens.SettingsBellsScreen
 import com.haoan.ahmujw.ui.screens.SettingsHomeScreen
 import com.haoan.ahmujw.ui.screens.SettingsNotifWidgetScreen
+import com.haoan.ahmujw.ui.screens.SettingsScheduleScreen
 import com.haoan.ahmujw.ui.screens.StudyPlanScreen
 import com.haoan.ahmujw.ui.screens.TodayScreen
 import com.haoan.ahmujw.ui.state.AhmuAppViewModel
@@ -1125,20 +1126,27 @@ fun AhmuAppRoot(
                                 preferences = preferences,
                                 backdrop = bgBackdrop,
                                 effectiveGlass = effectiveGlass,
+                                onNavigateSub = { nested -> openSub(nested, null, 20f) },
+                                onBack = closeTopSub
+                            )
+                            SubRoute.SETTINGS_SCHEDULE -> SettingsScheduleScreen(
+                                preferences = preferences,
+                                backdrop = bgBackdrop,
+                                effectiveGlass = effectiveGlass,
                                 onToggleWeekend = viewModel::setShowWeekend,
+                                onSetDailyUnits = viewModel::setDailyUnits,
+                                onSetCustomBells = viewModel::setCustomBells,
+                                onBack = closeTopSub
+                            )
+                            SubRoute.SETTINGS_APPEARANCE -> SettingsAppearanceScreen(
+                                preferences = preferences,
+                                backdrop = bgBackdrop,
+                                effectiveGlass = effectiveGlass,
                                 onSetGlassLevel = viewModel::setGlassLevel,
                                 onSetCardGlassBlur = viewModel::setCardGlassBlur,
                                 onSetMenuGlassBlur = viewModel::setMenuGlassBlur,
                                 onSetThemeMode = viewModel::setThemeMode,
-                                onNavigateSub = { nested -> openSub(nested, null, 20f) },
-                                onBack = closeTopSub
-                            )
-                            SubRoute.SETTINGS_BELLS -> SettingsBellsScreen(
-                                preferences = preferences,
-                                backdrop = bgBackdrop,
-                                effectiveGlass = effectiveGlass,
-                                onSetDailyUnits = viewModel::setDailyUnits,
-                                onSetCustomBells = viewModel::setCustomBells,
+                                onNavigateBackground = { openSub(SubRoute.SETTINGS_BG, null, 20f) },
                                 onBack = closeTopSub
                             )
                             SubRoute.SETTINGS_BG -> SettingsBackgroundScreen(

@@ -65,14 +65,14 @@ private fun NextClassWidgetContent(
         else -> palette.blueAccent
     }
     val kindLabel = when (topAgenda?.kind) {
-        WidgetAgendaKind.EXAM -> "考试"
-        WidgetAgendaKind.SCHEDULE -> "日程"
+        WidgetAgendaKind.EXAM -> topAgenda.unitLabel.ifBlank { "考试" }
+        WidgetAgendaKind.SCHEDULE -> topAgenda.unitLabel.ifBlank { "日程" }
         else -> "课程"
     }
 
     val badgeText = when {
         topAgenda == null -> ""
-        dayState.isShowingTomorrow -> if (topAgenda.kind == WidgetAgendaKind.CLASS) "明日" else "明日·$kindLabel"
+        dayState.isShowingTomorrow -> if (topAgenda.kind == WidgetAgendaKind.CLASS) "明日" else kindLabel
         topAgenda.kind == WidgetAgendaKind.CLASS -> topAgenda.statusBadge
         else -> kindLabel
     }
@@ -139,26 +139,6 @@ private fun NextClassWidgetContent(
                 style = TextStyle(color = palette.secondaryText, fontSize = (11.5f * scale).sp)
             )
         } else {
-            if (topAgenda.kind != WidgetAgendaKind.CLASS) {
-                Box(
-                    modifier = GlanceModifier
-                        .background(
-                            if (topAgenda.kind == WidgetAgendaKind.EXAM) palette.examTintBg else palette.scheduleTintBg
-                        )
-                        .cornerRadius(6.dp)
-                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                ) {
-                    Text(
-                        text = "$kindLabel · ${topAgenda.unitLabel}",
-                        style = TextStyle(
-                            color = kindAccent,
-                            fontSize = (10f * scale).sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    )
-                }
-                Spacer(modifier = GlanceModifier.height(4.dp))
-            }
             Text(
                 text = topAgenda.title,
                 maxLines = 2,
@@ -173,24 +153,30 @@ private fun NextClassWidgetContent(
                 text = topAgenda.timeRange,
                 style = TextStyle(color = palette.secondaryText, fontSize = (11f * scale).sp)
             )
-            Spacer(modifier = GlanceModifier.height(2.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = topAgenda.place,
-                    maxLines = 1,
-                    style = TextStyle(
-                        color = palette.primaryText,
-                        fontSize = (12f * scale).sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                )
-                if (style.showTeacher && topAgenda.teacher.isNotEmpty()) {
-                    Spacer(modifier = GlanceModifier.width(4.dp))
-                    Text(
-                        text = "· ${topAgenda.teacher}",
-                        maxLines = 1,
-                        style = TextStyle(color = palette.secondaryText, fontSize = (11f * scale).sp)
-                    )
+            if (topAgenda.place.isNotBlank() || (style.showTeacher && topAgenda.teacher.isNotEmpty())) {
+                Spacer(modifier = GlanceModifier.height(2.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (topAgenda.place.isNotBlank()) {
+                        Text(
+                            text = topAgenda.place,
+                            maxLines = 1,
+                            style = TextStyle(
+                                color = palette.primaryText,
+                                fontSize = (12f * scale).sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        )
+                    }
+                    if (style.showTeacher && topAgenda.teacher.isNotEmpty()) {
+                        if (topAgenda.place.isNotBlank()) {
+                            Spacer(modifier = GlanceModifier.width(4.dp))
+                        }
+                        Text(
+                            text = if (topAgenda.place.isNotBlank()) "· ${topAgenda.teacher}" else topAgenda.teacher,
+                            maxLines = 1,
+                            style = TextStyle(color = palette.secondaryText, fontSize = (11f * scale).sp)
+                        )
+                    }
                 }
             }
         }

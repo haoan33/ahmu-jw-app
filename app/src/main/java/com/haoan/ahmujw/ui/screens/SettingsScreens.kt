@@ -35,7 +35,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -86,6 +85,7 @@ import com.haoan.ahmujw.ui.components.SheetHighlightPill
 import com.haoan.ahmujw.ui.components.SheetPrimaryActionButton
 import com.haoan.ahmujw.ui.components.isDarkPalette
 import com.haoan.ahmujw.ui.components.kyant.LiquidSlider
+import com.haoan.ahmujw.ui.components.kyant.LiquidToggle
 import com.haoan.ahmujw.ui.components.softBoxShadow
 import com.haoan.ahmujw.ui.components.softCardSurface
 import com.haoan.ahmujw.ui.notification.LiveNotificationDiagnostic
@@ -104,16 +104,23 @@ fun SettingsHomeScreen(
     preferences: AppPreferences,
     backdrop: LayerBackdrop?,
     effectiveGlass: GlassLevel,
-    onToggleWeekend: (Boolean) -> Unit,
-    onSetGlassLevel: (GlassLevel) -> Unit,
-    onSetCardGlassBlur: (Float) -> Unit,
-    onSetMenuGlassBlur: (Float) -> Unit,
-    onSetThemeMode: (ThemeMode) -> Unit,
     onNavigateSub: (SubRoute) -> Unit,
     onBack: () -> Unit
 ) {
     val isDark = isDarkPalette(preferences.themeMode)
     val metrics = LocalAhmuWindowMetrics.current
+    val scheduleSummary = "${if (preferences.showWeekend) "含周末" else "仅工作日"} · ${preferences.dailyUnits}节"
+    val themeSummary = when (preferences.themeMode) {
+        ThemeMode.SYSTEM -> "跟随系统"
+        ThemeMode.LIGHT -> "浅色"
+        ThemeMode.DARK -> "深色"
+    }
+    val glassSummary = when (preferences.glassLevel) {
+        GlassLevel.FULL -> "玻璃全开"
+        GlassLevel.MEDIUM -> "玻璃适中"
+        GlassLevel.OFF -> "玻璃关闭"
+    }
+
     SubpageScaffold(
         title = "设置",
         preferences = preferences,
@@ -121,201 +128,221 @@ fun SettingsHomeScreen(
         onBack = onBack
     ) { topInset ->
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .then(if (metrics.isLandscape) Modifier.widthIn(max = 680.dp) else Modifier),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topInset + 4.dp, bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            // Weekend toggle row
-            item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .softCardSurface(cornerRadius = 18.dp, isDark = isDark)
-                        .padding(horizontal = 14.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "显示周末课表",
-                        fontSize = 14.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Switch(
-                        checked = preferences.showWeekend,
-                        onCheckedChange = onToggleWeekend
-                    )
-                }
-            }
-
-            item {
-                SettingNavRow(
-                    title = "作息与每日节数",
-                    valueText = "${preferences.dailyUnits} 节制",
-                    isDark = isDark,
-                    onClick = { onNavigateSub(SubRoute.SETTINGS_BELLS) }
-                )
-            }
-
-            item {
-                SettingNavRow(
-                    title = "背景设置",
-                    valueText = if (preferences.useCustomBg && preferences.customBgUri.isNotBlank()) "自定义图片" else "默认晴空",
-                    isDark = isDark,
-                    onClick = { onNavigateSub(SubRoute.SETTINGS_BG) }
-                )
-            }
-
-            // Glass Level row
-            item {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .softCardSurface(cornerRadius = 18.dp, isDark = isDark)
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = "液态玻璃",
-                        fontSize = 14.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(
-                            GlassLevel.FULL to "全开",
-                            GlassLevel.MEDIUM to "适中",
-                            GlassLevel.OFF to "关闭"
-                        ).forEach { (level, label) ->
-                            FilterPillChip(
-                                label = label,
-                                selected = preferences.glassLevel == level,
-                                onClick = { onSetGlassLevel(level) }
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Categorized blur strength: Type 5 (main cards) & Type 4 (menus/filters). Type 1 buttons are fixed 0 blur.
-            item {
-                val blurBackdrop = rememberLayerBackdrop()
-                val isLightTheme = !isDark
-                val cardShape = RoundedCornerShape(18.dp)
-                val borderCol = if (isDark) Color.White.copy(alpha = 0.07f) else Color(0xFF0F172A).copy(alpha = 0.06f)
-                val shadowCol = if (isDark) Color.Black.copy(alpha = 0.32f) else Color(0xFF0F172A).copy(alpha = 0.055f)
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .softBoxShadow(cardShape, if (isDark) 18.dp else 14.dp, offsetY = if (isDark) 5.dp else 3.dp, color = shadowCol)
-                        .clip(cardShape)
-                        .border(1.dp, borderCol, cardShape)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .matchParentSize()
-                            .background(MaterialTheme.colorScheme.surface)
-                            .layerBackdrop(blurBackdrop)
-                    )
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(if (metrics.isLandscape) Modifier.widthIn(max = 680.dp) else Modifier),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topInset + 4.dp, bottom = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                item {
                     Column(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .softCardSurface(cornerRadius = 18.dp, isDark = isDark)
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = "主内容卡片模糊",
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Text(
-                                text = if (preferences.cardGlassBlur < 0.03f) "全透" else "${(preferences.cardGlassBlur * 100).toInt()}%",
-                                fontSize = 12.5.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        LiquidSlider(
-                            value = { preferences.cardGlassBlur },
-                            onValueChange = onSetCardGlassBlur,
-                            valueRange = 0f..1f,
-                            visibilityThreshold = 0.005f,
-                            backdrop = blurBackdrop,
-                            isLightTheme = isLightTheme
+                        SettingGroupRow(
+                            title = "课表",
+                            valueText = scheduleSummary,
+                            onClick = { onNavigateSub(SubRoute.SETTINGS_SCHEDULE) }
                         )
-
-                        Spacer(modifier = Modifier.height(2.dp))
-
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = "菜单与筛选模糊",
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Text(
-                                text = if (preferences.menuGlassBlur < 0.03f) "全透" else "${(preferences.menuGlassBlur * 100).toInt()}%",
-                                fontSize = 12.5.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        LiquidSlider(
-                            value = { preferences.menuGlassBlur },
-                            onValueChange = onSetMenuGlassBlur,
-                            valueRange = 0f..1f,
-                            visibilityThreshold = 0.005f,
-                            backdrop = blurBackdrop,
-                            isLightTheme = isLightTheme
+                        HorizontalDivider(
+                            thickness = 0.5.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                            modifier = Modifier.padding(horizontal = 14.dp)
+                        )
+                        SettingGroupRow(
+                            title = "外观",
+                            valueText = "$themeSummary · $glassSummary",
+                            onClick = { onNavigateSub(SubRoute.SETTINGS_APPEARANCE) }
+                        )
+                        HorizontalDivider(
+                            thickness = 0.5.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                            modifier = Modifier.padding(horizontal = 14.dp)
+                        )
+                        SettingGroupRow(
+                            title = "通知与小组件",
+                            valueText = "提醒 · 小组件",
+                            onClick = { onNavigateSub(SubRoute.SETTINGS_NOTIF_WIDGET) }
                         )
                     }
                 }
-            }
-
-            // Theme Mode row
-            item {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .softCardSurface(cornerRadius = 18.dp, isDark = isDark)
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = "深色模式",
-                        fontSize = 14.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(
-                            ThemeMode.SYSTEM to "跟随系统",
-                            ThemeMode.LIGHT to "浅色",
-                            ThemeMode.DARK to "深色"
-                        ).forEach { (mode, label) ->
-                            FilterPillChip(
-                                label = label,
-                                selected = preferences.themeMode == mode,
-                                onClick = { onSetThemeMode(mode) }
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Notification & Desktop Widget Settings
-            item {
-                SettingNavRow(
-                    title = "通知与小组件",
-                    valueText = "提醒开关 · 样式定制",
-                    isDark = isDark,
-                    onClick = { onNavigateSub(SubRoute.SETTINGS_NOTIF_WIDGET) }
-                )
             }
         }
+    }
+}
+
+@Composable
+fun SettingsAppearanceScreen(
+    preferences: AppPreferences,
+    backdrop: LayerBackdrop?,
+    effectiveGlass: GlassLevel,
+    onSetGlassLevel: (GlassLevel) -> Unit,
+    onSetCardGlassBlur: (Float) -> Unit,
+    onSetMenuGlassBlur: (Float) -> Unit,
+    onSetThemeMode: (ThemeMode) -> Unit,
+    onNavigateBackground: () -> Unit,
+    onBack: () -> Unit
+) {
+    val isDark = isDarkPalette(preferences.themeMode)
+    val metrics = LocalAhmuWindowMetrics.current
+
+    SubpageScaffold(
+        title = "外观",
+        preferences = preferences,
+        effectiveGlass = effectiveGlass,
+        onBack = onBack
+    ) { topInset ->
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(if (metrics.isLandscape) Modifier.widthIn(max = 680.dp) else Modifier),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topInset + 4.dp, bottom = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                item {
+                    SettingNavRow(
+                        title = "背景设置",
+                        valueText = if (preferences.useCustomBg && preferences.customBgUri.isNotBlank()) "自定义图片" else "默认晴空",
+                        isDark = isDark,
+                        onClick = onNavigateBackground
+                    )
+                }
+
+                item {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .softCardSurface(cornerRadius = 18.dp, isDark = isDark)
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Text(
+                                text = "深色模式",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf(
+                                    ThemeMode.SYSTEM to "跟随系统",
+                                    ThemeMode.LIGHT to "浅色",
+                                    ThemeMode.DARK to "深色"
+                                ).forEach { (mode, label) ->
+                                    FilterPillChip(
+                                        label = label,
+                                        selected = preferences.themeMode == mode,
+                                        onClick = { onSetThemeMode(mode) }
+                                    )
+                                }
+                            }
+                        }
+
+                        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+
+                        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Text(
+                                text = "液态玻璃",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf(
+                                    GlassLevel.FULL to "全开",
+                                    GlassLevel.MEDIUM to "适中",
+                                    GlassLevel.OFF to "关闭"
+                                ).forEach { (level, label) ->
+                                    FilterPillChip(
+                                        label = label,
+                                        selected = preferences.glassLevel == level,
+                                        onClick = { onSetGlassLevel(level) }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                item {
+                    val blurBackdrop = rememberLayerBackdrop()
+                    val isLightTheme = !isDark
+                    val cardShape = RoundedCornerShape(18.dp)
+                    val borderCol = if (isDark) Color.White.copy(alpha = 0.07f) else Color(0xFF0F172A).copy(alpha = 0.06f)
+                    val shadowCol = if (isDark) Color.Black.copy(alpha = 0.32f) else Color(0xFF0F172A).copy(alpha = 0.055f)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .softBoxShadow(cardShape, if (isDark) 18.dp else 14.dp, offsetY = if (isDark) 5.dp else 3.dp, color = shadowCol)
+                            .clip(cardShape)
+                            .border(1.dp, borderCol, cardShape)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .background(MaterialTheme.colorScheme.surface)
+                                .layerBackdrop(blurBackdrop)
+                        )
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = "主内容卡片模糊",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    text = if (preferences.cardGlassBlur < 0.03f) "全透" else "${(preferences.cardGlassBlur * 100).toInt()}%",
+                                    fontSize = 12.5.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            LiquidSlider(
+                                value = { preferences.cardGlassBlur },
+                                onValueChange = onSetCardGlassBlur,
+                                valueRange = 0f..1f,
+                                visibilityThreshold = 0.005f,
+                                backdrop = blurBackdrop,
+                                isLightTheme = isLightTheme
+                            )
+
+                            Spacer(modifier = Modifier.height(2.dp))
+
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = "菜单与筛选模糊",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    text = if (preferences.menuGlassBlur < 0.03f) "全透" else "${(preferences.menuGlassBlur * 100).toInt()}%",
+                                    fontSize = 12.5.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            LiquidSlider(
+                                value = { preferences.menuGlassBlur },
+                                onValueChange = onSetMenuGlassBlur,
+                                valueRange = 0f..1f,
+                                visibilityThreshold = 0.005f,
+                                backdrop = blurBackdrop,
+                                isLightTheme = isLightTheme
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -469,14 +496,12 @@ fun SettingsNotifWidgetScreen(
         }
     }
 
-    val upcomingExam = remember(examTasks, today) {
-        examTasks
-            .filter { !it.finished }
-            .mapNotNull { ex ->
-                val d = runCatching { LocalDate.parse(ex.date.take(10)) }.getOrNull() ?: return@mapNotNull null
-                if (d.isBefore(today)) null else ex to ChronoUnit.DAYS.between(today, d)
-            }
-            .minByOrNull { it.second }
+    val upcomingExamNotice = remember(examTasks, preferences.countdowns, today) {
+        WidgetScheduleResolver.resolveUpcomingExamNotice(
+            exams = examTasks,
+            countdowns = preferences.countdowns,
+            today = today
+        )
     }
 
     SubpageScaffold(
@@ -495,140 +520,142 @@ fun SettingsNotifWidgetScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .softCardSurface(cornerRadius = 20.dp, isDark = isDark)
-                        .padding(horizontal = 14.dp, vertical = 14.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                        .softCardSurface(cornerRadius = 18.dp, isDark = isDark)
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
                         text = "通知提醒",
-                        fontSize = 15.sp,
+                        fontSize = 14.5.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
 
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(40.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "上课实况提醒",
-                                fontSize = 14.5.sp,
+                                text = "上课与日程实况提醒",
+                                fontSize = 14.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
-                            val permHint = when {
-                                !diag.hasNotificationPermission -> "开启后需要授权通知权限"
-                                diag.canPostPromoted == false -> "通知已允许，可进一步开启实况胶囊显示"
-                                else -> "开课前与上课时在胶囊和通知栏显示倒计时"
+                            val permWarn = when {
+                                !diag.hasNotificationPermission -> "需开启通知权限"
+                                diag.canPostPromoted == false -> "可进一步开启实况胶囊"
+                                else -> null
                             }
-                            Text(
-                                text = permHint,
-                                fontSize = 11.5.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            if (permWarn != null) {
+                                Text(
+                                    text = permWarn,
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
                         }
                         Spacer(modifier = Modifier.width(8.dp))
-                        Switch(
-                            checked = preferences.liveClassReminderEnabled,
-                            onCheckedChange = { checked ->
+                        LiquidToggle(
+                            selected = { preferences.liveClassReminderEnabled },
+                            onSelect = { checked ->
                                 onSetLiveClassEnabled(checked)
                                 diag = onInspectDiagnostic()
                                 if (checked && (!diag.hasNotificationPermission || diag.canPostPromoted == false)) {
                                     guideSheetType = PermissionGuideType.LIVE_CLASS
                                 }
-                            }
+                            },
+                            isLightTheme = !isDark
                         )
                     }
 
                     if (preferences.liveClassReminderEnabled) {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
                             Text(
-                                text = "提前多久开始提醒",
-                                fontSize = 12.sp,
+                                text = "提前",
+                                fontSize = 12.5.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                listOf(30, 45, 60, 90).forEach { mins ->
-                                    FilterPillChip(
-                                        label = "${mins}分钟",
-                                        selected = preferences.preClassReminderMinutes == mins,
-                                        onClick = { onSetPreClassMinutes(mins) }
-                                    )
-                                }
+                            listOf(30, 45, 60, 90).forEach { mins ->
+                                FilterPillChip(
+                                    label = "${mins}分",
+                                    selected = preferences.preClassReminderMinutes == mins,
+                                    onClick = { onSetPreClassMinutes(mins) },
+                                    modifier = Modifier.weight(1f)
+                                )
                             }
                         }
                     }
 
-                    HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
 
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(40.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "离后台定时唤醒",
-                                fontSize = 14.5.sp,
+                                text = "离后台准点唤醒",
+                                fontSize = 14.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
-                            val wakeHint = if (diag.canScheduleExactAlarms && diag.isIgnoringBatteryOptimizations) {
-                                "系统已放行，软件滑掉后也能准时更新提醒"
-                            } else {
-                                "软件不在后台运行也能按时发出提醒和刷新小组件"
+                            if (!diag.canScheduleExactAlarms || !diag.isIgnoringBatteryOptimizations) {
+                                Text(
+                                    text = "建议放行后台省电与自启动",
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
-                            Text(
-                                text = wakeHint,
-                                fontSize = 11.5.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
                         }
                         Spacer(modifier = Modifier.width(8.dp))
-                        Switch(
-                            checked = preferences.backgroundReminderWakeEnabled,
-                            onCheckedChange = { checked ->
+                        LiquidToggle(
+                            selected = { preferences.backgroundReminderWakeEnabled },
+                            onSelect = { checked ->
                                 onSetBackgroundWakeEnabled(checked)
                                 diag = onInspectDiagnostic()
                                 if (checked && (!diag.canScheduleExactAlarms || !diag.isIgnoringBatteryOptimizations)) {
                                     guideSheetType = PermissionGuideType.BACKGROUND_WAKE
                                 }
-                            }
+                            },
+                            isLightTheme = !isDark
                         )
                     }
 
-                    HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
 
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(40.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "近期考试提醒",
-                                fontSize = 14.5.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = "考前 3 天内在通知栏温馨提示考试时间与考场",
-                                fontSize = 11.5.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                        Text(
+                            text = "近期考试提醒",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f)
+                        )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Switch(
-                            checked = preferences.examReminderEnabled,
-                            onCheckedChange = { checked ->
+                        LiquidToggle(
+                            selected = { preferences.examReminderEnabled },
+                            onSelect = { checked ->
                                 onSetExamReminderEnabled(checked)
                                 diag = onInspectDiagnostic()
                                 if (checked && !diag.hasNotificationPermission) {
                                     guideSheetType = PermissionGuideType.EXAM_REMINDER
                                 }
-                            }
+                            },
+                            isLightTheme = !isDark
                         )
                     }
                 }
@@ -790,7 +817,7 @@ fun SettingsNotifWidgetScreen(
                             dayState = previewAgenda,
                             semesterCourses = semesterCourses,
                             customSchedules = preferences.customSchedules,
-                            upcomingExam = upcomingExam,
+                            upcomingExamNotice = upcomingExamNotice,
                             showWeekend = preferences.showWeekend
                         )
                     }
@@ -892,20 +919,32 @@ fun SettingsNotifWidgetScreen(
                         }
                     }
 
-                    HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
 
-                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(40.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Text("显示授课老师", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
-                        Switch(
-                            checked = style.showTeacher,
-                            onCheckedChange = { onSaveWidgetStyle(style.copy(showTeacher = it)) }
+                        LiquidToggle(
+                            selected = { style.showTeacher },
+                            onSelect = { onSaveWidgetStyle(style.copy(showTeacher = it)) },
+                            isLightTheme = !isDark
                         )
                     }
-                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(40.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Text("4×2 底部显示近期考试", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
-                        Switch(
-                            checked = style.showExamFooter,
-                            onCheckedChange = { onSaveWidgetStyle(style.copy(showExamFooter = it)) }
+                        LiquidToggle(
+                            selected = { style.showExamFooter },
+                            onSelect = { onSaveWidgetStyle(style.copy(showExamFooter = it)) },
+                            isLightTheme = !isDark
                         )
                     }
                 }
@@ -1234,7 +1273,7 @@ private fun WidgetLivePreviewCard(
     dayState: com.haoan.ahmujw.domain.schedule.WidgetDayScheduleState,
     semesterCourses: List<CourseScheduleItem>,
     customSchedules: List<CustomScheduleItem>,
-    upcomingExam: Pair<ExamTaskItem, Long>?,
+    upcomingExamNotice: com.haoan.ahmujw.domain.schedule.UpcomingExamNotice?,
     showWeekend: Boolean
 ) {
     val widgetDark = when (style.themeMode) {
@@ -1299,7 +1338,7 @@ private fun WidgetLivePreviewCard(
                     )
                     if (top != null) {
                         Text(
-                            text = if (top.kind == WidgetAgendaKind.SCHEDULE) "日程" else if (top.kind == WidgetAgendaKind.EXAM) "考试" else top.statusBadge,
+                            text = if (top.kind == WidgetAgendaKind.CLASS) top.statusBadge else top.unitLabel.ifBlank { top.statusBadge },
                             fontSize = (11f * scale).sp,
                             fontWeight = FontWeight.Bold,
                             color = when (top.kind) {
@@ -1321,8 +1360,16 @@ private fun WidgetLivePreviewCard(
                         Text(top.title, fontSize = (14.5f * scale).sp, fontWeight = FontWeight.Bold, color = primaryText, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(top.timeRange, fontSize = (11f * scale).sp, color = secondaryText)
-                        val teacherStr = if (style.showTeacher && top.teacher.isNotEmpty()) " · ${top.teacher}" else ""
-                        Text("${top.place}$teacherStr", fontSize = (11.5f * scale).sp, color = primaryText, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        val detailLine = buildString {
+                            if (top.place.isNotBlank()) append(top.place)
+                            if (style.showTeacher && top.teacher.isNotEmpty()) {
+                                if (isNotEmpty()) append(" · ")
+                                append(top.teacher)
+                            }
+                        }
+                        if (detailLine.isNotEmpty()) {
+                            Text(detailLine, fontSize = (11.5f * scale).sp, color = primaryText, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
                 }
                 Text(
@@ -1334,6 +1381,8 @@ private fun WidgetLivePreviewCard(
         }
         WidgetPreviewSize.SIZE_4X2 -> {
             val hasSch = dayState.displayAgenda.any { it.kind == WidgetAgendaKind.SCHEDULE }
+            val useTwoColumns = dayState.displayAgenda.size > 2
+            val previewItems = if (useTwoColumns) dayState.displayAgenda.take(4) else dayState.displayAgenda.take(2)
             Column(
                 modifier = Modifier
                     .widthIn(max = 360.dp)
@@ -1341,8 +1390,8 @@ private fun WidgetLivePreviewCard(
                     .clip(shape)
                     .background(cardBg)
                     .border(1.dp, borderCol, shape)
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                    .padding(horizontal = 13.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
                 Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -1360,15 +1409,88 @@ private fun WidgetLivePreviewCard(
                     Text("${dayState.displayAgenda.size} 项", fontSize = (11f * scale).sp, color = secondaryText)
                 }
 
-                if (dayState.displayAgenda.isEmpty()) {
+                if (previewItems.isEmpty()) {
                     Text(
                         text = if (dayState.isShowingTomorrow) "明日没有安排课程与日程，好好休息一下" else "今天没有安排课程与日程，好好休息一下",
                         fontSize = (12f * scale).sp,
                         color = secondaryText,
                         modifier = Modifier.padding(vertical = 12.dp)
                     )
+                } else if (useTwoColumns) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        previewItems.chunked(2).forEach { pair ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                pair.forEach { item ->
+                                    val barColor = when (item.kind) {
+                                        WidgetAgendaKind.EXAM -> examAccent
+                                        WidgetAgendaKind.SCHEDULE -> scheduleAccent
+                                        WidgetAgendaKind.CLASS -> when (style.colorScheme) {
+                                            WidgetColorScheme.MINIMAL -> Color(0xFF64748B)
+                                            WidgetColorScheme.SOFT_BLUE -> blueAccent
+                                            WidgetColorScheme.COLORFUL -> listOf(Color(0xFF2563EB), Color(0xFF8B5CF6), Color(0xFFD97706))[kotlin.math.abs(item.title.hashCode()) % 3]
+                                        }
+                                    }
+                                    val itemRowBg = when (item.kind) {
+                                        WidgetAgendaKind.EXAM -> examAccent.copy(alpha = 0.14f)
+                                        WidgetAgendaKind.SCHEDULE -> scheduleAccent.copy(alpha = 0.14f)
+                                        WidgetAgendaKind.CLASS -> rowBg
+                                    }
+                                    Row(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(9.dp))
+                                            .background(itemRowBg)
+                                            .padding(horizontal = 7.dp, vertical = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .width(3.dp)
+                                                .height(22.dp)
+                                                .clip(CircleShape)
+                                                .background(barColor)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = item.title,
+                                                fontSize = (11.5f * scale).sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = primaryText,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            val compactMeta = buildString {
+                                                append(item.timeRange.substringBefore("–"))
+                                                val sec = item.place.ifBlank {
+                                                    if (item.kind == WidgetAgendaKind.SCHEDULE) item.statusBadge else ""
+                                                }
+                                                if (sec.isNotBlank()) {
+                                                    append(" · ")
+                                                    append(sec)
+                                                }
+                                            }
+                                            Text(
+                                                text = compactMeta,
+                                                fontSize = (9.5f * scale).sp,
+                                                color = secondaryText,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                }
+                                if (pair.size == 1) {
+                                    Spacer(modifier = Modifier.weight(1f))
+                                }
+                            }
+                        }
+                    }
                 } else {
-                    dayState.displayAgenda.take(3).forEach { item ->
+                    previewItems.forEach { item ->
                         val barColor = when (item.kind) {
                             WidgetAgendaKind.EXAM -> examAccent
                             WidgetAgendaKind.SCHEDULE -> scheduleAccent
@@ -1382,11 +1504,6 @@ private fun WidgetLivePreviewCard(
                             WidgetAgendaKind.EXAM -> examAccent.copy(alpha = 0.14f)
                             WidgetAgendaKind.SCHEDULE -> scheduleAccent.copy(alpha = 0.14f)
                             WidgetAgendaKind.CLASS -> rowBg
-                        }
-                        val kindPrefix = when (item.kind) {
-                            WidgetAgendaKind.EXAM -> "[考试] "
-                            WidgetAgendaKind.SCHEDULE -> "[日程] "
-                            WidgetAgendaKind.CLASS -> ""
                         }
                         Row(
                             modifier = Modifier
@@ -1406,16 +1523,26 @@ private fun WidgetLivePreviewCard(
                             Spacer(modifier = Modifier.width(8.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "$kindPrefix${item.title}",
+                                    text = item.title,
                                     fontSize = (12f * scale).sp,
                                     fontWeight = FontWeight.Bold,
                                     color = primaryText,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
-                                val teacherStr = if (style.showTeacher && item.teacher.isNotEmpty()) " · ${item.teacher}" else ""
+                                val detailLine = buildString {
+                                    append(item.timeRange)
+                                    if (item.place.isNotBlank()) {
+                                        append(" · ")
+                                        append(item.place)
+                                    }
+                                    if (style.showTeacher && item.teacher.isNotEmpty()) {
+                                        append(" · ")
+                                        append(item.teacher)
+                                    }
+                                }
                                 Text(
-                                    text = "${item.timeRange} · ${item.place}$teacherStr",
+                                    text = detailLine,
                                     fontSize = (10f * scale).sp,
                                     color = secondaryText,
                                     maxLines = 1,
@@ -1432,16 +1559,17 @@ private fun WidgetLivePreviewCard(
                     }
                 }
 
-                if (style.showExamFooter) {
-                    val footer = upcomingExam?.let { (ex, d) ->
-                        val daysStr = if (d == 0L) "今天" else "${d}天后"
-                        "近期考试：${ex.courseName} · $daysStr"
-                    } ?: "近期暂无待考安排"
+                if (style.showExamFooter && upcomingExamNotice != null) {
+                    val daysStr = when (upcomingExamNotice.daysLeft) {
+                        0L -> "今天"
+                        1L -> "明天"
+                        else -> "${upcomingExamNotice.daysLeft}天后"
+                    }
                     Text(
-                        text = footer,
+                        text = "近期考试：${upcomingExamNotice.title} · $daysStr",
                         fontSize = (11f * scale).sp,
                         fontWeight = FontWeight.Medium,
-                        color = if (upcomingExam != null) Color(0xFFD97706) else secondaryText,
+                        color = Color(0xFFD97706),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -1592,6 +1720,43 @@ private fun SettingsQuickLinkRow(
 }
 
 @Composable
+private fun SettingGroupRow(
+    title: String,
+    valueText: String,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(50.dp)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = title,
+            fontSize = 14.5.sp,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f)
+        )
+        if (valueText.isNotBlank()) {
+            Text(
+                text = valueText,
+                fontSize = 12.5.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+        }
+        Icon(
+            imageVector = AhmuIcons.ChevronRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
 private fun SettingNavRow(
     title: String,
     valueText: String,
@@ -1601,9 +1766,10 @@ private fun SettingNavRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .height(50.dp)
             .softCardSurface(cornerRadius = 18.dp, isDark = isDark)
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 11.dp),
+            .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
@@ -1628,16 +1794,18 @@ private fun SettingNavRow(
 }
 
 @Composable
-fun SettingsBellsScreen(
+fun SettingsScheduleScreen(
     preferences: AppPreferences,
     backdrop: LayerBackdrop?,
     effectiveGlass: GlassLevel,
+    onToggleWeekend: (Boolean) -> Unit,
     onSetDailyUnits: (Int) -> Unit,
     onSetCustomBells: (List<BellPeriod>) -> Unit,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
     val isDark = isDarkPalette(preferences.themeMode)
+    val metrics = LocalAhmuWindowMetrics.current
     val resolved = BellScheduleDefaults.resolvePeriods(preferences.customBellPeriods) +
         listOf(BellPeriod(14, "23:10", "23:50"))
     val activePeriods = resolved.take(preferences.dailyUnits.coerceIn(10, 14))
@@ -1652,107 +1820,158 @@ fun SettingsBellsScreen(
     }
 
     SubpageScaffold(
-        title = "作息与每日节数",
+        title = "课表",
         preferences = preferences,
         effectiveGlass = effectiveGlass,
         onBack = onBack
     ) { topInset ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topInset + 6.dp, bottom = 36.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .softCardSurface(cornerRadius = 22.dp, isDark = isDark)
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "每日课程节数",
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(if (metrics.isLandscape) Modifier.widthIn(max = 680.dp) else Modifier),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topInset + 4.dp, bottom = 36.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                item {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .softCardSurface(cornerRadius = 18.dp, isDark = isDark)
                     ) {
-                        FilterPillChip(
-                            label = "－",
-                            selected = false,
-                            onClick = { onSetDailyUnits((preferences.dailyUnits - 1).coerceIn(10, 14)) }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .padding(horizontal = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "显示周末课表",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f)
+                            )
+                            LiquidToggle(
+                                selected = { preferences.showWeekend },
+                                onSelect = onToggleWeekend,
+                                isLightTheme = !isDark
+                            )
+                        }
+                        HorizontalDivider(
+                            thickness = 0.5.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                            modifier = Modifier.padding(horizontal = 14.dp)
                         )
-                        Text(
-                            text = "${preferences.dailyUnits}",
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        FilterPillChip(
-                            label = "＋",
-                            selected = false,
-                            onClick = { onSetDailyUnits((preferences.dailyUnits + 1).coerceIn(10, 14)) }
-                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .padding(horizontal = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "每日节数",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                FilterPillChip(
+                                    label = "－",
+                                    selected = false,
+                                    onClick = { onSetDailyUnits((preferences.dailyUnits - 1).coerceIn(10, 14)) }
+                                )
+                                Text(
+                                    text = "${preferences.dailyUnits}",
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                FilterPillChip(
+                                    label = "＋",
+                                    selected = false,
+                                    onClick = { onSetDailyUnits((preferences.dailyUnits + 1).coerceIn(10, 14)) }
+                                )
+                            }
+                        }
                     }
                 }
-            }
 
-            items(activePeriods, key = { it.unit }) { period ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .softCardSurface(cornerRadius = 16.dp, isDark = isDark)
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "第 ${period.unit} 节",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.weight(1f)
-                    )
-                    FilterPillChip(
-                        label = period.startTime,
-                        selected = false,
-                        onClick = {
-                            openTimePicker(period.startTime) { newStart ->
-                                val next = activePeriods.map {
-                                    if (it.unit == period.unit) it.copy(startTime = newStart) else it
-                                }
-                                onSetCustomBells(next)
-                            }
-                        }
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("–", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(modifier = Modifier.width(6.dp))
-                    FilterPillChip(
-                        label = period.endTime,
-                        selected = false,
-                        onClick = {
-                            openTimePicker(period.endTime) { newEnd ->
-                                val next = activePeriods.map {
-                                    if (it.unit == period.unit) it.copy(endTime = newEnd) else it
-                                }
-                                onSetCustomBells(next)
-                            }
-                        }
-                    )
-                }
-            }
-
-            if (preferences.customBellPeriods.isNotEmpty()) {
                 item {
-                    OutlinedButton(
-                        onClick = { onSetCustomBells(emptyList()) },
-                        modifier = Modifier.fillMaxWidth()
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .softCardSurface(cornerRadius = 18.dp, isDark = isDark)
                     ) {
-                        Text("恢复默认作息时间")
+                        activePeriods.forEachIndexed { idx, period ->
+                            if (idx > 0) {
+                                HorizontalDivider(
+                                    thickness = 0.5.dp,
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                                    modifier = Modifier.padding(horizontal = 14.dp)
+                                )
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(44.dp)
+                                    .padding(horizontal = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "第 ${period.unit} 节",
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                FilterPillChip(
+                                    label = period.startTime,
+                                    selected = false,
+                                    onClick = {
+                                        openTimePicker(period.startTime) { newStart ->
+                                            val next = activePeriods.map {
+                                                if (it.unit == period.unit) it.copy(startTime = newStart) else it
+                                            }
+                                            onSetCustomBells(next)
+                                        }
+                                    }
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("–", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Spacer(modifier = Modifier.width(6.dp))
+                                FilterPillChip(
+                                    label = period.endTime,
+                                    selected = false,
+                                    onClick = {
+                                        openTimePicker(period.endTime) { newEnd ->
+                                            val next = activePeriods.map {
+                                                if (it.unit == period.unit) it.copy(endTime = newEnd) else it
+                                            }
+                                            onSetCustomBells(next)
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (preferences.customBellPeriods.isNotEmpty()) {
+                    item {
+                        OutlinedButton(
+                            onClick = { onSetCustomBells(emptyList()) },
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("恢复默认作息")
+                        }
                     }
                 }
             }
@@ -2052,10 +2271,18 @@ fun SettingsBackgroundScreen(
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
-                        pagesList.forEach { (key, label) ->
+                        pagesList.forEachIndexed { idx, (key, label) ->
+                            if (idx > 0) {
+                                HorizontalDivider(
+                                    thickness = 0.5.dp,
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                                )
+                            }
                             val enabled = key in preferences.bgEnabledPages
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(44.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
@@ -2064,9 +2291,9 @@ fun SettingsBackgroundScreen(
                                     color = MaterialTheme.colorScheme.onSurface,
                                     modifier = Modifier.weight(1f)
                                 )
-                                Switch(
-                                    checked = enabled,
-                                    onCheckedChange = { checked ->
+                                LiquidToggle(
+                                    selected = { enabled },
+                                    onSelect = { checked ->
                                         val updated = if (checked) {
                                             preferences.bgEnabledPages + key
                                         } else {
@@ -2078,7 +2305,8 @@ fun SettingsBackgroundScreen(
                                             preferences.bgOpacity,
                                             updated
                                         )
-                                    }
+                                    },
+                                    isLightTheme = !isDark
                                 )
                             }
                         }
@@ -2104,7 +2332,7 @@ fun ElectiveStatusScreen(
     val metrics = LocalAhmuWindowMetrics.current
 
     SubpageScaffold(
-        title = "选课开放状态",
+        title = "选课",
         preferences = preferences,
         effectiveGlass = effectiveGlass,
         onBack = onBack

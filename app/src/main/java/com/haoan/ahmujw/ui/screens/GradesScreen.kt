@@ -129,6 +129,13 @@ fun GradesScreen(
         if (selectedSemesterCode == "ALL") null
         else semesterGroups.firstOrNull { it.semesterCode == selectedSemesterCode }
     }
+    val selectedScopeExamAvgGpa = remember(activeSemesterGroup, gradeMetrics.examCourseAvgGpa, examCodesFromPlan) {
+        if (activeSemesterGroup != null) {
+            GradeMetricsCalculator.computeExamCourseAvgGpa(activeSemesterGroup.lessons, examCodesFromPlan)
+        } else {
+            gradeMetrics.examCourseAvgGpa
+        }
+    }
     val metrics = LocalAhmuWindowMetrics.current
 
     val headerBlock: @Composable () -> Unit = {
@@ -262,18 +269,27 @@ fun GradesScreen(
                 Spacer(modifier = Modifier.height(11.dp))
                 HorizontalDivider(thickness = 0.8.dp, color = MaterialTheme.colorScheme.outline)
                 Spacer(modifier = Modifier.height(11.dp))
-                Row(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     SmallMetric(
-                        label = if (activeSemesterGroup != null) "本学期绩点" else "全部平均绩点",
-                        value = activeSemesterGroup?.semesterGpa ?: gradeMetrics.totalGpa,
+                        label = if (activeSemesterGroup != null) "本学期平均绩点" else "平均绩点",
+                        value = activeSemesterGroup?.semesterGpa?.ifBlank { "--" } ?: gradeMetrics.totalGpa,
                         labelColor = faintInk,
                         modifier = Modifier.weight(1f)
                     )
                     SmallMetric(
                         label = "平均考试课绩点",
-                        value = gradeMetrics.examCourseAvgGpa,
+                        value = selectedScopeExamAvgGpa,
                         labelColor = faintInk,
                         modifier = Modifier.weight(1f)
+                    )
+                    SmallMetric(
+                        label = "大学总考试课绩点",
+                        value = gradeMetrics.examCourseAvgGpa,
+                        labelColor = faintInk,
+                        modifier = Modifier.weight(1.12f)
                     )
                 }
             }
@@ -556,13 +572,22 @@ private fun SmallMetric(
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier) {
-        Text(text = label, fontSize = 11.5.sp, color = labelColor, maxLines = 1)
-        Spacer(modifier = Modifier.height(1.dp))
+        Text(
+            text = label,
+            fontSize = 10.5.sp,
+            color = labelColor,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis
+        )
+        Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = value,
-            fontSize = 13.sp,
+            fontSize = 14.sp,
             fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            softWrap = false
         )
     }
 }

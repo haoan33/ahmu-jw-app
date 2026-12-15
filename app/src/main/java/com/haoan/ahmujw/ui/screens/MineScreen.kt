@@ -223,7 +223,7 @@ fun MineScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "选课开放状态",
+                    text = "选课",
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurface,
