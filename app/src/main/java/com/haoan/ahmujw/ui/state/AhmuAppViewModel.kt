@@ -751,6 +751,12 @@ class AhmuAppViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun markTeachingBackHintShown() {
+        viewModelScope.launch {
+            sessionStore.markTeachingBackHintShown()
+        }
+    }
+
     fun showToast(message: String) { _toastMessage.value = message }
 
     fun clearToast() { _toastMessage.value = null }

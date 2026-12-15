@@ -156,6 +156,385 @@
   .panel { display: none; }
   .panel.active { display: block; }
 
+  /* Multi-Condition Filter Showcase (Section 4) */
+  .mf-intro {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 18px;
+    padding: 14px 18px;
+    border-radius: 18px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: var(--card-shadow);
+  }
+  .mf-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(310px, 1fr));
+    gap: 20px;
+    align-items: stretch;
+  }
+  @media (max-width: 1120px) {
+    .mf-grid { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+  }
+  .mf-col {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    height: 100%;
+  }
+  .mf-meta-card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 12px 14px;
+    box-shadow: var(--card-shadow);
+    flex: 1;
+  }
+  .mf-badge {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    margin-bottom: 6px;
+  }
+  .mf-meta-card h4 { margin: 0 0 4px; font-size: 14.5px; color: var(--ink); }
+  .mf-meta-card p { margin: 0; font-size: 12px; line-height: 1.5; color: var(--ink-2); }
+  .mf-phone {
+    position: relative;
+    width: 100%;
+    max-width: 372px;
+    height: 676px;
+    margin: 0 auto;
+    border-radius: 38px;
+    border: 7px solid var(--phone-frame);
+    background: var(--phone-bg);
+    overflow: hidden;
+    box-shadow: 0 18px 42px rgba(15, 23, 42, 0.14);
+    display: flex;
+    flex-direction: column;
+  }
+  .mf-status {
+    display: flex;
+    justify-content: space-between;
+    padding: 11px 20px 6px;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .mf-topbar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 16px 8px;
+  }
+  .mf-back {
+    width: 34px;
+    height: 34px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
+    display: grid;
+    place-items: center;
+    font-size: 16px;
+    flex-shrink: 0;
+    box-shadow: var(--card-shadow);
+  }
+  .mf-title { font-size: 17px; font-weight: 750; color: var(--ink); letter-spacing: -0.01em; }
+  .mf-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 4px 14px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    scrollbar-width: none;
+  }
+  .mf-scroll > * { flex-shrink: 0; }
+  .mf-scroll::-webkit-scrollbar { display: none; }
+  /* Scheme A: Single unified capsule filter strip */
+  .mfa-strip {
+    display: flex;
+    flex-shrink: 0;
+    gap: 6px;
+    overflow-x: auto;
+    padding: 2px 0 4px;
+    scrollbar-width: none;
+  }
+  .mfa-strip::-webkit-scrollbar { display: none; }
+  .mfa-pill {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 31px;
+    padding: 0 11px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+    transition: all 0.16s ease;
+  }
+  .mfa-pill.active {
+    background: var(--ink);
+    color: var(--surface);
+    border-color: var(--ink);
+  }
+  .mfa-pill.accent {
+    background: var(--accent-soft);
+    color: var(--accent);
+    border-color: transparent;
+  }
+  /* Scheme B: Unified All-in-One White Filter Card */
+  .mfb-card {
+    flex-shrink: 0;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    box-shadow: var(--card-shadow);
+    overflow: hidden;
+  }
+  .mfb-loc-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 12px;
+    cursor: pointer;
+    border-bottom: 1px solid var(--line);
+  }
+  .mfb-loc-row:active { background: var(--surface-2); }
+  .mfb-loc-main { font-size: 13px; font-weight: 700; color: var(--ink); }
+  .mfb-loc-sub { font-size: 11.5px; font-weight: 600; color: var(--accent); }
+  .mfb-date-row {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 2px;
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--line);
+  }
+  .mfb-day {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1px;
+    padding: 5px 0;
+    border-radius: 10px;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .mfb-day .dw { font-size: 9.5px; color: var(--ink-3); font-weight: 600; }
+  .mfb-day .dd { font-size: 13px; color: var(--ink); font-weight: 750; }
+  .mfb-day.wknd .dw, .mfb-day.wknd .dd { color: #DC2626; }
+  .mfb-day.active { background: var(--ink); }
+  .mfb-day.active .dw { color: var(--surface); opacity: 0.78; }
+  .mfb-day.active .dd { color: var(--surface); }
+  .mfb-floor-track {
+    display: flex;
+    gap: 3px;
+    padding: 6px 8px;
+    background: var(--surface-2);
+  }
+  .mfb-fl {
+    flex: 1;
+    border: none;
+    background: transparent;
+    color: var(--ink-2);
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 5px 0;
+    border-radius: 8px;
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 0.15s ease;
+  }
+  .mfb-fl.active {
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.10);
+  }
+  /* Scheme C: Topbar Dual-Line Title + Unified Compact Date & Floor */
+  .mfc-title-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    border: none;
+    background: transparent;
+    padding: 0;
+    cursor: pointer;
+    font-family: inherit;
+    text-align: left;
+  }
+  .mfc-subtitle {
+    font-size: 11.5px;
+    font-weight: 650;
+    color: var(--accent);
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    margin-top: 1px;
+  }
+  .mfc-date-strip {
+    flex-shrink: 0;
+    display: flex;
+    gap: 5px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .mfc-date-strip::-webkit-scrollbar { display: none; }
+  .mfc-day-pill {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 5px 10px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink-2);
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .mfc-day-pill strong { color: var(--ink); font-weight: 750; }
+  .mfc-day-pill.wknd, .mfc-day-pill.wknd strong { color: #DC2626; }
+  .mfc-day-pill.active { background: var(--ink); border-color: var(--ink); color: var(--surface); }
+  .mfc-day-pill.active strong { color: var(--surface); }
+  .mfc-floor-row {
+    flex-shrink: 0;
+    display: flex;
+    gap: 5px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .mfc-floor-row::-webkit-scrollbar { display: none; }
+  .mfc-fl-pill {
+    flex-shrink: 0;
+    padding: 4px 10px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink-2);
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .mfc-fl-pill.active { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+  /* Shared Compact Room Card inside Filter Prototypes */
+  .mf-room {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 9px 11px;
+    box-shadow: var(--card-shadow);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .mf-room-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .mf-room-name { font-size: 13.5px; font-weight: 700; color: var(--ink); }
+  .mf-room-meta { font-size: 10.5px; color: var(--ink-3); margin-top: 1px; }
+  .mf-room-free {
+    font-size: 11px;
+    font-weight: 650;
+    color: var(--accent);
+    background: var(--accent-soft);
+    padding: 2.5px 8px;
+    border-radius: 999px;
+    flex-shrink: 0;
+  }
+  .mf-slots {
+    display: grid;
+    grid-template-columns: repeat(12, 1fr);
+    gap: 3px;
+  }
+  .mf-slot {
+    height: 18px;
+    border-radius: 5px;
+    font-size: 9.5px;
+    font-weight: 600;
+    display: grid;
+    place-items: center;
+    background: var(--surface-2);
+    color: var(--ink-3);
+  }
+  .mf-slot.free {
+    background: var(--accent-soft);
+    color: var(--accent);
+    border: 1px solid rgba(37, 99, 235, 0.22);
+  }
+  /* Inline bottom sheet inside mini phone */
+  .mf-sheet-mask {
+    position: absolute;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.34);
+    backdrop-filter: blur(4px);
+    display: none;
+    align-items: flex-end;
+    z-index: 20;
+  }
+  .mf-sheet-mask.open { display: flex; }
+  .mf-sheet {
+    width: 100%;
+    background: var(--surface);
+    border-radius: 22px 22px 0 0;
+    padding: 12px 14px 18px;
+    box-shadow: 0 -10px 30px rgba(15, 23, 42, 0.16);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .mf-sheet-handle {
+    width: 34px;
+    height: 4px;
+    border-radius: 99px;
+    background: var(--line);
+    margin: 0 auto 2px;
+  }
+  .mf-sheet-title { font-size: 14px; font-weight: 750; color: var(--ink); }
+  .mf-opt-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 7px;
+  }
+  .mf-opt-btn {
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--ink);
+    border-radius: 11px;
+    padding: 8px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+    text-align: left;
+  }
+  .mf-opt-btn.active {
+    background: var(--ink);
+    color: var(--surface);
+    border-color: var(--ink);
+  }
+
   .studio-split {
     display: grid;
     grid-template-columns: auto 1fr;
@@ -1939,6 +2318,7 @@
     <button class="section-tab active" onclick="switchSection('app', this)">1. 横竖屏交互原型</button>
     <button class="section-tab" onclick="switchSection('icons', this)">2. 液态玻璃叠卡 ×「教务」图标（5款）</button>
     <button class="section-tab" onclick="switchSection('widgets', this)">3. 桌面小组件</button>
+    <button class="section-tab" id="tab-filters" onclick="switchSection('filters', this)">4. 多条件筛选方案（3款对比）</button>
   </div>
 
   <!-- SECTION 1 -->
@@ -2170,6 +2550,20 @@
       </div>
     </div>
     <div class="widgets-grid" id="widgets-showcase-grid"></div>
+  </section>
+
+  <!-- SECTION 4: MULTI-CONDITION FILTER SCHEMES -->
+  <section id="sec-filters" class="panel">
+    <div class="mf-intro">
+      <div>
+        <strong style="font-size:15px;">空教室多条件筛选 · 3 套方案实机对比（均可直接点按体验）</strong>
+        <div style="font-size:12px;color:var(--ink-2);margin-top:3px;">
+          解决「校区/楼栋」「日期」「楼层」三排元素样式混杂、互相挤占的问题。顶部可随时切换纯白 / 深色模式查看两套配色表现。
+        </div>
+      </div>
+      <div style="font-size:12px;color:var(--ink-2);">提示：点任意筛选条件或按钮都会实时联动教室列表</div>
+    </div>
+    <div class="mf-grid" id="mf-showcase-grid"></div>
   </section>
 </main>
 
@@ -4887,6 +5281,258 @@
   setDeviceMode(appState.deviceMode, false);
   renderIcons();
   renderWidgetsShowcase();
+
+  // ================= SECTION 4: MULTI-CONDITION FILTER SHOWCASE =================
+  const MF_LOCATIONS = [
+    { campus: "杏林路校区", building: "知源楼-北楼" },
+    { campus: "杏林路校区", building: "知源楼-南楼" },
+    { campus: "杏林路校区", building: "实验教学楼" },
+    { campus: "梅山路校区", building: "教学楼" },
+    { campus: "梅山路校区", building: "图书馆自习区" },
+    { campus: "翡翠路校区", building: "南教楼" }
+  ];
+  const MF_DAYS = [
+    { id: "16", top: "今天", num: "16", wknd: false },
+    { id: "17", top: "明天", num: "17", wknd: false },
+    { id: "18", top: "后天", num: "18", wknd: false },
+    { id: "19", top: "周六", num: "19", wknd: true },
+    { id: "20", top: "周日", num: "20", wknd: true },
+    { id: "21", top: "周一", num: "21", wknd: false },
+    { id: "22", top: "周二", num: "22", wknd: false }
+  ];
+  const MF_FLOORS = ["全部", "1楼", "2楼", "3楼", "4楼", "5楼"];
+  const MF_ROOMS = [
+    { name: "E101", floor: "1楼", cap: 87, free: [1,2,3,4,8,12] },
+    { name: "E102", floor: "1楼", cap: 87, free: [1,2,3,4,8,9,10,11,12] },
+    { name: "E103", floor: "1楼", cap: 87, free: [1,2,3,4,5,6,7,8,9,10,11,12] },
+    { name: "E201", floor: "2楼", cap: 87, free: [5,6,7,8,12] },
+    { name: "E202", floor: "2楼", cap: 87, free: [1,2,3,4,8,9,10,11,12] },
+    { name: "E301", floor: "3楼", cap: 120, free: [1,2,6,7,8,9,10] },
+    { name: "E402", floor: "4楼", cap: 60, free: [3,4,5,6,9,10,11,12] },
+    { name: "E501", floor: "5楼", cap: 60, free: [1,2,3,4,5,6,7,8] }
+  ];
+
+  const mfState = {
+    A: { locIdx: 0, sheetCampus: "杏林路校区", day: "16", floor: "全部", onlyNowFree: false, sheet: null },
+    B: { locIdx: 0, sheetCampus: "杏林路校区", day: "16", floor: "全部", sheet: null },
+    C: { locIdx: 0, sheetCampus: "杏林路校区", day: "16", floor: "全部", sheet: null }
+  };
+
+  function mfRoomCardsHtml(key) {
+    const st = mfState[key];
+    const loc = MF_LOCATIONS[st.locIdx];
+    const filtered = MF_ROOMS.filter(r => {
+      if (st.floor !== "全部" && r.floor !== st.floor) return false;
+      if (key === "A" && st.onlyNowFree && !r.free.includes(3)) return false;
+      return true;
+    });
+    if (!filtered.length) {
+      return `<div class="mf-room" style="padding:16px;text-align:center;color:var(--ink-3);font-size:12px;">当前筛选下暂无空教室</div>`;
+    }
+    return filtered.map(r => `
+      <div class="mf-room">
+        <div class="mf-room-top">
+          <div>
+            <div class="mf-room-name">${loc.building} · ${r.name}</div>
+            <div class="mf-room-meta">多媒体 · ${r.floor} · ${r.cap}座</div>
+          </div>
+          <span class="mf-room-free">${r.free.length} 节空</span>
+        </div>
+        <div class="mf-slots">
+          ${Array.from({length: 12}, (_, i) => {
+            const u = i + 1;
+            const isFree = r.free.includes(u);
+            return `<div class="mf-slot ${isFree ? "free" : ""}">${u}</div>`;
+          }).join("")}
+        </div>
+      </div>
+    `).join("");
+  }
+
+  function mfSheetHtml(key) {
+    const st = mfState[key];
+    if (!st.sheet) return `<div class="mf-sheet-mask"></div>`;
+    let title = "";
+    let body = "";
+    if (st.sheet === "loc") {
+      title = "选择校区与楼栋";
+      const campuses = [...new Set(MF_LOCATIONS.map(l => l.campus))];
+      const curCampus = st.sheetCampus || campuses[0];
+      const filteredLocs = MF_LOCATIONS.map((l, idx) => ({ ...l, idx })).filter(l => l.campus === curCampus);
+      body = `
+        <div class="mfa-strip" style="padding:0 0 4px;">
+          ${campuses.map(c => `
+            <button class="mfa-pill ${curCampus === c ? "active" : ""}" onclick="mfSetCampus('${key}','${c}')">${c}</button>
+          `).join("")}
+        </div>
+        <div class="mf-opt-grid">${filteredLocs.map(l => `
+          <button class="mf-opt-btn ${st.locIdx === l.idx ? "active" : ""}" onclick="mfSet('${key}','locIdx',${l.idx})">
+            <div>${l.building}</div>
+          </button>`).join("")}</div>`;
+    } else if (st.sheet === "day") {
+      title = "选择日期";
+      body = `<div class="mf-opt-grid">${MF_DAYS.map(d => `
+        <button class="mf-opt-btn ${st.day === d.id ? "active" : ""}" onclick="mfSet('${key}','day','${d.id}')">
+          ${d.top} · 12月${d.num}日
+        </button>`).join("")}</div>`;
+    } else if (st.sheet === "floor") {
+      title = "选择楼层";
+      body = `<div class="mf-opt-grid">${MF_FLOORS.map(fl => `
+        <button class="mf-opt-btn ${st.floor === fl ? "active" : ""}" onclick="mfSet('${key}','floor','${fl}')">
+          ${fl === "全部" ? "全部楼层" : fl}
+        </button>`).join("")}</div>`;
+    }
+    return `
+      <div class="mf-sheet-mask open" onclick="if(event.target===this)mfOpenSheet('${key}',null)">
+        <div class="mf-sheet">
+          <div class="mf-sheet-handle"></div>
+          <div class="mf-sheet-title">${title}</div>
+          ${body}
+        </div>
+      </div>
+    `;
+  }
+
+  function mfOpenSheet(key, type) {
+    if (type === "loc") mfState[key].sheetCampus = MF_LOCATIONS[mfState[key].locIdx].campus;
+    mfState[key].sheet = type;
+    renderMultiFilterShowcase();
+  }
+  function mfSetCampus(key, campus) {
+    mfState[key].sheetCampus = campus;
+    renderMultiFilterShowcase();
+  }
+  function mfSet(key, field, val) {
+    mfState[key][field] = val;
+    mfState[key].sheet = null;
+    renderMultiFilterShowcase();
+  }
+  function mfToggleNowFree() {
+    mfState.A.onlyNowFree = !mfState.A.onlyNowFree;
+    renderMultiFilterShowcase();
+  }
+
+  function renderMultiFilterShowcase() {
+    const grid = document.getElementById("mf-showcase-grid");
+    if (!grid) return;
+
+    const locA = MF_LOCATIONS[mfState.A.locIdx];
+    const dayA = MF_DAYS.find(d => d.id === mfState.A.day) || MF_DAYS[0];
+    const locB = MF_LOCATIONS[mfState.B.locIdx];
+    const locC = MF_LOCATIONS[mfState.C.locIdx];
+
+    grid.innerHTML = `
+      <!-- SCHEME A -->
+      <div class="mf-col">
+        <div class="mf-meta-card">
+          <span class="mf-badge">方案 A · 最极简省空间</span>
+          <h4>单排统一筛选胶囊 + 底部面板</h4>
+          <p>把校区楼栋、日期、楼层全部统一成<strong>同一排、同样式</strong>的小胶囊，视觉彻底干净不杂乱，一屏能多看 2 间教室；点哪项就在底部弹出选择。</p>
+        </div>
+        <div class="mf-phone">
+          <div class="mf-status"><span>12:53</span><span>5G · 88%</span></div>
+          <div class="mf-topbar">
+            <div class="mf-back">‹</div>
+            <div class="mf-title">空教室查询</div>
+          </div>
+          <div class="mf-scroll">
+            <div class="mfa-strip">
+              <button class="mfa-pill accent" onclick="mfOpenSheet('A','loc')">${locA.campus.replace('校区','')}·${locA.building} ▾</button>
+              <button class="mfa-pill ${mfState.A.day !== '16' ? 'active' : ''}" onclick="mfOpenSheet('A','day')">${dayA.top} ${dayA.num}日 ▾</button>
+              <button class="mfa-pill ${mfState.A.floor !== '全部' ? 'active' : ''}" onclick="mfOpenSheet('A','floor')">${mfState.A.floor === '全部' ? '全部楼层' : mfState.A.floor} ▾</button>
+              <button class="mfa-pill ${mfState.A.onlyNowFree ? 'active' : ''}" onclick="mfToggleNowFree()">当前空闲</button>
+            </div>
+            ${mfRoomCardsHtml("A")}
+          </div>
+          ${mfSheetHtml("A")}
+        </div>
+      </div>
+
+      <!-- SCHEME B -->
+      <div class="mf-col">
+        <div class="mf-meta-card">
+          <span class="mf-badge">方案 B · 秩序感最强（推荐）</span>
+          <h4>统一「筛选集成白卡」</h4>
+          <p>保留“一眼全看清、点一下就切日期/楼层”的顺手体验，但把位置、日期、楼层全部收进<strong>同一张纯白卡片</strong>里用细线分区，告别东一块西一块的凌乱感。</p>
+        </div>
+        <div class="mf-phone">
+          <div class="mf-status"><span>12:53</span><span>5G · 88%</span></div>
+          <div class="mf-topbar">
+            <div class="mf-back">‹</div>
+            <div class="mf-title">空教室查询</div>
+          </div>
+          <div class="mf-scroll">
+            <div class="mfb-card">
+              <div class="mfb-loc-row" onclick="mfOpenSheet('B','loc')">
+                <span class="mfb-loc-main">${locB.campus} · ${locB.building}</span>
+                <span class="mfb-loc-sub">切换楼栋 ›</span>
+              </div>
+              <div class="mfb-date-row">
+                ${MF_DAYS.map(d => `
+                  <button class="mfb-day ${d.wknd ? 'wknd' : ''} ${mfState.B.day === d.id ? 'active' : ''}" onclick="mfSet('B','day','${d.id}')">
+                    <span class="dw">${d.top}</span>
+                    <span class="dd">${d.num}</span>
+                  </button>
+                `).join("")}
+              </div>
+              <div class="mfb-floor-track">
+                ${MF_FLOORS.map(fl => `
+                  <button class="mfb-fl ${mfState.B.floor === fl ? 'active' : ''}" onclick="mfSet('B','floor','${fl}')">
+                    ${fl === '全部' ? '全部' : fl.replace('楼','F')}
+                  </button>
+                `).join("")}
+              </div>
+            </div>
+            ${mfRoomCardsHtml("B")}
+          </div>
+          ${mfSheetHtml("B")}
+        </div>
+      </div>
+
+      <!-- SCHEME C -->
+      <div class="mf-col">
+        <div class="mf-meta-card">
+          <span class="mf-badge">方案 C · 顶栏融合标题</span>
+          <h4>主副标题选楼栋 + 同风格轻量双条</h4>
+          <p>把「杏林路校区 · 知源楼-北楼 ▾」直接作为标题下方可点击的小字副标题，不挤主标题也不占新行；下面日期和楼层改成完全统一的轻量圆角块。</p>
+        </div>
+        <div class="mf-phone">
+          <div class="mf-status"><span>12:53</span><span>5G · 88%</span></div>
+          <div class="mf-topbar">
+            <div class="mf-back">‹</div>
+            <button class="mfc-title-btn" onclick="mfOpenSheet('C','loc')">
+              <span class="mf-title" style="font-size:16px;line-height:1.15;">空教室查询</span>
+              <span class="mfc-subtitle">${locC.campus} · ${locC.building} ▾</span>
+            </button>
+          </div>
+          <div class="mf-scroll">
+            <div class="mfc-date-strip">
+              ${MF_DAYS.map(d => `
+                <button class="mfc-day-pill ${d.wknd ? 'wknd' : ''} ${mfState.C.day === d.id ? 'active' : ''}" onclick="mfSet('C','day','${d.id}')">
+                  <span>${d.top}</span><strong>${d.num}</strong>
+                </button>
+              `).join("")}
+            </div>
+            <div class="mfc-floor-row">
+              ${MF_FLOORS.map(fl => `
+                <button class="mfc-fl-pill ${mfState.C.floor === fl ? 'active' : ''}" onclick="mfSet('C','floor','${fl}')">
+                  ${fl === '全部' ? '全部楼层' : fl}
+                </button>
+              `).join("")}
+            </div>
+            ${mfRoomCardsHtml("C")}
+          </div>
+          ${mfSheetHtml("C")}
+        </div>
+      </div>
+    `;
+  }
+
+  renderMultiFilterShowcase();
+  if (location.hash === "#filters") {
+    const fBtn = document.getElementById("tab-filters");
+    if (fBtn) switchSection("filters", fBtn);
+  }
 </script>
 </body>
 </html>

@@ -1108,20 +1108,10 @@ fun AhmuAppRoot(
                                 selectedBuildingId = selectedBuildingId,
                                 selectedDate = selectedRoomDate,
                                 rooms = emptyRooms,
-                                backdrop = bgBackdrop,
                                 effectiveGlass = effectiveGlass,
                                 onEnterScreen = { viewModel.onEnterEmptyRoomsScreen() },
                                 onSelectBuilding = viewModel::selectBuilding,
                                 onSelectDate = viewModel::selectRoomDate,
-                                onOpenLocationPopup = { bounds, selCampusId, selBuildingId, onPick ->
-                                    activePopup = AnchoredPopupState.CampusBuilding(
-                                        anchorBounds = bounds,
-                                        campuses = campuses,
-                                        selectedCampusId = selCampusId,
-                                        selectedBuildingId = selBuildingId,
-                                        onSelect = onPick
-                                    )
-                                },
                                 onBack = closeTopSub
                             )
                             SubRoute.STUDY_PLAN -> StudyPlanScreen(
@@ -1182,7 +1172,19 @@ fun AhmuAppRoot(
                                 urlSeq = teachingPlatformUrlSeq,
                                 preferences = preferences,
                                 effectiveGlass = effectiveGlass,
-                                onBack = closeTopSub
+                                onMarkBackHintShown = viewModel::markTeachingBackHintShown,
+                                onShowHintToast = viewModel::showToast,
+                                onBack = {
+                                    activeTab = MainTab.TODAY
+                                    if (subStack.size > 1) {
+                                        val top = subStack.last()
+                                        subStack.clear()
+                                        subStack.add(top)
+                                    }
+                                    if (subStack.isNotEmpty() && !isSubClosing) {
+                                        isSubClosing = true
+                                    }
+                                }
                             )
                             SubRoute.QR_SCANNER -> QrScannerScreen(
                                 onQrScanned = { raw ->

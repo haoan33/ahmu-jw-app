@@ -87,7 +87,8 @@ data class AppPreferences(
     val widgetStyle: WidgetStyleConfig = WidgetStyleConfig(),
     val userDisplayName: String = "",
     val userCode: String = "",
-    val userDepart: String = ""
+    val userDepart: String = "",
+    val hasShownTeachingBackHint: Boolean = false
 )
 
 /**
@@ -162,7 +163,8 @@ class EncryptedSessionStore(
             widgetStyle = widgetStyle,
             userDisplayName = prefs[KEY_USER_NAME] ?: "",
             userCode = prefs[KEY_USER_CODE] ?: "",
-            userDepart = prefs[KEY_USER_DEPART] ?: ""
+            userDepart = prefs[KEY_USER_DEPART] ?: "",
+            hasShownTeachingBackHint = prefs[KEY_SHOWN_TEACHING_BACK_HINT] ?: false
         )
     }
 
@@ -328,6 +330,10 @@ class EncryptedSessionStore(
         context.ahmuPrefsDataStore.edit { prefs -> prefs[KEY_WIDGET_STYLE] = json.encodeToString(config) }
     }
 
+    suspend fun markTeachingBackHintShown() {
+        context.ahmuPrefsDataStore.edit { prefs -> prefs[KEY_SHOWN_TEACHING_BACK_HINT] = true }
+    }
+
     suspend fun clearAllSessions() {
         context.ahmuPrefsDataStore.edit { prefs ->
             prefs.remove(KEY_JWWX_SESSION_ENC)
@@ -374,5 +380,6 @@ class EncryptedSessionStore(
         val KEY_BG_WAKE_ENABLED = booleanPreferencesKey("bg_reminder_wake_enabled")
         val KEY_EXAM_REMINDER = booleanPreferencesKey("exam_reminder_enabled")
         val KEY_WIDGET_STYLE = stringPreferencesKey("widget_style_json")
+        val KEY_SHOWN_TEACHING_BACK_HINT = booleanPreferencesKey("shown_teaching_back_hint")
     }
 }

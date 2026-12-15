@@ -285,6 +285,7 @@ fun GlassCircleButton(
     glassLevel: GlassLevel,
     themeMode: ThemeMode,
     size: Dp = 44.dp,
+    enableClick: Boolean = true,
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit
 ) {
@@ -337,7 +338,7 @@ fun GlassCircleButton(
             )
             .then(interactiveHighlight.modifier)
             .then(interactiveHighlight.gestureModifier)
-            .clickable(interactionSource = null, indication = null, onClick = onClick)
+            .let { if (enableClick) it.clickable(interactionSource = null, indication = null, onClick = onClick) else it }
     } else {
         baseMod
             .ahmuLiquidGlass(
@@ -347,7 +348,7 @@ fun GlassCircleButton(
                 fallbackSurfaceColor = MaterialTheme.colorScheme.surface,
                 isDark = isDark
             )
-            .clickable(onClick = onClick)
+            .let { if (enableClick) it.clickable(onClick = onClick) else it }
     }
 
     Box(

@@ -40,18 +40,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.widthIn
@@ -62,11 +57,13 @@ import com.haoan.ahmujw.domain.model.CampusInfo
 import com.haoan.ahmujw.domain.model.ClassroomOccupancyItem
 import com.haoan.ahmujw.domain.model.GlassLevel
 import com.haoan.ahmujw.domain.schedule.CampusNameFormatter
+import com.haoan.ahmujw.ui.components.AhmuFrostedBottomSheet
 import com.haoan.ahmujw.ui.components.AhmuIcons
 import com.haoan.ahmujw.ui.components.GlassCard
 import com.haoan.ahmujw.ui.components.GlassCircleButton
-import com.haoan.ahmujw.ui.components.LiquidGlassPillButton
 import com.haoan.ahmujw.ui.components.LocalAhmuWindowMetrics
+import com.haoan.ahmujw.ui.components.SheetHighlightPill
+import com.haoan.ahmujw.ui.components.SheetPrimaryActionButton
 import com.haoan.ahmujw.ui.components.isDarkPalette
 import com.haoan.ahmujw.ui.components.softBoxShadow
 import com.haoan.ahmujw.ui.components.softCardSurface
@@ -116,17 +113,10 @@ fun EmptyRoomsScreen(
     selectedBuildingId: String,
     selectedDate: String,
     rooms: List<ClassroomOccupancyItem>,
-    backdrop: LayerBackdrop?,
     effectiveGlass: GlassLevel,
     onEnterScreen: () -> Unit,
     onSelectBuilding: (campusId: String, buildingId: String) -> Unit,
     onSelectDate: (String) -> Unit,
-    onOpenLocationPopup: (
-        anchorBounds: Rect?,
-        selectedCampusId: String,
-        selectedBuildingId: String,
-        onSelect: (campusId: String, buildingId: String) -> Unit
-    ) -> Unit,
     onBack: () -> Unit
 ) {
     var fullListReady by remember { mutableStateOf(emptyRoomsWarmedUp) }
@@ -152,21 +142,21 @@ fun EmptyRoomsScreen(
         mutableStateOf(matched)
     }
     var selectedFloor by remember { mutableStateOf("ALL") }
-    var locationTriggerBounds by remember { mutableStateOf<Rect?>(null) }
+    var showLocationSheet by remember { mutableStateOf(false) }
 
     val activeCampus = campuses.firstOrNull { it.id == selectedCampusId } ?: campuses.firstOrNull()
     val buildings = activeCampus?.buildings.orEmpty()
     val activeBuilding = buildings.firstOrNull { it.id == selectedBuildingId } ?: buildings.firstOrNull()
     val metrics = LocalAhmuWindowMetrics.current
 
-    val shortLocationLabel = remember(activeCampus, activeBuilding) {
+    val locationTitle = remember(activeCampus, activeBuilding) {
         val cName = activeCampus?.name?.let(::shortCampusName).orEmpty()
         val bName = activeBuilding?.name.orEmpty()
         when {
-            cName.isNotBlank() && bName.isNotBlank() -> "$cName · $bName ▾"
-            bName.isNotBlank() -> "$bName ▾"
-            cName.isNotBlank() -> "$cName ▾"
-            else -> "选楼栋 ▾"
+            cName.isNotBlank() && bName.isNotBlank() -> "$cName · $bName"
+            bName.isNotBlank() -> bName
+            cName.isNotBlank() -> cName
+            else -> "选择校区与楼栋"
         }
     }
 
@@ -184,7 +174,7 @@ fun EmptyRoomsScreen(
 
     val dateOptions = remember {
         val today = LocalDate.now()
-        (0L..9L).map { offset ->
+        (0L..6L).map { offset ->
             val d = today.plusDays(offset)
             val top = when (offset) {
                 0L -> "今天"
@@ -201,7 +191,7 @@ fun EmptyRoomsScreen(
                 }
             }
             val dayText = if (offset > 0L && d.dayOfMonth == 1) {
-                "${d.monthValue}月1"
+                "${d.monthValue}/1"
             } else {
                 d.dayOfMonth.toString()
             }
@@ -227,126 +217,164 @@ fun EmptyRoomsScreen(
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(top = topInset + 2.dp, bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(7.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            if (campuses.isNotEmpty()) {
-                item {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = if (filteredRooms.isNotEmpty()) "共 ${filteredRooms.size} 间教室" else "选择校区与楼栋",
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f)
-                        )
-                        LiquidGlassPillButton(
-                            backdrop = backdrop,
-                            glassLevel = effectiveGlass,
-                            themeMode = preferences.themeMode,
-                            modifier = Modifier.onGloballyPositioned { locationTriggerBounds = it.boundsInRoot() },
-                            onClick = {
-                                onOpenLocationPopup(
-                                    locationTriggerBounds,
-                                    activeCampus?.id.orEmpty(),
-                                    activeBuilding?.id.orEmpty()
-                                ) { cId, bId ->
-                                    selectedCampusId = cId
-                                    selectedFloor = "ALL"
-                                    onSelectBuilding(cId, bId)
-                                }
-                            }
-                        ) {
-                            Text(
-                                text = shortLocationLabel,
-                                fontSize = 12.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                            )
-                        }
-                    }
-                }
-            }
-
             item {
                 val selBg = if (isDark) Color(0xFFF1F5F9) else Color(0xFF0F172A)
                 val selFg = if (isDark) Color(0xFF0F172A) else Color.White
                 val wkndFg = if (isDark) Color(0xFFFCA5A5) else Color(0xFFDC2626)
-                val cardBg = MaterialTheme.colorScheme.surface
-                val borderCol = MaterialTheme.colorScheme.outline
-                LazyRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                val accentCol = if (isDark) Color(0xFF93C5FD) else AhmuColors.AccentBlue
+                val dividerCol = MaterialTheme.colorScheme.outline.copy(alpha = if (isDark) 0.65f else 0.75f)
+                val trackBg = if (isDark) Color(0xFF1B1F28) else Color(0xFFF3F5F8)
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .softCardSurface(cornerRadius = 16.dp, isDark = isDark)
                 ) {
-                    items(dateOptions, key = { it.dateStr }) { opt ->
-                        val isSel = selectedDate == opt.dateStr
-                        val tileShape = RoundedCornerShape(13.dp)
-                        Column(
+                    // Row 1: Campus & Building trigger row
+                    if (campuses.isNotEmpty()) {
+                        Row(
                             modifier = Modifier
-                                .width(48.dp)
-                                .clip(tileShape)
-                                .background(if (isSel) selBg else cardBg)
-                                .let { m -> if (!isSel) m.border(1.dp, borderCol, tileShape) else m }
-                                .clickable { onSelectDate(opt.dateStr) }
-                                .padding(vertical = 5.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(1.dp)
+                                .fillMaxWidth()
+                                .clickable { showLocationSheet = true }
+                                .padding(horizontal = 14.dp, vertical = 11.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = opt.topLabel,
-                                fontSize = 10.5.sp,
-                                fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
-                                color = when {
-                                    isSel -> selFg.copy(alpha = 0.85f)
-                                    opt.isWeekend -> wkndFg
-                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                                maxLines = 1
-                            )
-                            Text(
-                                text = opt.dayLabel,
-                                fontSize = if (opt.dayLabel.length > 2) 12.sp else 14.5.sp,
+                                text = locationTitle,
+                                fontSize = 13.5.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = when {
-                                    isSel -> selFg
-                                    opt.isWeekend -> wkndFg
-                                    else -> MaterialTheme.colorScheme.onSurface
-                                },
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "切换楼栋 ›",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = accentCol,
                                 maxLines = 1
                             )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(0.6.dp)
+                                .background(dividerCol)
+                        )
+                    }
+
+                    // Row 2: Unified 7-day frameless calendar strip
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 6.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        dateOptions.forEach { opt ->
+                            val isSel = selectedDate == opt.dateStr
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (isSel) selBg else Color.Transparent)
+                                    .clickable { onSelectDate(opt.dateStr) }
+                                    .padding(vertical = 5.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(1.dp)
+                            ) {
+                                Text(
+                                    text = opt.topLabel,
+                                    fontSize = 10.sp,
+                                    fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
+                                    color = when {
+                                        isSel -> selFg.copy(alpha = 0.80f)
+                                        opt.isWeekend -> wkndFg
+                                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                                Text(
+                                    text = opt.dayLabel,
+                                    fontSize = if (opt.dayLabel.length > 2) 12.sp else 13.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = when {
+                                        isSel -> selFg
+                                        opt.isWeekend -> wkndFg
+                                        else -> MaterialTheme.colorScheme.onSurface
+                                    },
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
                         }
                     }
-                }
-            }
 
-            if (floors.isNotEmpty()) {
-                item {
-                    LazyRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        contentPadding = PaddingValues(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        item {
-                            FilterPillChip(
-                                label = "全部楼层",
-                                selected = selectedFloor == "ALL",
-                                onClick = { selectedFloor = "ALL" }
-                            )
+                    // Row 3: Recessed segmented floor track
+                    if (floors.isNotEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(0.6.dp)
+                                .background(dividerCol)
+                        )
+                        val floorEntries = remember(floors) {
+                            buildList {
+                                add("ALL" to "全部")
+                                floors.forEach { fl ->
+                                    val digits = fl.filter(Char::isDigit)
+                                    val shortLabel = when {
+                                        digits.isNotEmpty() -> "${digits}F"
+                                        fl.endsWith("层") -> fl.removeSuffix("层") + "F"
+                                        else -> fl
+                                    }
+                                    add(fl to shortLabel)
+                                }
+                            }
                         }
-                        items(floors) { floor ->
-                            val label = if (floor.endsWith("层") || floor.endsWith("F")) floor else "${floor}楼"
-                            FilterPillChip(
-                                label = label,
-                                selected = selectedFloor == floor,
-                                onClick = { selectedFloor = floor }
-                            )
+                        if (floorEntries.size <= 7) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(trackBg)
+                                    .padding(horizontal = 7.dp, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                floorEntries.forEach { (key, label) ->
+                                    val isSel = selectedFloor == key
+                                    FloorSegmentItem(
+                                        label = label,
+                                        selected = isSel,
+                                        isDark = isDark,
+                                        onClick = { selectedFloor = key },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                            }
+                        } else {
+                            LazyRow(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(trackBg),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                items(floorEntries, key = { it.first }) { (key, label) ->
+                                    val isSel = selectedFloor == key
+                                    FloorSegmentItem(
+                                        label = label,
+                                        selected = isSel,
+                                        isDark = isDark,
+                                        onClick = { selectedFloor = key },
+                                        modifier = Modifier.widthIn(min = 46.dp)
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -356,17 +384,17 @@ fun EmptyRoomsScreen(
                 item {
                     Box(modifier = Modifier.padding(horizontal = 16.dp)) {
                         GlassCard(
-                            backdrop = backdrop,
+                            backdrop = null,
                             glassLevel = GlassLevel.OFF,
                             themeMode = preferences.themeMode,
                             useGlassOnCard = false,
-                            cornerRadius = 22.dp
+                            cornerRadius = 16.dp
                         ) {
                             Text(
-                                text = if (rooms.isEmpty()) "先登录教务或挑一栋楼，帮你找个有插座的好位置 ✨" else "这会儿没找到空教室，换个楼层或节次瞧瞧～",
-                                fontSize = 14.sp,
+                                text = if (rooms.isEmpty()) "先登录教务或挑一栋楼，帮你找个有插座的好位置 ✨" else "这会儿没找到空教室，换个楼层或日期瞧瞧～",
+                                fontSize = 13.5.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(18.dp)
+                                modifier = Modifier.padding(16.dp)
                             )
                         }
                     }
@@ -416,6 +444,178 @@ fun EmptyRoomsScreen(
                 }
             }
         }
+    }
+
+    if (showLocationSheet && campuses.isNotEmpty()) {
+        CampusBuildingPickerSheet(
+            campuses = campuses,
+            initialCampusId = activeCampus?.id.orEmpty(),
+            selectedBuildingId = activeBuilding?.id.orEmpty(),
+            isDark = isDark,
+            onDismiss = { showLocationSheet = false },
+            onSelect = { cId, bId ->
+                selectedCampusId = cId
+                selectedFloor = "ALL"
+                onSelectBuilding(cId, bId)
+            }
+        )
+    }
+}
+
+@Composable
+private fun FloorSegmentItem(
+    label: String,
+    selected: Boolean,
+    isDark: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val segShape = RoundedCornerShape(8.dp)
+    val shadowCol = if (isDark) Color.Black.copy(alpha = 0.28f) else Color(0xFF0F172A).copy(alpha = 0.08f)
+    Box(
+        modifier = modifier
+            .let { m ->
+                if (selected) {
+                    m.softBoxShadow(shape = segShape, blurRadius = 6.dp, offsetY = 1.dp, color = shadowCol)
+                        .clip(segShape)
+                        .background(MaterialTheme.colorScheme.surface)
+                } else {
+                    m.clip(segShape)
+                }
+            }
+            .clickable(onClick = onClick)
+            .padding(horizontal = 6.dp, vertical = 5.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            fontSize = 11.5.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            softWrap = false
+        )
+    }
+}
+
+@Composable
+private fun CampusBuildingPickerSheet(
+    campuses: List<CampusInfo>,
+    initialCampusId: String,
+    selectedBuildingId: String,
+    isDark: Boolean,
+    onDismiss: () -> Unit,
+    onSelect: (campusId: String, buildingId: String) -> Unit
+) {
+    var sheetCampusId by remember(campuses, initialCampusId) {
+        mutableStateOf(initialCampusId.ifBlank { campuses.firstOrNull()?.id.orEmpty() })
+    }
+    val sheetCampus = campuses.firstOrNull { it.id == sheetCampusId } ?: campuses.firstOrNull()
+    val selBg = if (isDark) Color(0xFFF1F5F9) else Color(0xFF0F172A)
+    val selFg = if (isDark) Color(0xFF0F172A) else Color.White
+    val unselBg = if (isDark) Color.White.copy(alpha = 0.07f) else Color(0xFF0F172A).copy(alpha = 0.05f)
+    val accentBg = AhmuColors.AccentBlue.copy(alpha = if (isDark) 0.22f else 0.12f)
+    val accentFg = if (isDark) Color(0xFF93C5FD) else AhmuColors.AccentBlue
+
+    AhmuFrostedBottomSheet(
+        isDark = isDark,
+        onDismiss = onDismiss
+    ) { dismiss ->
+        SheetHighlightPill(text = "空教室查询", isDark = isDark)
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = "选择校区与楼栋",
+            fontSize = 19.sp,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        if (campuses.size > 1) {
+            Spacer(modifier = Modifier.height(12.dp))
+            LazyRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                items(campuses, key = { it.id }) { campus ->
+                    val isSel = campus.id == sheetCampus?.id
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(if (isSel) selBg else unselBg)
+                            .clickable { sheetCampusId = campus.id }
+                            .padding(horizontal = 13.dp, vertical = 6.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = shortCampusName(campus.name),
+                            fontSize = 12.5.sp,
+                            fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
+                            color = if (isSel) selFg else MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+        val campusBuildings = sheetCampus?.buildings.orEmpty()
+        if (campusBuildings.isEmpty()) {
+            Text(
+                text = "当前校区暂无可选楼栋",
+                fontSize = 13.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = 10.dp)
+            )
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                campusBuildings.chunked(2).forEach { rowItems ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        rowItems.forEach { building ->
+                            val isSel = building.id == selectedBuildingId
+                            val itemShape = RoundedCornerShape(13.dp)
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(itemShape)
+                                    .background(if (isSel) accentBg else unselBg)
+                                    .let { m ->
+                                        if (isSel) m.border(1.dp, accentFg.copy(alpha = 0.45f), itemShape) else m
+                                    }
+                                    .clickable {
+                                        onSelect(sheetCampus?.id.orEmpty(), building.id)
+                                        dismiss()
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                contentAlignment = Alignment.CenterStart
+                            ) {
+                                Text(
+                                    text = building.name,
+                                    fontSize = 13.5.sp,
+                                    fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isSel) accentFg else MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                        if (rowItems.size == 1) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(18.dp))
+        SheetPrimaryActionButton(
+            text = "收起",
+            isDark = isDark,
+            onClick = dismiss
+        )
     }
 }
 
