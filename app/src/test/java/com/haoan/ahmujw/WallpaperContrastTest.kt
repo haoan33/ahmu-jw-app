@@ -163,9 +163,10 @@ class WallpaperContrastTest {
     fun `mixed light sky and dark leaves falls back to crisp white ink`() {
         val w = 32
         val h = 32
-        // 65% bright sky, 35% dark leaves -> too busy for shadowless dark ink, so crisp white ink wins
+        // 67% bright sky, 33% dark leaf clusters (2-column bands) -> too busy for shadowless dark ink
         val grid = IntArray(w * h) { idx ->
-            if (idx % 3 == 0) argb(32, 52, 28) else argb(215, 232, 246)
+            val x = idx % w
+            if (x % 6 < 2) argb(24, 38, 22) else argb(215, 232, 246)
         }
         val metrics = WallpaperColorSampler.evaluateRegion(
             sampleGrid = grid,
