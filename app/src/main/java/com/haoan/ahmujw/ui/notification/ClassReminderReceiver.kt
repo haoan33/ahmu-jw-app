@@ -6,6 +6,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.PowerManager
+import com.haoan.ahmujw.MainActivity
 import com.haoan.ahmujw.core.storage.EncryptedSessionStore
 import com.haoan.ahmujw.data.local.db.AhmuDatabase
 import com.haoan.ahmujw.domain.model.CourseScheduleItem
@@ -16,6 +17,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -29,17 +32,20 @@ object ClassReminderScheduler {
 
     const val ACTION_REFRESH_CLASS_REMINDER = "com.haoan.ahmujw.ACTION_REFRESH_CLASS_REMINDER"
     private const val ALARM_REQUEST_CODE = 20262
+    private const val SHOW_APP_REQUEST_CODE = 20264
+    private const val COURSE_LOOKAHEAD_DAYS = 14L
+    private val refreshMutex = Mutex()
 
-    suspend fun refreshFromDatabaseAndSchedule(context: Context) {
+    suspend fun refreshFromDatabaseAndSchedule(context: Context) = refreshMutex.withLock {
         val appContext = context.applicationContext
         val prefs = EncryptedSessionStore(appContext).preferencesFlow.first()
         val now = LocalDateTime.now()
         val today = now.toLocalDate()
-        val tomorrow = today.plusDays(1)
+        val lookaheadEnd = today.plusDays(COURSE_LOOKAHEAD_DAYS)
         val dao = AhmuDatabase.getInstance(appContext).academicDao()
 
         val entities = runCatching {
-            dao.observeCoursesInRange(today.toString(), tomorrow.toString()).first()
+            dao.observeCoursesInRange(today.toString(), lookaheadEnd.toString()).first()
         }.getOrDefault(emptyList())
 
         val courses = entities.map { c ->
@@ -62,7 +68,7 @@ object ClassReminderScheduler {
             )
         }
 
-        val nextClassWake = LiveClassNotificationManager.updateFromCourses(
+        val plan = LiveClassNotificationManager.updateFromCoursesWithPlan(
             context = appContext,
             courses = courses,
             enabled = prefs.liveClassReminderEnabled,
@@ -110,8 +116,8 @@ object ClassReminderScheduler {
         WidgetUpdater.updateAllWidgets(appContext)
 
         if (!prefs.backgroundReminderWakeEnabled) {
-            scheduleWakeUpAt(appContext, null)
-            return
+            scheduleWakeUpAt(appContext, null, useAlarmClock = false)
+            return@withLock
         }
 
         val todayCourses = courses.filter { it.date == today.toString() }
@@ -120,11 +126,20 @@ object ClassReminderScheduler {
             now = now,
             tomorrowSwitchHour = prefs.widgetStyle.tomorrowSwitchHour
         )
+        val nextClassWake = plan.nextWakeUpAt
         val earliestWake = listOfNotNull(nextClassWake, widgetTransition).minOrNull()
-        scheduleWakeUpAt(appContext, earliestWake)
+            ?: today.plusDays(1).atTime(7, 0)
+        val useAlarmClock = nextClassWake != null &&
+            earliestWake == nextClassWake &&
+            plan.isCriticalBoundaryWake
+        scheduleWakeUpAt(appContext, earliestWake, useAlarmClock = useAlarmClock)
     }
 
-    fun scheduleWakeUpAt(context: Context, wakeUpAt: LocalDateTime?) {
+    fun scheduleWakeUpAt(
+        context: Context,
+        wakeUpAt: LocalDateTime?,
+        useAlarmClock: Boolean = false
+    ) {
         val appContext = context.applicationContext
         val alarmManager = appContext.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
         val pending = buildAlarmPendingIntent(appContext)
@@ -134,6 +149,24 @@ object ClassReminderScheduler {
 
         val triggerAtMs = wakeUpAt.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
             .coerceAtLeast(System.currentTimeMillis() + 5_000L)
+
+        if (useAlarmClock && alarmManager.canScheduleExactAlarms()) {
+            val showIntent = PendingIntent.getActivity(
+                appContext,
+                SHOW_APP_REQUEST_CODE,
+                Intent(appContext, MainActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                },
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            val scheduled = runCatching {
+                alarmManager.setAlarmClock(
+                    AlarmManager.AlarmClockInfo(triggerAtMs, showIntent),
+                    pending
+                )
+            }.isSuccess
+            if (scheduled) return
+        }
 
         if (alarmManager.canScheduleExactAlarms()) {
             alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, pending)

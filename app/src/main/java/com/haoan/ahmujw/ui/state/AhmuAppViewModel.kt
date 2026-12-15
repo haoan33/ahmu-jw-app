@@ -86,10 +86,36 @@ data class WallpaperDecoded(
     val uri: String,
     val imageBitmap: ImageBitmap,
     val averageLuminance: Float,
-    val topLuminance: Float = averageLuminance
+    val topLuminance: Float = averageLuminance,
+    val sampleGrid: IntArray = IntArray(0),
+    val sampleWidth: Int = 0,
+    val sampleHeight: Int = 0
 ) {
     val isPortrait: Boolean
         get() = imageBitmap.height > imageBitmap.width
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is WallpaperDecoded) return false
+        return uri == other.uri &&
+            imageBitmap == other.imageBitmap &&
+            averageLuminance == other.averageLuminance &&
+            topLuminance == other.topLuminance &&
+            sampleWidth == other.sampleWidth &&
+            sampleHeight == other.sampleHeight &&
+            sampleGrid.contentEquals(other.sampleGrid)
+    }
+
+    override fun hashCode(): Int {
+        var result = uri.hashCode()
+        result = 31 * result + imageBitmap.hashCode()
+        result = 31 * result + averageLuminance.hashCode()
+        result = 31 * result + topLuminance.hashCode()
+        result = 31 * result + sampleWidth
+        result = 31 * result + sampleHeight
+        result = 31 * result + sampleGrid.contentHashCode()
+        return result
+    }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -663,13 +689,14 @@ class AhmuAppViewModel(application: Application) : AndroidViewModel(application)
             }
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
         }
-        val thumb = Bitmap.createScaledBitmap(bmp, 32, 32, true)
+        val sampleSize = 32
+        val thumb = Bitmap.createScaledBitmap(bmp, sampleSize, sampleSize, true)
         var lumSum = 0.0
         var topLumSum = 0.0
         val topRows = 10
-        val topCount = 32 * topRows
-        val pixels = IntArray(32 * 32)
-        thumb.getPixels(pixels, 0, 32, 0, 0, 32, 32)
+        val topCount = sampleSize * topRows
+        val pixels = IntArray(sampleSize * sampleSize)
+        thumb.getPixels(pixels, 0, sampleSize, 0, 0, sampleSize, sampleSize)
         thumb.recycle()
         for (i in pixels.indices) {
             val px = pixels[i]
@@ -686,7 +713,10 @@ class AhmuAppViewModel(application: Application) : AndroidViewModel(application)
             uri = rawUri,
             imageBitmap = bmp.asImageBitmap(),
             averageLuminance = (lumSum / pixels.size).toFloat(),
-            topLuminance = (topLumSum / topCount).toFloat()
+            topLuminance = (topLumSum / topCount).toFloat(),
+            sampleGrid = pixels,
+            sampleWidth = sampleSize,
+            sampleHeight = sampleSize
         )
     }.getOrNull()
 }

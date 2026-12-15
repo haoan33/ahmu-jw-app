@@ -61,6 +61,8 @@ import com.haoan.ahmujw.ui.components.ahmuOrientationGlide
 import com.haoan.ahmujw.ui.components.isDarkPalette
 import com.haoan.ahmujw.ui.components.softBoxShadow
 import com.haoan.ahmujw.ui.theme.AhmuColors
+import com.haoan.ahmujw.ui.theme.WallpaperInkProfile
+import com.haoan.ahmujw.ui.theme.adaptiveTextScrim
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -124,8 +126,7 @@ fun ScheduleScreen(
     backdrop: LayerBackdrop?,
     effectiveGlass: GlassLevel,
     useGlassOnPage: Boolean,
-    hasWallpaperOnPage: Boolean,
-    preferLightHeaderInk: Boolean,
+    inkProfile: WallpaperInkProfile,
     onSelectWeek: (Int) -> Unit,
     onOpenWeekPopup: (anchorBounds: Rect?, selectedWeek: Int) -> Unit
 ) {
@@ -175,27 +176,23 @@ fun ScheduleScreen(
     }
     val today = remember { LocalDate.now() }
 
-    val lightInkOverDarkOrWallpaper = preferLightHeaderInk
-    val darkInkOverLightWallpaper = !preferLightHeaderInk && hasWallpaperOnPage
-    val headerTextColor = when {
-        lightInkOverDarkOrWallpaper -> Color.White
-        darkInkOverLightWallpaper -> Color(0xFF0F172A)
-        else -> AhmuColors.LightInk
-    }
-    val axisTextColor = when {
-        lightInkOverDarkOrWallpaper -> Color.White.copy(alpha = 0.88f)
-        darkInkOverLightWallpaper -> Color(0xFF1E293B)
-        else -> AhmuColors.LightInkSecondary
-    }
+    val leftInk = inkProfile.topLeft
+    val rightInk = inkProfile.topRight
+    val weekRowInk = inkProfile.scheduleWeekRow
+    val axisInk = inkProfile.scheduleLeftAxis
+
+    val headerTextColor = leftInk.primaryColor
+    val headerShadow = leftInk.shadow
+    val weekHeaderColor = weekRowInk.primaryColor
+    val weekSubColor = weekRowInk.secondaryColor
+    val weekShadow = weekRowInk.shadow
+    val axisPrimaryColor = axisInk.primaryColor
+    val axisSecondaryColor = axisInk.secondaryColor
+    val axisShadow = axisInk.shadow
     val gridLineColor = when {
-        lightInkOverDarkOrWallpaper -> Color.White.copy(alpha = 0.14f)
-        darkInkOverLightWallpaper -> Color.Black.copy(alpha = 0.10f)
+        weekRowInk.isLightInk -> Color.White.copy(alpha = 0.14f)
+        preferences.useCustomBg -> Color.Black.copy(alpha = 0.10f)
         else -> Color.Black.copy(alpha = 0.06f)
-    }
-    val headerShadow = when {
-        preferLightHeaderInk -> Shadow(Color.Black.copy(alpha = 0.45f), Offset(0f, 1.5f), 6f)
-        darkInkOverLightWallpaper -> Shadow(Color.White.copy(alpha = 0.72f), Offset(0f, 0.5f), 8f)
-        else -> null
     }
 
     val dayNames = listOf("周一", "周二", "周三", "周四", "周五", "周六", "周日")
@@ -235,6 +232,7 @@ fun ScheduleScreen(
                         shadow = headerShadow
                     ),
                     modifier = Modifier
+                        .adaptiveTextScrim(leftInk)
                         .onGloballyPositioned { weekTriggerBounds = it.boundsInRoot() }
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
@@ -245,11 +243,12 @@ fun ScheduleScreen(
                     text = "$semDesc · $unitCount 节制 · 本周也要元气满满 ✨",
                     style = TextStyle(
                         fontSize = if (metrics.isPhoneLandscape) 12.5.sp else 14.sp,
-                        color = axisTextColor,
-                        shadow = headerShadow
+                        color = rightInk.secondaryColor,
+                        shadow = rightInk.shadow
                     ),
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.adaptiveTextScrim(rightInk)
                 )
             }
         } else {
@@ -257,6 +256,7 @@ fun ScheduleScreen(
             Column(
                 modifier = Modifier
                     .padding(horizontal = 16.dp)
+                    .adaptiveTextScrim(leftInk)
                     .ahmuOrientationGlide("sched_head")
                     .onGloballyPositioned { weekTriggerBounds = it.boundsInRoot() }
                     .clickable(
@@ -279,7 +279,7 @@ fun ScheduleScreen(
                     text = "$semDesc · $unitCount 节制 · 本周也要元气满满 ✨",
                     style = TextStyle(
                         fontSize = 13.sp,
-                        color = axisTextColor,
+                        color = leftInk.secondaryColor,
                         shadow = headerShadow
                     )
                 )
@@ -330,16 +330,16 @@ fun ScheduleScreen(
                                     style = TextStyle(
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = if (isToday) Color.White else headerTextColor,
-                                        shadow = if (isToday) null else headerShadow
+                                        color = if (isToday) Color.White else weekHeaderColor,
+                                        shadow = if (isToday) null else weekShadow
                                     )
                                 )
                                 Text(
                                     text = date.format(dateFormatter),
                                     style = TextStyle(
                                         fontSize = 10.5.sp,
-                                        color = if (isToday) Color.White.copy(alpha = 0.9f) else axisTextColor,
-                                        shadow = if (isToday) null else headerShadow
+                                        color = if (isToday) Color.White.copy(alpha = 0.9f) else weekSubColor,
+                                        shadow = if (isToday) null else weekShadow
                                     )
                                 )
                             }
@@ -358,16 +358,16 @@ fun ScheduleScreen(
                                     style = TextStyle(
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = if (isToday) Color.White else headerTextColor,
-                                        shadow = if (isToday) null else headerShadow
+                                        color = if (isToday) Color.White else weekHeaderColor,
+                                        shadow = if (isToday) null else weekShadow
                                     )
                                 )
                                 Text(
                                     text = date.format(dateFormatter),
                                     style = TextStyle(
                                         fontSize = 10.sp,
-                                        color = if (isToday) Color.White.copy(alpha = 0.9f) else axisTextColor,
-                                        shadow = if (isToday) null else headerShadow
+                                        color = if (isToday) Color.White.copy(alpha = 0.9f) else weekSubColor,
+                                        shadow = if (isToday) null else weekShadow
                                     )
                                 )
                             }
@@ -417,8 +417,8 @@ fun ScheduleScreen(
                                                 fontSize = if (metrics.isTabletLandscape) 12.sp else 11.sp,
                                                 lineHeight = if (metrics.isTabletLandscape) 14.sp else 13.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = headerTextColor,
-                                                shadow = headerShadow
+                                                color = axisPrimaryColor,
+                                                shadow = axisShadow
                                             )
                                         )
                                         Spacer(modifier = Modifier.height(1.dp))
@@ -429,8 +429,8 @@ fun ScheduleScreen(
                                             style = TextStyle(
                                                 fontSize = if (metrics.isTabletLandscape) 9.5.sp else 8.5.sp,
                                                 lineHeight = if (metrics.isTabletLandscape) 11.sp else 10.sp,
-                                                color = axisTextColor,
-                                                shadow = headerShadow
+                                                color = axisSecondaryColor,
+                                                shadow = axisShadow
                                             )
                                         )
                                         Text(
@@ -440,8 +440,8 @@ fun ScheduleScreen(
                                             style = TextStyle(
                                                 fontSize = if (metrics.isTabletLandscape) 9.5.sp else 8.5.sp,
                                                 lineHeight = if (metrics.isTabletLandscape) 11.sp else 10.sp,
-                                                color = axisTextColor.copy(alpha = axisTextColor.alpha * 0.78f),
-                                                shadow = headerShadow
+                                                color = axisSecondaryColor.copy(alpha = axisSecondaryColor.alpha * 0.78f),
+                                                shadow = axisShadow
                                             )
                                         )
                                     }

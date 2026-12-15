@@ -53,6 +53,8 @@ import com.haoan.ahmujw.ui.components.ahmuOrientationGlide
 import com.haoan.ahmujw.ui.components.isDarkPalette
 import com.haoan.ahmujw.ui.state.SubRoute
 import com.haoan.ahmujw.ui.theme.AhmuColors
+import com.haoan.ahmujw.ui.theme.WallpaperInkProfile
+import com.haoan.ahmujw.ui.theme.adaptiveTextScrim
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -66,8 +68,7 @@ fun MineScreen(
     backdrop: LayerBackdrop?,
     effectiveGlass: GlassLevel,
     useGlassOnPage: Boolean,
-    hasWallpaperOnPage: Boolean = false,
-    preferLightHeaderInk: Boolean,
+    inkProfile: WallpaperInkProfile,
     hiddenSourceRoute: SubRoute? = null,
     onNavigateSubWithBounds: (SubRoute, Rect?, Float, (@Composable () -> Unit)?) -> Unit,
     onOpenLogin: () -> Unit,
@@ -75,22 +76,10 @@ fun MineScreen(
 ) {
     val isDark = isDarkPalette(preferences.themeMode)
     val metrics = LocalAhmuWindowMetrics.current
-    val darkInkOverLightWallpaper = !preferLightHeaderInk && hasWallpaperOnPage
-    val headerInk = when {
-        preferLightHeaderInk -> Color.White
-        darkInkOverLightWallpaper -> Color(0xFF0F172A)
-        else -> MaterialTheme.colorScheme.onBackground
-    }
-    val subInk = when {
-        preferLightHeaderInk -> Color.White.copy(alpha = 0.80f)
-        darkInkOverLightWallpaper -> Color(0xFF1E293B)
-        else -> headerInk.copy(alpha = 0.78f)
-    }
-    val headerShadow = when {
-        preferLightHeaderInk -> Shadow(Color.Black.copy(alpha = 0.45f), Offset(0f, 1.5f), 6f)
-        darkInkOverLightWallpaper -> Shadow(Color.White.copy(alpha = 0.72f), Offset(0f, 0.5f), 8f)
-        else -> null
-    }
+    val leftInk = inkProfile.topLeft
+    val headerInk = leftInk.primaryColor
+    val subInk = leftInk.secondaryColor
+    val headerShadow = leftInk.shadow
 
     val loggedIn = preferences.userDisplayName.isNotBlank()
     var showLogoutDialog by remember { mutableStateOf(false) }
@@ -282,6 +271,7 @@ fun MineScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(end = 52.dp)
+                        .adaptiveTextScrim(leftInk)
                         .ahmuOrientationGlide("mine_head")
                 ) {
                     Text(

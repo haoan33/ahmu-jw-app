@@ -83,9 +83,6 @@ fun AhmuTheme(
         SideEffect {
             val window = (view.context as? Activity)?.window ?: return@SideEffect
             val controller = WindowCompat.getInsetsController(window, view)
-            // Keep status bar icons crisp against dark mode or dimmed wallpapers
-            val useDarkStatusIcons = !isDark && (!hasWallpaper || wallpaperBrightness >= 0.7f)
-            controller.isAppearanceLightStatusBars = useDarkStatusIcons
             controller.isAppearanceLightNavigationBars = !isDark
         }
     }

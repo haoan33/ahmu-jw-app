@@ -24,9 +24,11 @@ import com.haoan.ahmujw.MainActivity
 import com.haoan.ahmujw.R
 import com.haoan.ahmujw.domain.model.CourseScheduleItem
 import com.haoan.ahmujw.domain.model.ExamTaskItem
+import com.haoan.ahmujw.domain.schedule.ClassReminderPlan
 import com.haoan.ahmujw.domain.schedule.ClassReminderPolicy
 import com.haoan.ahmujw.domain.schedule.NextOrCurrentCourse
 import java.time.LocalDateTime
+import java.time.ZoneId
 
 data class LiveNotificationDiagnostic(
     val hasNotificationPermission: Boolean,
@@ -59,22 +61,41 @@ object LiveClassNotificationManager {
         enabled: Boolean,
         preClassMinutes: Int = 60,
         now: LocalDateTime = LocalDateTime.now()
-    ): LocalDateTime? {
+    ): LocalDateTime? = updateFromCoursesWithPlan(
+        context = context,
+        courses = courses,
+        enabled = enabled,
+        preClassMinutes = preClassMinutes,
+        now = now
+    ).nextWakeUpAt
+
+    fun updateFromCoursesWithPlan(
+        context: Context,
+        courses: List<CourseScheduleItem>,
+        enabled: Boolean,
+        preClassMinutes: Int = 60,
+        now: LocalDateTime = LocalDateTime.now()
+    ): ClassReminderPlan {
         if (!enabled) {
             cancelClassReminder(context)
-            return null
+            return ClassReminderPlan(activeReminder = null, elapsedPercent = 0, nextWakeUpAt = null)
         }
         val plan = ClassReminderPolicy.evaluate(
             courses = courses,
             now = now,
             preClassWindowMinutes = preClassMinutes.toLong()
         )
+        val boundaryEpochMs = plan.boundaryTime
+            ?.atZone(ZoneId.systemDefault())
+            ?.toInstant()
+            ?.toEpochMilli()
         postReminderInternal(
             context = context,
             nextOrCurrent = plan.activeReminder,
-            progressPercentOverride = plan.elapsedPercent
+            progressPercentOverride = plan.elapsedPercent,
+            boundaryEpochMs = boundaryEpochMs
         )
-        return plan.nextWakeUpAt
+        return plan
     }
 
     fun cancelClassReminder(context: Context) {
@@ -238,7 +259,8 @@ object LiveClassNotificationManager {
     private fun postReminderInternal(
         context: Context,
         nextOrCurrent: NextOrCurrentCourse?,
-        progressPercentOverride: Int
+        progressPercentOverride: Int,
+        boundaryEpochMs: Long? = null
     ): Notification? {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return null
         ensureChannel(manager)
@@ -326,6 +348,13 @@ object LiveClassNotificationManager {
             .setRequestPromotedOngoing(true)
             .setShortCriticalText(shortText)
             .setStyle(progressStyle)
+
+        if (boundaryEpochMs != null) {
+            builder
+                .setWhen(boundaryEpochMs)
+                .setUsesChronometer(true)
+                .setChronometerCountDown(true)
+        }
 
         getAppBadgeBitmap(context)?.let { badge ->
             builder.setLargeIcon(badge)

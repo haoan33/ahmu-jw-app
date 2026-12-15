@@ -59,6 +59,8 @@ import com.haoan.ahmujw.ui.components.ahmuOrientationGlide
 import com.haoan.ahmujw.ui.components.isDarkPalette
 import com.haoan.ahmujw.ui.components.softBoxShadow
 import com.haoan.ahmujw.ui.theme.AhmuColors
+import com.haoan.ahmujw.ui.theme.WallpaperInkProfile
+import com.haoan.ahmujw.ui.theme.adaptiveTextScrim
 import com.kyant.backdrop.backdrops.LayerBackdrop
 
 private enum class GradeFilter(val label: String) {
@@ -76,8 +78,7 @@ fun GradesScreen(
     backdrop: LayerBackdrop?,
     effectiveGlass: GlassLevel,
     useGlassOnPage: Boolean,
-    hasWallpaperOnPage: Boolean = false,
-    preferLightHeaderInk: Boolean,
+    inkProfile: WallpaperInkProfile,
     onEnterScreen: () -> Unit,
     onOpenSemesterPopup: (
         anchorBounds: Rect?,
@@ -88,22 +89,10 @@ fun GradesScreen(
 ) {
     LaunchedEffect(Unit) { onEnterScreen() }
 
-    val darkInkOverLightWallpaper = !preferLightHeaderInk && hasWallpaperOnPage
-    val headerInk = when {
-        preferLightHeaderInk -> Color.White
-        darkInkOverLightWallpaper -> Color(0xFF0F172A)
-        else -> MaterialTheme.colorScheme.onBackground
-    }
-    val subInk = when {
-        preferLightHeaderInk -> Color.White.copy(alpha = 0.80f)
-        darkInkOverLightWallpaper -> Color(0xFF1E293B)
-        else -> headerInk.copy(alpha = 0.78f)
-    }
-    val headerShadow = when {
-        preferLightHeaderInk -> Shadow(Color.Black.copy(alpha = 0.45f), Offset(0f, 1.5f), 6f)
-        darkInkOverLightWallpaper -> Shadow(Color.White.copy(alpha = 0.72f), Offset(0f, 0.5f), 8f)
-        else -> null
-    }
+    val leftInk = inkProfile.topLeft
+    val headerInk = leftInk.primaryColor
+    val subInk = leftInk.secondaryColor
+    val headerShadow = leftInk.shadow
 
     var selectedSemesterCode by remember { mutableStateOf("ALL") }
     var filter by remember { mutableStateOf(GradeFilter.ALL) }
@@ -150,7 +139,11 @@ fun GradesScreen(
                 .ahmuOrientationGlide("grades_head"),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(modifier = Modifier.weight(1f)) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .adaptiveTextScrim(leftInk)
+            ) {
                 Text(
                     text = "成绩",
                     style = TextStyle(
@@ -386,7 +379,11 @@ fun GradesScreen(
                                 .padding(horizontal = 16.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
+                            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .adaptiveTextScrim(leftInk)
+            ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)

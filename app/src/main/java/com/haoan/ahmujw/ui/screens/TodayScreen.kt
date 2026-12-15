@@ -71,6 +71,8 @@ import com.haoan.ahmujw.ui.components.softBoxShadow
 import com.haoan.ahmujw.ui.state.MainTab
 import com.haoan.ahmujw.ui.state.SubRoute
 import com.haoan.ahmujw.ui.theme.AhmuColors
+import com.haoan.ahmujw.ui.theme.WallpaperInkProfile
+import com.haoan.ahmujw.ui.theme.adaptiveTextScrim
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import java.time.DayOfWeek
 import java.time.Duration
@@ -133,8 +135,7 @@ fun TodayScreen(
     backdrop: LayerBackdrop?,
     effectiveGlass: GlassLevel,
     useGlassOnPage: Boolean,
-    hasWallpaperOnPage: Boolean,
-    preferLightHeaderInk: Boolean,
+    inkProfile: WallpaperInkProfile,
     hiddenSourceRoute: SubRoute? = null,
     onEnsureCalendarLoaded: () -> Unit = {},
     onNavigateTab: (MainTab) -> Unit,
@@ -161,22 +162,11 @@ fun TodayScreen(
         }
     }
 
-    val darkInkOverLightWallpaper = !preferLightHeaderInk && hasWallpaperOnPage
-    val headerInk = when {
-        preferLightHeaderInk -> Color.White
-        darkInkOverLightWallpaper -> Color(0xFF0F172A)
-        else -> MaterialTheme.colorScheme.onBackground
-    }
-    val headerSubInk = when {
-        preferLightHeaderInk -> Color.White.copy(alpha = 0.80f)
-        darkInkOverLightWallpaper -> Color(0xFF1E293B)
-        else -> headerInk.copy(alpha = 0.76f)
-    }
-    val headerShadow = when {
-        preferLightHeaderInk -> Shadow(Color.Black.copy(alpha = 0.45f), Offset(0f, 1.5f), 6f)
-        darkInkOverLightWallpaper -> Shadow(Color.White.copy(alpha = 0.72f), Offset(0f, 0.5f), 8f)
-        else -> null
-    }
+    val leftInk = inkProfile.topLeft
+    val rightInk = inkProfile.topRight
+    val headerInk = leftInk.primaryColor
+    val headerSubInk = leftInk.secondaryColor
+    val headerShadow = leftInk.shadow
 
     var calCountdownBounds by remember { mutableStateOf<Rect?>(null) }
     val metrics = LocalAhmuWindowMetrics.current
@@ -214,7 +204,8 @@ fun TodayScreen(
                         letterSpacing = (-0.5).sp,
                         color = headerInk,
                         shadow = headerShadow
-                    )
+                    ),
+                    modifier = Modifier.adaptiveTextScrim(leftInk)
                 )
                 Spacer(modifier = Modifier.weight(1f))
                 if (isStaleOver24h) {
@@ -236,11 +227,12 @@ fun TodayScreen(
                     text = "$semTitle · $moodSuffix",
                     style = TextStyle(
                         fontSize = if (metrics.isPhoneLandscape) 12.5.sp else 14.sp,
-                        color = headerSubInk,
-                        shadow = headerShadow
+                        color = rightInk.secondaryColor,
+                        shadow = rightInk.shadow
                     ),
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.adaptiveTextScrim(rightInk)
                 )
             }
         } else {
@@ -250,7 +242,11 @@ fun TodayScreen(
                     .ahmuOrientationGlide("today_head"),
                 verticalAlignment = Alignment.Bottom
             ) {
-                Column(modifier = Modifier.weight(1f)) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .adaptiveTextScrim(leftInk)
+                ) {
                     Text(
                         text = "$weekdayName · 第 $weekNum 周",
                         style = TextStyle(
@@ -658,7 +654,11 @@ fun TodayScreen(
                                         .background(courseAccentColor(course.courseName))
                                 )
                                 Spacer(modifier = Modifier.width(10.dp))
-                                Column(modifier = Modifier.weight(1f)) {
+                                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .adaptiveTextScrim(leftInk)
+                ) {
                                     Text(
                                         text = course.courseName,
                                         fontSize = 14.sp,
@@ -1138,7 +1138,11 @@ fun TodayScreen(
                                             .padding(horizontal = 12.dp, vertical = 10.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Column(modifier = Modifier.weight(1f)) {
+                                        Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .adaptiveTextScrim(leftInk)
+                ) {
                                             Text(
                                                 text = ms.label,
                                                 fontSize = 14.sp,
@@ -1204,7 +1208,11 @@ fun TodayScreen(
                                         .padding(vertical = 2.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Column(modifier = Modifier.weight(1f)) {
+                                    Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .adaptiveTextScrim(leftInk)
+                ) {
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(5.dp)
@@ -1280,7 +1288,11 @@ fun TodayScreen(
                                         .padding(vertical = 2.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Column(modifier = Modifier.weight(1f)) {
+                                    Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .adaptiveTextScrim(leftInk)
+                ) {
                                         Text(
                                             text = cd.title,
                                             fontSize = 14.sp,

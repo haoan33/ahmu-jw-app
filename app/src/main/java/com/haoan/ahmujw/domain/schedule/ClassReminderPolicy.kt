@@ -9,14 +9,17 @@ import java.time.LocalTime
 data class ClassReminderPlan(
     val activeReminder: NextOrCurrentCourse?,
     val elapsedPercent: Int,
-    val nextWakeUpAt: LocalDateTime?
+    val nextWakeUpAt: LocalDateTime?,
+    val boundaryTime: LocalDateTime? = null,
+    val isCriticalBoundaryWake: Boolean = false
 )
 
 /**
  * Pure scheduling policy deciding:
- * 1) Whether a class live notification should currently be displayed (ongoing or within 60 min of start).
- * 2) Exact ceil-minute countdown and progress percentage.
- * 3) Exact next alarm wake-up timestamp (either 60 min before next class, or the next minute tick).
+ * 1) Whether a class live notification should currently be displayed (ongoing or within pre-class window).
+ * 2) Exact ceil-minute countdown, boundary timestamp for live chronometer, and progress percentage.
+ * 3) Exact next alarm wake-up timestamp and whether it is a critical boundary transition
+ *    (window open, class start, or class end) requiring high-priority AlarmClock wake-up.
  */
 object ClassReminderPolicy {
 
@@ -56,12 +59,15 @@ object ClassReminderPolicy {
             val delayToNextTick = (if (remSec == 0L) 60L else remSec) + 1L
             val candidateWake = now.plusSeconds(delayToNextTick)
             val endWake = endDt.plusSeconds(1L)
-            val nextWake = if (candidateWake.isAfter(endWake)) endWake else candidateWake
+            val hitsBoundary = !candidateWake.isBefore(endWake)
+            val nextWake = if (hitsBoundary) endWake else candidateWake
 
             return ClassReminderPlan(
                 activeReminder = NextOrCurrentCourse(item, isOngoing = true, minutesUntilBoundary = displayMin),
                 elapsedPercent = percent,
-                nextWakeUpAt = nextWake
+                nextWakeUpAt = nextWake,
+                boundaryTime = endDt,
+                isCriticalBoundaryWake = hitsBoundary
             )
         }
 
@@ -70,11 +76,13 @@ object ClassReminderPolicy {
         val windowStart = startDt.minusMinutes(preClassWindowMinutes.coerceIn(15L, 120L))
 
         if (now.isBefore(windowStart)) {
-            // Too early to show capsule; schedule single wake-up when 60-minute window opens
+            // Too early to show capsule; schedule high-priority wake-up when pre-class window opens
             return ClassReminderPlan(
                 activeReminder = null,
                 elapsedPercent = 0,
-                nextWakeUpAt = windowStart.plusSeconds(1L)
+                nextWakeUpAt = windowStart.plusSeconds(1L),
+                boundaryTime = startDt,
+                isCriticalBoundaryWake = true
             )
         }
 
@@ -84,12 +92,15 @@ object ClassReminderPolicy {
         val delayToNextTick = (if (remSec == 0L) 60L else remSec) + 1L
         val candidateWake = now.plusSeconds(delayToNextTick)
         val startWake = startDt.plusSeconds(1L)
-        val nextWake = if (candidateWake.isAfter(startWake)) startWake else candidateWake
+        val hitsBoundary = !candidateWake.isBefore(startWake)
+        val nextWake = if (hitsBoundary) startWake else candidateWake
 
         return ClassReminderPlan(
             activeReminder = NextOrCurrentCourse(item, isOngoing = false, minutesUntilBoundary = displayMin),
             elapsedPercent = percent,
-            nextWakeUpAt = nextWake
+            nextWakeUpAt = nextWake,
+            boundaryTime = startDt,
+            isCriticalBoundaryWake = hitsBoundary
         )
     }
 }

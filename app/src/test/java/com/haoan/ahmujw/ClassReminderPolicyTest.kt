@@ -43,6 +43,8 @@ class ClassReminderPolicyTest {
 
         assertNull(plan.activeReminder)
         assertEquals(LocalDateTime.of(2026, 12, 14, 9, 10, 1), plan.nextWakeUpAt)
+        assertEquals(LocalDateTime.of(2026, 12, 14, 10, 10, 0), plan.boundaryTime)
+        assertTrue(plan.isCriticalBoundaryWake)
     }
 
     @Test
@@ -58,6 +60,8 @@ class ClassReminderPolicyTest {
         assertEquals(22, plan.elapsedPercent)
         // 19:17:20 -> next whole-minute boundary past 19:18:00 (+1s buffer)
         assertEquals(LocalDateTime.of(2026, 12, 14, 19, 18, 1), plan.nextWakeUpAt)
+        assertEquals(LocalDateTime.of(2026, 12, 14, 19, 29, 0), plan.boundaryTime)
+        assertFalse(plan.isCriticalBoundaryWake)
     }
 
     @Test
@@ -72,5 +76,7 @@ class ClassReminderPolicyTest {
         assertTrue(plan.activeReminder!!.isOngoing)
         assertEquals(1L, plan.activeReminder!!.minutesUntilBoundary)
         assertEquals(LocalDateTime.of(2026, 12, 14, 19, 15, 1), plan.nextWakeUpAt)
+        assertEquals(LocalDateTime.of(2026, 12, 14, 19, 15, 0), plan.boundaryTime)
+        assertTrue(plan.isCriticalBoundaryWake)
     }
 }

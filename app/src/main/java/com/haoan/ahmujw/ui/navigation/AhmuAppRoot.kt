@@ -131,6 +131,9 @@ import com.haoan.ahmujw.ui.screens.TodayScreen
 import com.haoan.ahmujw.ui.state.AhmuAppViewModel
 import com.haoan.ahmujw.ui.state.MainTab
 import com.haoan.ahmujw.ui.state.SubRoute
+import com.haoan.ahmujw.ui.theme.AdaptiveInkStyle
+import com.haoan.ahmujw.ui.theme.WallpaperColorSampler
+import com.haoan.ahmujw.ui.theme.WallpaperInkProfile
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -398,20 +401,83 @@ fun AhmuAppRoot(
     // Default background is a rich sky-blue gradient, so Type 5 main cards use Liquid Glass on both default and custom backgrounds
     val useGlassOnPage = effectiveGlass != GlassLevel.OFF
 
-    val baseLum = if (isDark) 0.05f else 0.96f
-    val rawWallLum = activeLandscapeWallpaper?.let {
-        0.65f * it.topLuminance + 0.35f * it.averageLuminance
-    } ?: 1f
-    val wallLum = rawWallLum * preferences.bgBrightness
-    val perceivedBgLum = lerp(baseLum, wallLum, preferences.bgOpacity)
-    val preferLightHeaderInk = isDark || (hasWallpaperOnPage && perceivedBgLum < 0.50f)
+    val useAmbientBlurForPortrait = hasWallpaperOnPage &&
+        activeLandscapeWallpaper != null &&
+        windowMetrics.isLandscape &&
+        activeLandscapeWallpaper.isPortrait &&
+        (bgFitMode == LandscapeBgFit.AMBIENT_BLUR ||
+            (bgFitMode == LandscapeBgFit.SEPARATE_IMAGE && landscapeWallpaperDecoded == null))
+
+    val inkProfile = remember(
+        hasWallpaperOnPage,
+        activeLandscapeWallpaper,
+        windowMetrics.widthPx,
+        windowMetrics.heightPx,
+        windowMetrics.isLandscape,
+        useAmbientBlurForPortrait,
+        preferences.bgBrightness,
+        preferences.bgOpacity,
+        isDark
+    ) {
+        if (!hasWallpaperOnPage || activeLandscapeWallpaper == null) {
+            WallpaperInkProfile.defaultForTheme(isDark)
+        } else {
+            val imgW = activeLandscapeWallpaper.imageBitmap.width
+            val imgH = activeLandscapeWallpaper.imageBitmap.height
+            fun evalRect(left: Float, top: Float, right: Float, bottom: Float) =
+                WallpaperColorSampler.evaluateRegion(
+                    sampleGrid = activeLandscapeWallpaper.sampleGrid,
+                    sampleWidth = activeLandscapeWallpaper.sampleWidth,
+                    sampleHeight = activeLandscapeWallpaper.sampleHeight,
+                    imageWidth = imgW,
+                    imageHeight = imgH,
+                    screenWidthPx = windowMetrics.widthPx,
+                    screenHeightPx = windowMetrics.heightPx,
+                    useAmbientBlurForPortrait = useAmbientBlurForPortrait,
+                    bgBrightness = preferences.bgBrightness,
+                    bgOpacity = preferences.bgOpacity,
+                    isDarkTheme = isDark,
+                    region = WallpaperColorSampler.NormalizedRect(left, top, right, bottom)
+                )
+
+            val topLeftMetrics = if (windowMetrics.isLandscape) {
+                evalRect(0.02f, 0.02f, 0.44f, 0.14f)
+            } else {
+                evalRect(0.03f, 0.03f, 0.72f, 0.16f)
+            }
+            val topRightMetrics = if (windowMetrics.isLandscape) {
+                evalRect(0.54f, 0.02f, 0.94f, 0.14f)
+            } else {
+                topLeftMetrics
+            }
+            val weekRowMetrics = if (windowMetrics.isLandscape) {
+                evalRect(0.08f, 0.11f, 0.94f, 0.19f)
+            } else {
+                evalRect(0.09f, 0.14f, 0.98f, 0.22f)
+            }
+            val leftAxisMetrics = if (windowMetrics.isLandscape) {
+                evalRect(0.01f, 0.19f, 0.07f, 0.96f)
+            } else {
+                evalRect(0.01f, 0.22f, 0.10f, 0.88f)
+            }
+            val statusMetrics = evalRect(0.02f, 0.00f, 0.98f, 0.045f)
+
+            WallpaperInkProfile(
+                topLeft = AdaptiveInkStyle.forWallpaper(topLeftMetrics),
+                topRight = AdaptiveInkStyle.forWallpaper(topRightMetrics),
+                scheduleWeekRow = AdaptiveInkStyle.forWallpaper(weekRowMetrics),
+                scheduleLeftAxis = AdaptiveInkStyle.forWallpaper(leftAxisMetrics),
+                lightStatusBarIcons = statusMetrics.preferLightInk
+            )
+        }
+    }
 
     if (!view.isInEditMode) {
-        val statusIconLight = subStack.isEmpty() && preferLightHeaderInk
+        val statusIconLight = if (subStack.isEmpty()) inkProfile.lightStatusBarIcons else isDark
         LaunchedEffect(statusIconLight, isDark) {
             val window = (view.context as? Activity)?.window ?: return@LaunchedEffect
             val controller = WindowCompat.getInsetsController(window, view)
-            controller.isAppearanceLightStatusBars = if (isDark) false else !statusIconLight
+            controller.isAppearanceLightStatusBars = !statusIconLight
             controller.isAppearanceLightNavigationBars = !isDark
         }
     }
@@ -561,11 +627,6 @@ fun AhmuAppRoot(
                                 )
                             )
                         }
-                        val useAmbientBlurForPortrait = windowMetrics.isLandscape &&
-                            activeLandscapeWallpaper.isPortrait &&
-                            (bgFitMode == LandscapeBgFit.AMBIENT_BLUR ||
-                                (bgFitMode == LandscapeBgFit.SEPARATE_IMAGE && landscapeWallpaperDecoded == null))
-
                         if (useAmbientBlurForPortrait) {
                             // 1. Blurred ambient backdrop filling left/right wings in matching color temperature
                             val ambientBlurPx = with(density) { 28.dp.toPx() }
@@ -688,8 +749,7 @@ fun AhmuAppRoot(
                             backdrop = bgBackdrop,
                             effectiveGlass = effectiveGlass,
                             useGlassOnPage = useGlassOnPage,
-                            hasWallpaperOnPage = hasWallpaperOnPage,
-                            preferLightHeaderInk = preferLightHeaderInk,
+                            inkProfile = inkProfile,
                             hiddenSourceRoute = hiddenSourceRoute,
                             onEnsureCalendarLoaded = viewModel::onEnsureTodayCalendarLoaded,
                             onNavigateTab = { activeTab = it },
@@ -704,8 +764,7 @@ fun AhmuAppRoot(
                             backdrop = bgBackdrop,
                             effectiveGlass = effectiveGlass,
                             useGlassOnPage = useGlassOnPage,
-                            hasWallpaperOnPage = hasWallpaperOnPage,
-                            preferLightHeaderInk = preferLightHeaderInk,
+                            inkProfile = inkProfile,
                             onSelectWeek = viewModel::selectWeek,
                             onOpenWeekPopup = { bounds, currWeek ->
                                 activePopup = AnchoredPopupState.WeekGrid(bounds, currWeek)
@@ -719,8 +778,7 @@ fun AhmuAppRoot(
                             backdrop = bgBackdrop,
                             effectiveGlass = effectiveGlass,
                             useGlassOnPage = useGlassOnPage,
-                            hasWallpaperOnPage = hasWallpaperOnPage,
-                            preferLightHeaderInk = preferLightHeaderInk,
+                            inkProfile = inkProfile,
                             onEnterScreen = viewModel::onEnterGradesScreen,
                             onOpenSemesterPopup = { bounds, selCode, opts, onPick ->
                                 activePopup = AnchoredPopupState.ListMenu(bounds, alignEnd = true, selCode, opts, onPick)
@@ -731,8 +789,7 @@ fun AhmuAppRoot(
                             backdrop = bgBackdrop,
                             effectiveGlass = effectiveGlass,
                             useGlassOnPage = useGlassOnPage,
-                            hasWallpaperOnPage = hasWallpaperOnPage,
-                            preferLightHeaderInk = preferLightHeaderInk,
+                            inkProfile = inkProfile,
                             hiddenSourceRoute = hiddenSourceRoute,
                             onNavigateSubWithBounds = { route, bounds, cornerDp, content -> openSub(route, bounds, cornerDp, content) },
                             onOpenLogin = { viewModel.openLogin(LoginMode.PRIMARY_MOBILE) },
