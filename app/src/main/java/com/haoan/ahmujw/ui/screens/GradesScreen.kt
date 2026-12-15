@@ -60,7 +60,6 @@ import com.haoan.ahmujw.ui.components.isDarkPalette
 import com.haoan.ahmujw.ui.components.softBoxShadow
 import com.haoan.ahmujw.ui.theme.AhmuColors
 import com.haoan.ahmujw.ui.theme.WallpaperInkProfile
-import com.haoan.ahmujw.ui.theme.adaptiveTextScrim
 import com.kyant.backdrop.backdrops.LayerBackdrop
 
 private enum class GradeFilter(val label: String) {
@@ -139,11 +138,7 @@ fun GradesScreen(
                 .ahmuOrientationGlide("grades_head"),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .adaptiveTextScrim(leftInk)
-            ) {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "成绩",
                     style = TextStyle(
@@ -379,11 +374,7 @@ fun GradesScreen(
                                 .padding(horizontal = 16.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .adaptiveTextScrim(leftInk)
-            ) {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)

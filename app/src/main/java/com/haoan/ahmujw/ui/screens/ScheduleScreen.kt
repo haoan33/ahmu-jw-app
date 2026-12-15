@@ -62,7 +62,6 @@ import com.haoan.ahmujw.ui.components.isDarkPalette
 import com.haoan.ahmujw.ui.components.softBoxShadow
 import com.haoan.ahmujw.ui.theme.AhmuColors
 import com.haoan.ahmujw.ui.theme.WallpaperInkProfile
-import com.haoan.ahmujw.ui.theme.adaptiveTextScrim
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -232,7 +231,6 @@ fun ScheduleScreen(
                         shadow = headerShadow
                     ),
                     modifier = Modifier
-                        .adaptiveTextScrim(leftInk)
                         .onGloballyPositioned { weekTriggerBounds = it.boundsInRoot() }
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
@@ -247,8 +245,7 @@ fun ScheduleScreen(
                         shadow = rightInk.shadow
                     ),
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.adaptiveTextScrim(rightInk)
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         } else {
@@ -256,7 +253,6 @@ fun ScheduleScreen(
             Column(
                 modifier = Modifier
                     .padding(horizontal = 16.dp)
-                    .adaptiveTextScrim(leftInk)
                     .ahmuOrientationGlide("sched_head")
                     .onGloballyPositioned { weekTriggerBounds = it.boundsInRoot() }
                     .clickable(

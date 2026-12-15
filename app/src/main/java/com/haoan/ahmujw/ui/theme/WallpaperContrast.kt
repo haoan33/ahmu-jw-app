@@ -1,13 +1,8 @@
 package com.haoan.ahmujw.ui.theme
 
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.graphics.drawscope.withTransform
-import androidx.compose.ui.unit.dp
 import kotlin.math.pow
 
 /**
@@ -138,10 +133,11 @@ object WallpaperColorSampler {
         val p15Y = sortedYs[p15Idx]
         val p85Y = sortedYs[p85Idx]
 
-        // Dark ink (#0F172A, Y ≈ 0.0086) only looks clean without a white halo when the region is truly light
-        // and not dominated by dark patches (tree shadows, dark roofs, etc.).
-        val useDarkInk = (meanL >= 56f && medianL >= 54f && p15L >= 38f) ||
-            (meanL >= 66f && medianL >= 64f && p15L >= 28f)
+        // Dark ink (#0F172A, Y ≈ 0.0086) only looks clean without any halo when the region is genuinely bright
+        // and free of dark patches (tree shadows, dark roofs, etc.). Busy/mixed backgrounds fall back to crisp white ink
+        // with a soft natural drop shadow.
+        val useDarkInk = (meanL >= 58f && medianL >= 56f && p15L >= 42f) ||
+            (meanL >= 72f && medianL >= 70f && p15L >= 32f)
         val preferLight = !useDarkInk
 
         val darkInkLuminance = 0.0086f
@@ -151,23 +147,13 @@ object WallpaperColorSampler {
             (p15Y + 0.05f) / (darkInkLuminance + 0.05f)
         }
 
-        // Only add a gentle, wide radial scrim when the chosen ink hits busy/borderline spots (< 4.5 contrast).
-        val scrimAlpha = when {
-            worstContrast >= 4.6f -> 0f
-            worstContrast >= 3.2f -> ((4.6f - worstContrast) / 1.4f) * (if (preferLight) 0.18f else 0.24f)
-            else -> {
-                val extra = ((3.2f - worstContrast).coerceAtMost(1.8f) / 1.8f) * 0.14f
-                (if (preferLight) 0.18f else 0.24f) + extra
-            }
-        }.coerceIn(0f, 0.38f)
-
         return RegionMetrics(
             preferLightInk = preferLight,
             meanLStar = meanL,
             p15LStar = p15L,
             p85LStar = p85L,
             worstContrast = worstContrast,
-            scrimAlpha = scrimAlpha
+            scrimAlpha = 0f
         )
     }
 
@@ -279,9 +265,7 @@ data class AdaptiveInkStyle(
     val isLightInk: Boolean,
     val primaryColor: Color,
     val secondaryColor: Color,
-    val shadow: Shadow? = null,
-    val scrimColor: Color = Color.Transparent,
-    val scrimAlpha: Float = 0f
+    val shadow: Shadow? = null
 ) {
     companion object {
         fun forWallpaper(metrics: WallpaperColorSampler.RegionMetrics): AdaptiveInkStyle {
@@ -289,24 +273,20 @@ data class AdaptiveInkStyle(
                 AdaptiveInkStyle(
                     isLightInk = true,
                     primaryColor = Color.White,
-                    secondaryColor = Color.White.copy(alpha = 0.86f),
+                    secondaryColor = Color.White.copy(alpha = 0.88f),
                     shadow = Shadow(
-                        color = Color.Black.copy(alpha = 0.34f),
+                        color = Color.Black.copy(alpha = 0.36f),
                         offset = Offset(0f, 1.5f),
-                        blurRadius = 7f
-                    ),
-                    scrimColor = Color.Black,
-                    scrimAlpha = metrics.scrimAlpha
+                        blurRadius = 6f
+                    )
                 )
             } else {
-                // Dark ink NEVER uses a white character halo; a wide soft light wash handles busy backgrounds cleanly.
+                // Dark ink NEVER uses a white character halo.
                 AdaptiveInkStyle(
                     isLightInk = false,
                     primaryColor = Color(0xFF0F172A),
                     secondaryColor = Color(0xFF1E293B),
-                    shadow = null,
-                    scrimColor = Color.White,
-                    scrimAlpha = metrics.scrimAlpha
+                    shadow = null
                 )
             }
         }
@@ -347,39 +327,6 @@ data class WallpaperInkProfile(
                 scheduleWeekRow = base,
                 scheduleLeftAxis = base,
                 lightStatusBarIcons = isDark
-            )
-        }
-    }
-}
-
-/**
- * Draws an unclipped, soft elliptical radial atmospheric wash behind text directly on a busy wallpaper.
- * Produces zero visible box edge and avoids ugly per-glyph white glows around dark text.
- */
-fun Modifier.adaptiveTextScrim(style: AdaptiveInkStyle): Modifier {
-    if (style.scrimAlpha <= 0.01f || style.scrimColor == Color.Transparent) return this
-    return this.drawBehind {
-        if (size.width <= 1f || size.height <= 1f) return@drawBehind
-        val cx = size.width * 0.5f
-        val cy = size.height * 0.5f
-        val rx = (size.width * 0.72f).coerceAtLeast(size.height * 1.45f).coerceAtLeast(48f)
-        val ry = (size.height * 1.65f).coerceAtLeast(28.dp.toPx()).coerceAtLeast(32f)
-        val base = style.scrimColor
-        val a = style.scrimAlpha
-        withTransform({
-            scale(scaleX = 1f, scaleY = ry / rx, pivot = Offset(cx, cy))
-        }) {
-            drawCircle(
-                brush = Brush.radialGradient(
-                    0.00f to base.copy(alpha = a),
-                    0.42f to base.copy(alpha = a * 0.65f),
-                    0.76f to base.copy(alpha = a * 0.22f),
-                    1.00f to Color.Transparent,
-                    center = Offset(cx, cy),
-                    radius = rx
-                ),
-                radius = rx,
-                center = Offset(cx, cy)
             )
         }
     }

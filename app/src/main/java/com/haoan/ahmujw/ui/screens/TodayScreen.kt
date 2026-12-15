@@ -72,7 +72,6 @@ import com.haoan.ahmujw.ui.state.MainTab
 import com.haoan.ahmujw.ui.state.SubRoute
 import com.haoan.ahmujw.ui.theme.AhmuColors
 import com.haoan.ahmujw.ui.theme.WallpaperInkProfile
-import com.haoan.ahmujw.ui.theme.adaptiveTextScrim
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import java.time.DayOfWeek
 import java.time.Duration
@@ -204,8 +203,7 @@ fun TodayScreen(
                         letterSpacing = (-0.5).sp,
                         color = headerInk,
                         shadow = headerShadow
-                    ),
-                    modifier = Modifier.adaptiveTextScrim(leftInk)
+                    )
                 )
                 Spacer(modifier = Modifier.weight(1f))
                 if (isStaleOver24h) {
@@ -231,8 +229,7 @@ fun TodayScreen(
                         shadow = rightInk.shadow
                     ),
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.adaptiveTextScrim(rightInk)
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         } else {
@@ -242,11 +239,7 @@ fun TodayScreen(
                     .ahmuOrientationGlide("today_head"),
                 verticalAlignment = Alignment.Bottom
             ) {
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .adaptiveTextScrim(leftInk)
-                ) {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "$weekdayName · 第 $weekNum 周",
                         style = TextStyle(
@@ -654,11 +647,7 @@ fun TodayScreen(
                                         .background(courseAccentColor(course.courseName))
                                 )
                                 Spacer(modifier = Modifier.width(10.dp))
-                                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .adaptiveTextScrim(leftInk)
-                ) {
+                                Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = course.courseName,
                                         fontSize = 14.sp,
@@ -1138,11 +1127,7 @@ fun TodayScreen(
                                             .padding(horizontal = 12.dp, vertical = 10.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .adaptiveTextScrim(leftInk)
-                ) {
+                                        Column(modifier = Modifier.weight(1f)) {
                                             Text(
                                                 text = ms.label,
                                                 fontSize = 14.sp,
@@ -1208,11 +1193,7 @@ fun TodayScreen(
                                         .padding(vertical = 2.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .adaptiveTextScrim(leftInk)
-                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(5.dp)
@@ -1288,11 +1269,7 @@ fun TodayScreen(
                                         .padding(vertical = 2.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .adaptiveTextScrim(leftInk)
-                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
                                         Text(
                                             text = cd.title,
                                             fontSize = 14.sp,

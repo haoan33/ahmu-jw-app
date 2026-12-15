@@ -160,12 +160,12 @@ class WallpaperContrastTest {
     }
 
     @Test
-    fun `mixed light sky and dark leaves adds gentle scrim for readability`() {
+    fun `mixed light sky and dark leaves falls back to crisp white ink`() {
         val w = 32
         val h = 32
-        // 75% bright sky, 25% dark leaves
+        // 65% bright sky, 35% dark leaves -> too busy for shadowless dark ink, so crisp white ink wins
         val grid = IntArray(w * h) { idx ->
-            if (idx % 4 == 0) argb(48, 72, 42) else argb(218, 234, 248)
+            if (idx % 3 == 0) argb(32, 52, 28) else argb(215, 232, 246)
         }
         val metrics = WallpaperColorSampler.evaluateRegion(
             sampleGrid = grid,
@@ -181,7 +181,6 @@ class WallpaperContrastTest {
             isDarkTheme = false,
             region = WallpaperColorSampler.NormalizedRect(0.54f, 0.02f, 0.94f, 0.14f)
         )
-        assertFalse(metrics.preferLightInk)
-        assertTrue(metrics.scrimAlpha > 0.05f)
+        assertTrue(metrics.preferLightInk)
     }
 }

@@ -54,7 +54,6 @@ import com.haoan.ahmujw.ui.components.isDarkPalette
 import com.haoan.ahmujw.ui.state.SubRoute
 import com.haoan.ahmujw.ui.theme.AhmuColors
 import com.haoan.ahmujw.ui.theme.WallpaperInkProfile
-import com.haoan.ahmujw.ui.theme.adaptiveTextScrim
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -271,7 +270,6 @@ fun MineScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(end = 52.dp)
-                        .adaptiveTextScrim(leftInk)
                         .ahmuOrientationGlide("mine_head")
                 ) {
                     Text(
