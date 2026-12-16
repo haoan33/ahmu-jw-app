@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -51,9 +52,14 @@ import com.haoan.ahmujw.data.repository.StudyPlanBundle
 import com.haoan.ahmujw.domain.model.GlassLevel
 import com.haoan.ahmujw.domain.model.StudyPlanCourse
 import com.haoan.ahmujw.ui.components.AhmuIcons
+import com.haoan.ahmujw.ui.components.FilterCardHairlineDivider
+import com.haoan.ahmujw.ui.components.FilterSegmentItem
 import com.haoan.ahmujw.ui.components.GlassCard
 import com.haoan.ahmujw.ui.components.GlassCircleButton
+import com.haoan.ahmujw.ui.components.UnifiedFilterCard
 import com.haoan.ahmujw.ui.components.WebVpnRefreshNoticeBottomSheet
+import com.haoan.ahmujw.ui.components.filterCardHairlineColor
+import com.haoan.ahmujw.ui.components.filterTrackBackground
 import com.haoan.ahmujw.ui.components.isDarkPalette
 import com.haoan.ahmujw.ui.components.softCardSurface
 import com.haoan.ahmujw.ui.theme.AhmuColors
@@ -133,7 +139,7 @@ fun StudyPlanScreen(
     }
 
     val isDark = isDarkPalette(preferences.themeMode)
-    val dividerCol = MaterialTheme.colorScheme.outline
+    val dividerCol = filterCardHairlineColor(isDark)
 
     SubpageScaffold(
         title = "培养计划",
@@ -189,69 +195,159 @@ fun StudyPlanScreen(
                     }
                 }
             } else {
-                // Plan vs Completion switch
+                // Type 7 Unified Filter Card combining view switch, exam mode, and suggested term
                 item {
-                    Row(
-                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 7.dp),
-                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    val hasCompletion = bundle.completion != null
+                    val selBg = if (isDark) Color(0xFFF1F5F9) else Color(0xFF0F172A)
+                    val selFg = if (isDark) Color(0xFF0F172A) else Color.White
+                    val accentCol = if (isDark) Color(0xFF93C5FD) else AhmuColors.AccentBlue
+                    val accentBg = if (isDark) Color(0xFF60A5FA).copy(alpha = 0.18f) else AhmuColors.AccentBlue.copy(alpha = 0.10f)
+                    val trackBg = filterTrackBackground(isDark)
+
+                    UnifiedFilterCard(
+                        isDark = isDark,
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp)
                     ) {
-                        FilterPillChip(
-                            label = "方案课程列表",
-                            selected = !showCompletionTab,
-                            onClick = { showCompletionTab = false }
-                        )
-                        if (bundle.completion != null) {
-                            FilterPillChip(
-                                label = "完成情况核查",
-                                selected = showCompletionTab,
-                                onClick = { showCompletionTab = true }
-                            )
+                        if (hasCompletion) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                listOf(
+                                    false to "方案课程列表",
+                                    true to "完成情况核查"
+                                ).forEach { (isCompTab, label) ->
+                                    val isSel = showCompletionTab == isCompTab
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(if (isSel) selBg else Color.Transparent)
+                                            .clickable { showCompletionTab = isCompTab }
+                                            .padding(vertical = 7.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            fontSize = 12.5.sp,
+                                            fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (isSel) selFg else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        if (!showCompletionTab) {
+                            if (hasCompletion) {
+                                FilterCardHairlineDivider(isDark = isDark)
+                            }
+
+                            // Exam mode filter row
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                listOf("全部", "考试课", "考查课").forEach { mode ->
+                                    val isSel = selectedExamFilter == mode
+                                    val useDarkPill = !hasCompletion
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(
+                                                when {
+                                                    isSel && useDarkPill -> selBg
+                                                    isSel -> accentBg
+                                                    else -> Color.Transparent
+                                                }
+                                            )
+                                            .clickable { selectedExamFilter = mode }
+                                            .padding(vertical = 6.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = mode,
+                                            fontSize = 12.sp,
+                                            fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
+                                            color = when {
+                                                isSel && useDarkPill -> selFg
+                                                isSel -> accentCol
+                                                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                            },
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
+                                }
+                            }
+
+                            // Suggested term recessed track
+                            if (availableTerms.isNotEmpty()) {
+                                FilterCardHairlineDivider(isDark = isDark)
+                                val termEntries = remember(availableTerms) {
+                                    buildList<Pair<Int?, String>> {
+                                        add(null to "全部学期")
+                                        availableTerms.forEach { term ->
+                                            add(term to formatSuggestedTerm(term))
+                                        }
+                                    }
+                                }
+                                if (termEntries.size <= 5) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .background(trackBg)
+                                            .padding(horizontal = 7.dp, vertical = 6.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                    ) {
+                                        termEntries.forEach { (termVal, label) ->
+                                            val isSel = selectedTermFilter == termVal
+                                            FilterSegmentItem(
+                                                label = label,
+                                                selected = isSel,
+                                                isDark = isDark,
+                                                onClick = {
+                                                    selectedTermFilter = if (termVal != null && selectedTermFilter == termVal) null else termVal
+                                                },
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    LazyRow(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .background(trackBg),
+                                        contentPadding = PaddingValues(horizontal = 7.dp, vertical = 6.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        items(termEntries, key = { it.first ?: -1 }) { (termVal, label) ->
+                                            val isSel = selectedTermFilter == termVal
+                                            FilterSegmentItem(
+                                                label = label,
+                                                selected = isSel,
+                                                isDark = isDark,
+                                                onClick = {
+                                                    selectedTermFilter = if (termVal != null && selectedTermFilter == termVal) null else termVal
+                                                },
+                                                modifier = Modifier.widthIn(min = 56.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
 
                 if (!showCompletionTab) {
-                    item {
-                        Row(
-                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 7.dp),
-                            horizontalArrangement = Arrangement.spacedBy(7.dp)
-                        ) {
-                            listOf("全部", "考试课", "考查课").forEach { mode ->
-                                FilterPillChip(
-                                    label = mode,
-                                    selected = selectedExamFilter == mode,
-                                    onClick = { selectedExamFilter = mode }
-                                )
-                            }
-                        }
-                    }
-
-                    if (availableTerms.isNotEmpty()) {
-                        item {
-                            LazyRow(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(bottom = 8.dp),
-                                contentPadding = PaddingValues(horizontal = 16.dp),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                item {
-                                    FilterPillChip(
-                                        label = "全部学期",
-                                        selected = selectedTermFilter == null,
-                                        onClick = { selectedTermFilter = null }
-                                    )
-                                }
-                                items(availableTerms) { term ->
-                                    FilterPillChip(
-                                        label = formatSuggestedTerm(term),
-                                        selected = selectedTermFilter == term,
-                                        onClick = { selectedTermFilter = if (selectedTermFilter == term) null else term }
-                                    )
-                                }
-                            }
-                        }
-                    }
 
                     // Flatten each group's courses into virtualized LazyColumn rows while visually
                     // stitching them into ONE seamless rounded card with hairline dividers (0dp gaps).

@@ -6,6 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -42,7 +44,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
@@ -53,19 +54,25 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.haoan.ahmujw.core.storage.AppPreferences
+import com.haoan.ahmujw.domain.model.BellPeriod
 import com.haoan.ahmujw.domain.model.CampusInfo
 import com.haoan.ahmujw.domain.model.ClassroomOccupancyItem
 import com.haoan.ahmujw.domain.model.GlassLevel
 import com.haoan.ahmujw.domain.schedule.CampusNameFormatter
+import com.haoan.ahmujw.domain.schedule.EmptyRoomTimeFormatter
+import com.haoan.ahmujw.domain.schedule.RoomFreeTimeSegment
 import com.haoan.ahmujw.ui.components.AhmuFrostedBottomSheet
 import com.haoan.ahmujw.ui.components.AhmuIcons
+import com.haoan.ahmujw.ui.components.FilterCardHairlineDivider
+import com.haoan.ahmujw.ui.components.FilterSegmentItem
 import com.haoan.ahmujw.ui.components.GlassCard
 import com.haoan.ahmujw.ui.components.GlassCircleButton
 import com.haoan.ahmujw.ui.components.LocalAhmuWindowMetrics
 import com.haoan.ahmujw.ui.components.SheetHighlightPill
 import com.haoan.ahmujw.ui.components.SheetPrimaryActionButton
+import com.haoan.ahmujw.ui.components.UnifiedFilterCard
+import com.haoan.ahmujw.ui.components.filterTrackBackground
 import com.haoan.ahmujw.ui.components.isDarkPalette
-import com.haoan.ahmujw.ui.components.softBoxShadow
 import com.haoan.ahmujw.ui.components.softCardSurface
 import com.haoan.ahmujw.ui.theme.AhmuColors
 import com.kyant.backdrop.backdrops.LayerBackdrop
@@ -74,6 +81,7 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlinx.coroutines.delay
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.LocalTime
 
 private var emptyRoomsWarmedUp = false
 
@@ -207,6 +215,25 @@ fun EmptyRoomsScreen(
     }
 
     val isDark = isDarkPalette(preferences.themeMode)
+    val unitCount = preferences.dailyUnits.coerceIn(10, 14)
+    val bellPeriods = remember(preferences.customBellPeriods, unitCount) {
+        EmptyRoomTimeFormatter.resolvePeriodsForUnits(unitCount, preferences.customBellPeriods)
+    }
+    val todayStr = LocalDate.now().toString()
+    val isTodaySelected = selectedDate == todayStr
+    var currentMinuteOfDay by remember {
+        val now = LocalTime.now()
+        mutableStateOf(now.hour * 60 + now.minute)
+    }
+    LaunchedEffect(isTodaySelected) {
+        if (!isTodaySelected) return@LaunchedEffect
+        while (true) {
+            val now = LocalTime.now()
+            currentMinuteOfDay = now.hour * 60 + now.minute
+            delay(30_000L)
+        }
+    }
+    val activeNowMinutes = if (isTodaySelected) currentMinuteOfDay else null
 
     SubpageScaffold(
         title = "空教室查询",
@@ -224,14 +251,11 @@ fun EmptyRoomsScreen(
                 val selFg = if (isDark) Color(0xFF0F172A) else Color.White
                 val wkndFg = if (isDark) Color(0xFFFCA5A5) else Color(0xFFDC2626)
                 val accentCol = if (isDark) Color(0xFF93C5FD) else AhmuColors.AccentBlue
-                val dividerCol = MaterialTheme.colorScheme.outline.copy(alpha = if (isDark) 0.65f else 0.75f)
-                val trackBg = if (isDark) Color(0xFF1B1F28) else Color(0xFFF3F5F8)
+                val trackBg = filterTrackBackground(isDark)
 
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                        .softCardSurface(cornerRadius = 16.dp, isDark = isDark)
+                UnifiedFilterCard(
+                    isDark = isDark,
+                    modifier = Modifier.padding(horizontal = 16.dp)
                 ) {
                     // Row 1: Campus & Building trigger row
                     if (campuses.isNotEmpty()) {
@@ -260,12 +284,7 @@ fun EmptyRoomsScreen(
                                 maxLines = 1
                             )
                         }
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(0.6.dp)
-                                .background(dividerCol)
-                        )
+                        FilterCardHairlineDivider(isDark = isDark)
                     }
 
                     // Row 2: Unified 7-day frameless calendar strip
@@ -317,12 +336,7 @@ fun EmptyRoomsScreen(
 
                     // Row 3: Recessed segmented floor track
                     if (floors.isNotEmpty()) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(0.6.dp)
-                                .background(dividerCol)
-                        )
+                        FilterCardHairlineDivider(isDark = isDark)
                         val floorEntries = remember(floors) {
                             buildList {
                                 add("ALL" to "全部")
@@ -347,7 +361,7 @@ fun EmptyRoomsScreen(
                             ) {
                                 floorEntries.forEach { (key, label) ->
                                     val isSel = selectedFloor == key
-                                    FloorSegmentItem(
+                                    FilterSegmentItem(
                                         label = label,
                                         selected = isSel,
                                         isDark = isDark,
@@ -366,7 +380,7 @@ fun EmptyRoomsScreen(
                             ) {
                                 items(floorEntries, key = { it.first }) { (key, label) ->
                                     val isSel = selectedFloor == key
-                                    FloorSegmentItem(
+                                    FilterSegmentItem(
                                         label = label,
                                         selected = isSel,
                                         isDark = isDark,
@@ -400,6 +414,68 @@ fun EmptyRoomsScreen(
                     }
                 }
             } else {
+                item {
+                    val nowFreeCount = remember(filteredRooms, bellPeriods, activeNowMinutes) {
+                        if (activeNowMinutes == null) 0
+                        else filteredRooms.count { room ->
+                            EmptyRoomTimeFormatter.computeFreeSegments(room, bellPeriods)
+                                .any { activeNowMinutes in it.startMinutes until it.endMinutes }
+                        }
+                    }
+                    val selectedDateOpt = dateOptions.firstOrNull { it.dateStr == selectedDate }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 1.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = if (activeNowMinutes != null) {
+                                "当前 $nowFreeCount 间可去 · 共 ${filteredRooms.size} 间"
+                            } else {
+                                "共 ${filteredRooms.size} 间教室"
+                            },
+                            fontSize = 11.5.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (activeNowMinutes != null) {
+                            val coralCol = if (isDark) Color(0xFFFB7185) else Color(0xFFE11D48)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(11.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(0xFFF43F5E).copy(alpha = 0.16f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(6.5.dp)
+                                            .clip(CircleShape)
+                                            .background(Color(0xFFF43F5E))
+                                    )
+                                }
+                                Text(
+                                    text = "当前 ${EmptyRoomTimeFormatter.formatMinutes(activeNowMinutes)}",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = coralCol
+                                )
+                            }
+                        } else if (selectedDateOpt != null) {
+                            Text(
+                                text = "${selectedDateOpt.topLabel} · ${selectedDateOpt.date.monthValue}月${selectedDateOpt.date.dayOfMonth}日",
+                                fontSize = 11.5.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
                 val displayedRooms = if (fullListReady) filteredRooms else filteredRooms.take(6)
                 if (metrics.isLandscape) {
                     val roomRows = displayedRooms.chunked(2)
@@ -414,7 +490,8 @@ fun EmptyRoomsScreen(
                             Box(modifier = Modifier.weight(1f)) {
                                 RoomOccupancyCard(
                                     room = pair[0],
-                                    units = preferences.dailyUnits.coerceIn(10, 14),
+                                    bellPeriods = bellPeriods,
+                                    nowMinutes = activeNowMinutes,
                                     isDark = isDark
                                 )
                             }
@@ -422,7 +499,8 @@ fun EmptyRoomsScreen(
                                 Box(modifier = Modifier.weight(1f)) {
                                     RoomOccupancyCard(
                                         room = pair[1],
-                                        units = preferences.dailyUnits.coerceIn(10, 14),
+                                        bellPeriods = bellPeriods,
+                                        nowMinutes = activeNowMinutes,
                                         isDark = isDark
                                     )
                                 }
@@ -436,7 +514,8 @@ fun EmptyRoomsScreen(
                         Box(modifier = Modifier.padding(horizontal = 16.dp)) {
                             RoomOccupancyCard(
                                 room = room,
-                                units = preferences.dailyUnits.coerceIn(10, 14),
+                                bellPeriods = bellPeriods,
+                                nowMinutes = activeNowMinutes,
                                 isDark = isDark
                             )
                         }
@@ -458,42 +537,6 @@ fun EmptyRoomsScreen(
                 selectedFloor = "ALL"
                 onSelectBuilding(cId, bId)
             }
-        )
-    }
-}
-
-@Composable
-private fun FloorSegmentItem(
-    label: String,
-    selected: Boolean,
-    isDark: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val segShape = RoundedCornerShape(8.dp)
-    val shadowCol = if (isDark) Color.Black.copy(alpha = 0.28f) else Color(0xFF0F172A).copy(alpha = 0.08f)
-    Box(
-        modifier = modifier
-            .let { m ->
-                if (selected) {
-                    m.softBoxShadow(shape = segShape, blurRadius = 6.dp, offsetY = 1.dp, color = shadowCol)
-                        .clip(segShape)
-                        .background(MaterialTheme.colorScheme.surface)
-                } else {
-                    m.clip(segShape)
-                }
-            }
-            .clickable(onClick = onClick)
-            .padding(horizontal = 6.dp, vertical = 5.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = label,
-            fontSize = 11.5.sp,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            softWrap = false
         )
     }
 }
@@ -675,19 +718,35 @@ internal fun SubpageScaffold(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RoomOccupancyCard(
     room: ClassroomOccupancyItem,
-    units: Int,
+    bellPeriods: List<BellPeriod>,
+    nowMinutes: Int?,
     isDark: Boolean
 ) {
-    val freeCount = (1..units).count { room.isFreeAt(it) }
+    val segments = remember(room.occupyUnits, bellPeriods) {
+        EmptyRoomTimeFormatter.computeFreeSegments(room, bellPeriods)
+    }
+    val isAllDay = remember(segments, bellPeriods) {
+        EmptyRoomTimeFormatter.isAllDayFree(segments, bellPeriods)
+    }
+    val statusBadge = remember(segments, bellPeriods, nowMinutes) {
+        EmptyRoomTimeFormatter.formatStatusBadge(segments, bellPeriods, nowMinutes)
+    }
+    val accentCol = if (isDark) Color(0xFF93C5FD) else AhmuColors.AccentBlue
+    val pillBg = if (isDark) AhmuColors.AccentBlue.copy(alpha = 0.16f) else AhmuColors.AccentBlue.copy(alpha = 0.10f)
+    val pillBorder = if (isDark) Color(0xFF60A5FA).copy(alpha = 0.28f) else AhmuColors.AccentBlue.copy(alpha = 0.18f)
+    val activePillBg = if (isDark) Color(0xFF60A5FA).copy(alpha = 0.24f) else AhmuColors.AccentBlue.copy(alpha = 0.16f)
+    val activePillBorder = if (isDark) Color(0xFF60A5FA).copy(alpha = 0.45f) else AhmuColors.AccentBlue.copy(alpha = 0.36f)
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .softCardSurface(cornerRadius = 15.dp, isDark = isDark)
-            .padding(horizontal = 12.dp, vertical = 9.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -729,70 +788,218 @@ private fun RoomOccupancyCard(
                     .padding(horizontal = 9.dp, vertical = 3.dp)
             ) {
                 Text(
-                    text = "$freeCount 节空",
+                    text = statusBadge,
                     fontSize = 11.5.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = if (isDark) Color(0xFF93C5FD) else AhmuColors.AccentBlue
+                    fontWeight = FontWeight.SemiBold,
+                    color = accentCol
                 )
             }
         }
 
-        val freeFill = AhmuColors.AccentBlue.copy(alpha = 0.12f)
-        val freeStroke = AhmuColors.AccentBlue.copy(alpha = 0.22f)
-        val busyFill = if (isDark) Color(0xFF1F242D) else Color(0xFFF5F6F9)
-        val freeTextArgb = (if (isDark) Color(0xFF93C5FD) else AhmuColors.AccentBlue).toArgb()
-        val busyTextArgb = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f).toArgb()
-        val textPaint = remember {
-            android.graphics.Paint().apply {
-                isAntiAlias = true
-                textAlign = android.graphics.Paint.Align.CENTER
-                typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, 500, false)
+        if (segments.isEmpty()) {
+            Text(
+                text = "今日暂无空闲时间段",
+                fontSize = 11.5.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        } else if (isAllDay) {
+            val seg = segments[0]
+            val isNow = nowMinutes != null && nowMinutes in seg.startMinutes until seg.endMinutes
+            val chipShape = RoundedCornerShape(8.dp)
+            Row(
+                modifier = Modifier
+                    .clip(chipShape)
+                    .background(if (isNow) activePillBg else pillBg)
+                    .border(1.dp, if (isNow) activePillBorder else pillBorder, chipShape)
+                    .padding(horizontal = 9.dp, vertical = 3.5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                if (isNow) {
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(accentCol)
+                    )
+                }
+                Text(
+                    text = "全天空闲 · ${seg.startTime}–${seg.endTime}",
+                    fontSize = 11.5.sp,
+                    fontWeight = if (isNow) FontWeight.Bold else FontWeight.SemiBold,
+                    color = accentCol
+                )
+            }
+        } else {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                segments.forEach { seg ->
+                    val isNow = nowMinutes != null && nowMinutes in seg.startMinutes until seg.endMinutes
+                    val chipShape = RoundedCornerShape(8.dp)
+                    Row(
+                        modifier = Modifier
+                            .clip(chipShape)
+                            .background(if (isNow) activePillBg else pillBg)
+                            .border(1.dp, if (isNow) activePillBorder else pillBorder, chipShape)
+                            .padding(horizontal = 9.dp, vertical = 3.5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        if (isNow) {
+                            Box(
+                                modifier = Modifier
+                                    .size(6.dp)
+                                    .clip(CircleShape)
+                                    .background(accentCol)
+                            )
+                        }
+                        Text(
+                            text = "${seg.startTime}–${seg.endTime}",
+                            fontSize = 11.5.sp,
+                            fontWeight = if (isNow) FontWeight.Bold else FontWeight.SemiBold,
+                            color = accentCol
+                        )
+                    }
+                }
             }
         }
 
-        // Single Canvas pass renders all 1..units pills without creating 13 Box+Text layout nodes per card
-        Canvas(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(19.dp)
-        ) {
-            val gapPx = 3.5.dp.toPx()
-            val radiusPx = 5.dp.toPx()
-            val strokePx = 1.dp.toPx()
-            val cellW = ((size.width - gapPx * (units - 1)) / units).coerceAtLeast(1f)
-            textPaint.textSize = 10.sp.toPx()
-            val fm = textPaint.fontMetrics
-            val textBaselineOffset = -(fm.ascent + fm.descent) / 2f
+        RoomFreeTimelineBar(
+            segments = segments,
+            bellPeriods = bellPeriods,
+            nowMinutes = nowMinutes,
+            isDark = isDark
+        )
+    }
+}
 
-            for (unit in 1..units) {
-                val left = (unit - 1) * (cellW + gapPx)
-                val isFree = room.isFreeAt(unit)
-                drawRoundRect(
-                    color = if (isFree) freeFill else busyFill,
-                    topLeft = Offset(left, 0f),
-                    size = Size(cellW, size.height),
-                    cornerRadius = CornerRadius(radiusPx, radiusPx)
-                )
-                if (isFree) {
+@Composable
+private fun RoomFreeTimelineBar(
+    segments: List<RoomFreeTimeSegment>,
+    bellPeriods: List<BellPeriod>,
+    nowMinutes: Int?,
+    isDark: Boolean
+) {
+    val firstPeriod = bellPeriods.minByOrNull { it.unit } ?: return
+    val lastPeriod = bellPeriods.maxByOrNull { it.unit } ?: return
+    val dayStart = EmptyRoomTimeFormatter.parseMinutes(firstPeriod.startTime) ?: (8 * 60 + 30)
+    val dayEnd = EmptyRoomTimeFormatter.parseMinutes(lastPeriod.endTime) ?: (23 * 60)
+    val daySpan = (dayEnd - dayStart).coerceAtLeast(1).toFloat()
+
+    val trackCol = filterTrackBackground(isDark)
+    val elapsedCol = if (isDark) Color.White.copy(alpha = 0.05f) else Color(0xFF0F172A).copy(alpha = 0.06f)
+    val pastBlueCol = if (isDark) Color(0xFF60A5FA).copy(alpha = 0.22f) else AhmuColors.AccentBlue.copy(alpha = 0.22f)
+    val futureBlueCol = if (isDark) Color(0xFF60A5FA).copy(alpha = 0.65f) else AhmuColors.AccentBlue.copy(alpha = 0.65f)
+    val activeBlueCol = if (isDark) Color(0xFF60A5FA) else AhmuColors.AccentBlue
+    val coralDotCol = Color(0xFFF43F5E)
+    val coralHaloCol = Color(0xFFF43F5E).copy(alpha = 0.18f)
+    val dotBorderCol = MaterialTheme.colorScheme.surface
+    val axisColorArgb = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f).toArgb()
+
+    val axisPaint = remember(axisColorArgb) {
+        android.graphics.Paint().apply {
+            isAntiAlias = true
+            color = axisColorArgb
+            typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, 500, false)
+        }
+    }
+
+    Canvas(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(24.dp)
+    ) {
+        val barTop = 2.dp.toPx()
+        val barH = 6.dp.toPx()
+        val barRadius = CornerRadius(barH / 2f, barH / 2f)
+        val hasNow = nowMinutes != null && nowMinutes in dayStart..dayEnd
+        val nowX = if (hasNow) ((nowMinutes!! - dayStart) / daySpan * size.width) else -1f
+
+        // 1. Base full-day track
+        drawRoundRect(
+            color = trackCol,
+            topLeft = Offset(0f, barTop),
+            size = Size(size.width, barH),
+            cornerRadius = barRadius
+        )
+
+        // 2. Subtle elapsed shading up to current time
+        if (hasNow && nowX > 0f) {
+            drawRoundRect(
+                color = elapsedCol,
+                topLeft = Offset(0f, barTop),
+                size = Size(nowX.coerceAtMost(size.width), barH),
+                cornerRadius = barRadius
+            )
+        }
+
+        // 3. Free time segments (dimmed if elapsed, bright if active or upcoming)
+        segments.forEach { seg ->
+            val left = ((seg.startMinutes - dayStart) / daySpan * size.width).coerceIn(0f, size.width)
+            val right = ((seg.endMinutes - dayStart) / daySpan * size.width).coerceIn(left, size.width)
+            if (right - left <= 0.5f) return@forEach
+
+            if (hasNow && seg.startMinutes < nowMinutes!! && seg.endMinutes > nowMinutes) {
+                val pastW = (nowX - left).coerceAtLeast(0f)
+                val futW = (right - nowX).coerceAtLeast(0f)
+                if (pastW > 0.5f) {
                     drawRoundRect(
-                        color = freeStroke,
-                        topLeft = Offset(left + strokePx / 2f, strokePx / 2f),
-                        size = Size(cellW - strokePx, size.height - strokePx),
-                        cornerRadius = CornerRadius(radiusPx, radiusPx),
-                        style = Stroke(width = strokePx)
+                        color = pastBlueCol,
+                        topLeft = Offset(left, barTop),
+                        size = Size(pastW, barH),
+                        cornerRadius = barRadius
                     )
                 }
-                textPaint.color = if (isFree) freeTextArgb else busyTextArgb
-                textPaint.isStrikeThruText = false
-                drawIntoCanvas { canvas ->
-                    canvas.nativeCanvas.drawText(
-                        unit.toString(),
-                        left + cellW / 2f,
-                        size.height / 2f + textBaselineOffset,
-                        textPaint
+                if (futW > 0.5f) {
+                    drawRoundRect(
+                        color = activeBlueCol,
+                        topLeft = Offset(nowX, barTop),
+                        size = Size(futW, barH),
+                        cornerRadius = barRadius
                     )
+                }
+            } else {
+                val isPast = hasNow && seg.endMinutes <= nowMinutes!!
+                drawRoundRect(
+                    color = if (isPast) pastBlueCol else futureBlueCol,
+                    topLeft = Offset(left, barTop),
+                    size = Size(right - left, barH),
+                    cornerRadius = barRadius
+                )
+            }
+        }
+
+        // 4. Coral "now" beacon dot
+        if (hasNow) {
+            val dotCenter = Offset(nowX.coerceIn(4.dp.toPx(), size.width - 4.dp.toPx()), barTop + barH / 2f)
+            drawCircle(color = coralHaloCol, radius = 7.dp.toPx(), center = dotCenter)
+            drawCircle(color = dotBorderCol, radius = 5.dp.toPx(), center = dotCenter)
+            drawCircle(color = coralDotCol, radius = 3.5.dp.toPx(), center = dotCenter)
+        }
+
+        // 5. Proportional time axis labels below bar
+        axisPaint.textSize = 9.sp.toPx()
+        val fm = axisPaint.fontMetrics
+        val labelY = barTop + barH + 3.dp.toPx() - fm.ascent
+
+        drawIntoCanvas { canvas ->
+            val nc = canvas.nativeCanvas
+            axisPaint.textAlign = android.graphics.Paint.Align.LEFT
+            nc.drawText(firstPeriod.startTime.trim(), 0f, labelY, axisPaint)
+
+            val midMarks = listOf("14:00" to (14 * 60), "19:00" to (19 * 60))
+            axisPaint.textAlign = android.graphics.Paint.Align.CENTER
+            midMarks.forEach { (label, min) ->
+                if (min in (dayStart + 60)..(dayEnd - 60)) {
+                    val x = (min - dayStart) / daySpan * size.width
+                    nc.drawText(label, x, labelY, axisPaint)
                 }
             }
+
+            axisPaint.textAlign = android.graphics.Paint.Align.RIGHT
+            nc.drawText(lastPeriod.endTime.trim(), size.width, labelY, axisPaint)
         }
     }
 }

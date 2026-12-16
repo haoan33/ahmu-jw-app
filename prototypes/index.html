@@ -1843,6 +1843,141 @@
   .occ-free { background: rgba(37, 99, 235, 0.12); color: var(--accent); border: 1px solid rgba(37, 99, 235, 0.22); }
   .occ-busy { background: var(--surface-2); color: var(--ink-3); text-decoration: line-through; opacity: 0.6; }
 
+  /* Free Time-Range Display (replaces lesson-number grids) */
+  .ft-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 8px;
+  }
+  .mf-room .ft-pills { margin-top: 2px; }
+  .ft-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3.5px 9px;
+    border-radius: 8px;
+    font-size: 11.5px;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    background: var(--accent-soft);
+    color: var(--accent);
+    border: 1px solid rgba(37, 99, 235, 0.18);
+    line-height: 1.3;
+  }
+  .ft-pill.is-now {
+    background: rgba(37, 99, 235, 0.16);
+    border-color: rgba(37, 99, 235, 0.36);
+    font-weight: 750;
+  }
+  [data-theme="dark"] .ft-pill.is-now {
+    background: rgba(96, 165, 250, 0.24);
+    border-color: rgba(96, 165, 250, 0.45);
+  }
+  .ft-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 99px;
+    background: var(--accent);
+    flex-shrink: 0;
+  }
+  .ft-empty {
+    font-size: 11.5px;
+    color: var(--ink-3);
+  }
+  .ft-timeline-wrap { margin-top: 7px; }
+  .mf-room .ft-timeline-wrap { margin-top: 2px; }
+  .ft-track {
+    position: relative;
+    height: 6px;
+    border-radius: 99px;
+    background: var(--surface-2);
+    overflow: visible;
+  }
+  .ft-elapsed {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    border-radius: 99px 0 0 99px;
+    background: rgba(15, 23, 42, 0.06);
+    pointer-events: none;
+  }
+  [data-theme="dark"] .ft-elapsed {
+    background: rgba(255, 255, 255, 0.05);
+  }
+  .ft-seg {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    border-radius: 99px;
+    background: rgba(37, 99, 235, 0.62);
+  }
+  [data-theme="dark"] .ft-seg { background: rgba(96, 165, 250, 0.62); }
+  .ft-seg.is-past {
+    background: rgba(37, 99, 235, 0.22);
+  }
+  [data-theme="dark"] .ft-seg.is-past {
+    background: rgba(96, 165, 250, 0.22);
+  }
+  .ft-seg.is-now, [data-theme="dark"] .ft-seg.is-now { background: var(--accent); }
+  .ft-now-dot {
+    position: absolute;
+    top: 50%;
+    width: 9px;
+    height: 9px;
+    border-radius: 99px;
+    background: #F43F5E;
+    border: 1.5px solid var(--surface);
+    box-shadow: 0 0 0 2.5px rgba(244, 63, 94, 0.18);
+    transform: translate(-50%, -50%);
+    z-index: 3;
+    pointer-events: none;
+  }
+  .ft-now-legend-dot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    border-radius: 99px;
+    background: #F43F5E;
+    box-shadow: 0 0 0 2px rgba(244, 63, 94, 0.16);
+    flex-shrink: 0;
+  }
+  .rooms-summary-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 4px 8px;
+    font-size: 11.5px;
+    color: var(--ink-2);
+  }
+  .rooms-now-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-weight: 600;
+    color: #E11D48;
+  }
+  [data-theme="dark"] .rooms-now-badge {
+    color: #FB7185;
+  }
+  .ft-axis {
+    position: relative;
+    height: 13px;
+    margin-top: 3px;
+    font-size: 9px;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink-3);
+  }
+  .ft-axis span {
+    position: absolute;
+    top: 0;
+    transform: translateX(-50%);
+    white-space: nowrap;
+  }
+  .ft-axis span:first-child { transform: none; left: 0; }
+  .ft-axis span:last-child { transform: translateX(-100%); left: 100%; }
+
   .row-item {
     display: flex;
     justify-content: space-between;
@@ -2608,21 +2743,26 @@
 
   const ROOM_SAMPLES = {
     "知源楼-南楼": [
-      { name: "A401", type: "多媒体", cap: 96, floor: "4楼", occ: "1100001100000" },
+      { name: "A102", type: "多媒体", cap: 110, floor: "1楼", occ: "0000000000000" },
+      { name: "B204", type: "多媒体", cap: 96, floor: "2楼", occ: "1100110000000" },
       { name: "C301", type: "阶梯", cap: 140, floor: "3楼", occ: "0011000000000" },
-      { name: "B307", type: "多媒体", cap: 108, floor: "3楼", occ: "0000111000000" }
+      { name: "B307", type: "多媒体", cap: 108, floor: "3楼", occ: "0000111000000" },
+      { name: "A401", type: "多媒体", cap: 96, floor: "4楼", occ: "1100001100000" }
     ],
     "知源楼-北楼": [
+      { name: "E101", type: "多媒体", cap: 87, floor: "1楼", occ: "0000111000010" },
       { name: "E201", type: "智慧教室", cap: 64, floor: "2楼", occ: "1100000000000" },
-      { name: "F303", type: "多媒体", cap: 162, floor: "3楼", occ: "0000111001100" }
+      { name: "F303", type: "多媒体", cap: 162, floor: "3楼", occ: "0000111001100" },
+      { name: "E402", type: "研讨室", cap: 48, floor: "4楼", occ: "1100001100000" }
     ],
     "实验教学中心1区": [
+      { name: "1-106", type: "实验室", cap: 48, floor: "1楼", occ: "0000000000000" },
       { name: "1-204", type: "实验室", cap: 48, floor: "2楼", occ: "0011110000000" },
       { name: "1-308", type: "机房", cap: 72, floor: "3楼", occ: "1100001100000" }
     ],
     "图书馆": [
-      { name: "研讨间A", type: "研讨室", cap: 12, floor: "3楼", occ: "0000110000000" },
-      { name: "学术报告厅", type: "报告厅", cap: 240, floor: "1楼", occ: "0000000011100" }
+      { name: "学术报告厅", type: "报告厅", cap: 240, floor: "1楼", occ: "0000000011100" },
+      { name: "研讨间A", type: "研讨室", cap: 12, floor: "3楼", occ: "0000110000000" }
     ]
   };
 
@@ -2633,6 +2773,135 @@
       { name: "203", type: "多媒体", cap: 96, floor: "2楼", occ: "0011001100000" },
       { name: "305", type: "多媒体", cap: 120, floor: "3楼", occ: "0000111000000" }
     ];
+  }
+
+  function timeStrToMins(hhmm) {
+    const [h, m] = String(hhmm).split(":").map(Number);
+    return (h || 0) * 60 + (m || 0);
+  }
+
+  function occToFreeUnits(occ, totalUnits) {
+    const units = [];
+    for (let i = 0; i < totalUnits; i++) {
+      if (occ[i] === "0") units.push(i + 1);
+    }
+    return units;
+  }
+
+  function getFreeTimeSegments(freeUnits, totalUnits) {
+    const bells = ALL_BELLS.slice(0, totalUnits);
+    const freeSet = new Set(freeUnits.filter(u => u >= 1 && u <= bells.length));
+    const segments = [];
+    let runStart = null;
+    for (let u = 1; u <= bells.length; u++) {
+      if (freeSet.has(u)) {
+        if (runStart === null) runStart = u;
+      } else if (runStart !== null) {
+        const s = bells[runStart - 1];
+        const e = bells[u - 2];
+        segments.push({
+          startUnit: runStart,
+          endUnit: u - 1,
+          startTime: s[1],
+          endTime: e[2],
+          startMin: timeStrToMins(s[1]),
+          endMin: timeStrToMins(e[2])
+        });
+        runStart = null;
+      }
+    }
+    if (runStart !== null) {
+      const s = bells[runStart - 1];
+      const e = bells[bells.length - 1];
+      segments.push({
+        startUnit: runStart,
+        endUnit: bells.length,
+        startTime: s[1],
+        endTime: e[2],
+        startMin: timeStrToMins(s[1]),
+        endMin: timeStrToMins(e[2])
+      });
+    }
+    return segments;
+  }
+
+  function formatRoomStatusBadge(segments, totalUnits, nowMin) {
+    if (!segments.length) return "今日已满";
+    const bells = ALL_BELLS.slice(0, totalUnits);
+    const isAllDay = segments.length === 1 && segments[0].startUnit === 1 && segments[0].endUnit === bells.length;
+    if (nowMin !== null && nowMin !== undefined) {
+      const nowSeg = segments.find(s => nowMin >= s.startMin && nowMin < s.endMin);
+      if (nowSeg) return isAllDay ? "全天可去" : `可用至 ${nowSeg.endTime}`;
+      const nextSeg = segments.find(s => s.startMin > nowMin);
+      if (nextSeg) return `${nextSeg.startTime} 起空`;
+      return "今日后续无空";
+    }
+    if (isAllDay) return "全天空闲";
+    const totalMins = segments.reduce((acc, s) => acc + Math.max(0, s.endMin - s.startMin), 0);
+    const h = Math.floor(totalMins / 60);
+    const m = totalMins % 60;
+    if (h > 0 && m > 0) return `空闲 ${h}小时${m}分`;
+    if (h > 0) return `空闲 ${h}小时`;
+    return `空闲 ${m}分钟`;
+  }
+
+  function renderFreeTimeBodyHtml(freeUnits, totalUnits, nowMin) {
+    const bells = ALL_BELLS.slice(0, totalUnits);
+    const dayStart = timeStrToMins(bells[0][1]);
+    const dayEnd = timeStrToMins(bells[bells.length - 1][2]);
+    const daySpan = Math.max(1, dayEnd - dayStart);
+    const segments = getFreeTimeSegments(freeUnits, totalUnits);
+    const isAllDay = segments.length === 1 && segments[0].startUnit === 1 && segments[0].endUnit === bells.length;
+
+    const pillsHtml = !segments.length
+      ? `<span class="ft-empty">今日暂无空闲时间段</span>`
+      : isAllDay
+        ? `<span class="ft-pill is-now"><i class="ft-dot"></i>全天空闲 · ${segments[0].startTime}–${segments[0].endTime}</span>`
+        : segments.map(seg => {
+            const isNow = nowMin !== null && nowMin !== undefined && nowMin >= seg.startMin && nowMin < seg.endMin;
+            return `<span class="ft-pill ${isNow ? "is-now" : ""}">${isNow ? '<i class="ft-dot"></i>' : ""}${seg.startTime}–${seg.endTime}</span>`;
+          }).join("");
+
+    const hasNow = nowMin !== null && nowMin !== undefined && nowMin >= dayStart && nowMin <= dayEnd;
+    const nowPct = hasNow ? ((nowMin - dayStart) / daySpan * 100) : null;
+
+    const elapsedHtml = hasNow
+      ? `<div class="ft-elapsed" style="width:${nowPct.toFixed(2)}%;"></div>`
+      : "";
+
+    const barsHtml = segments.map(seg => {
+      const leftPct = (seg.startMin - dayStart) / daySpan * 100;
+      const widthPct = (seg.endMin - seg.startMin) / daySpan * 100;
+      if (hasNow && seg.startMin < nowMin && seg.endMin > nowMin) {
+        const pastW = (nowMin - seg.startMin) / daySpan * 100;
+        const futW = (seg.endMin - nowMin) / daySpan * 100;
+        return `<div class="ft-seg is-past" style="left:${leftPct.toFixed(2)}%;width:${pastW.toFixed(2)}%;border-radius:99px 0 0 99px;"></div>` +
+               `<div class="ft-seg is-now" style="left:${nowPct.toFixed(2)}%;width:${futW.toFixed(2)}%;border-radius:0 99px 99px 0;"></div>`;
+      }
+      const isPast = hasNow && seg.endMin <= nowMin;
+      const isNow = hasNow && nowMin >= seg.startMin && nowMin < seg.endMin;
+      return `<div class="ft-seg ${isPast ? "is-past" : (isNow ? "is-now" : "")}" style="left:${leftPct.toFixed(2)}%;width:${widthPct.toFixed(2)}%;"></div>`;
+    }).join("");
+
+    const nowDotHtml = hasNow
+      ? `<div class="ft-now-dot" style="left:${nowPct.toFixed(2)}%;"></div>`
+      : "";
+
+    const mid1Pct = ((timeStrToMins("14:00") - dayStart) / daySpan * 100).toFixed(1);
+    const mid2Pct = ((timeStrToMins("19:00") - dayStart) / daySpan * 100).toFixed(1);
+
+    return `
+      <div class="ft-pills">${pillsHtml}</div>
+      <div class="ft-timeline-wrap">
+        <div class="ft-track">${elapsedHtml}${barsHtml}${nowDotHtml}</div>
+        <div class="ft-axis">
+          <span>${bells[0][1]}</span>
+          <span style="left:${mid1Pct}%;">14:00</span>
+          <span style="left:${mid2Pct}%;">19:00</span>
+          <span>${bells[bells.length - 1][2]}</span>
+        </div>
+      </div>
+    `;
   }
 
   const STUDY_PLAN = [
@@ -2717,7 +2986,9 @@
     gradeSem: "all",
     roomCampus: "新医科中心（杏林路校区）",
     roomBuilding: "知源楼-南楼",
-    roomPeriodFilter: "now",
+    roomDateId: "16",
+    roomFloor: "全部",
+    roomSheetCampus: "新医科中心（杏林路校区）",
     planModeFilter: "all",
     planTermFilter: "all",
     stale: false,
@@ -3544,74 +3815,175 @@
     else if (name === "settingWidgetStyle") overlay.innerHTML = buildSettingWidgetStyleHtml();
   }
 
-  /* Empty Rooms with Campus Popover + All Real Buildings */
+  const ROOM_DAYS = [
+    { id: "16", top: "今天", num: "16", wknd: false },
+    { id: "17", top: "明天", num: "17", wknd: false },
+    { id: "18", top: "后天", num: "18", wknd: false },
+    { id: "19", top: "周六", num: "19", wknd: true },
+    { id: "20", top: "周日", num: "20", wknd: true },
+    { id: "21", top: "周一", num: "21", wknd: false },
+    { id: "22", top: "周二", num: "22", wknd: false }
+  ];
+
+  function shortRoomCampusName(raw) {
+    if (raw.includes("杏林")) return "杏林路校区";
+    if (raw.includes("梅山")) return "梅山路";
+    if (raw.includes("翡翠")) return "翡翠路";
+    if (raw.includes("铜陵")) return "铜陵路";
+    return raw.replace(/（.*?）/, "");
+  }
+
+  function getRoomsForDay(building, dateId) {
+    const base = getRoomsForBuilding(building);
+    if (dateId === "16") return base;
+    if (dateId === "19" || dateId === "20") {
+      return base.map((r, i) => ({
+        ...r,
+        occ: i % 2 === 0 ? "0000000000000" : "0000000011000"
+      }));
+    }
+    const shift = Number(dateId) % 3;
+    return base.map((r, idx) => {
+      const s = (shift + idx) % r.occ.length;
+      return { ...r, occ: r.occ.slice(s) + r.occ.slice(0, s) };
+    });
+  }
+
+  /* Empty Rooms matching App's Unified Filter White Card */
   function buildEmptyRoomsHtml() {
-    const buildings = CAMPUS_BUILDINGS[appState.roomCampus] || [];
+    const allRooms = getRoomsForDay(appState.roomBuilding, appState.roomDateId);
+    const floors = [...new Set(allRooms.map(r => r.floor).filter(Boolean))]
+      .sort((a, b) => (parseInt(a, 10) || 99) - (parseInt(b, 10) || 99));
+    if (appState.roomFloor !== "全部" && !floors.includes(appState.roomFloor)) {
+      appState.roomFloor = "全部";
+    }
+    const floorItems = ["全部", ...floors];
+    const filteredRooms = allRooms.filter(r => appState.roomFloor === "全部" || r.floor === appState.roomFloor);
+    const isToday = appState.roomDateId === "16";
+    const nowMin = isToday ? timeStrToMins("09:41") : null;
+    const nowFreeCount = isToday
+      ? filteredRooms.filter(r => getFreeTimeSegments(occToFreeUnits(r.occ, appState.dailyUnits), appState.dailyUnits).some(s => nowMin >= s.startMin && nowMin < s.endMin)).length
+      : 0;
+    const selDay = ROOM_DAYS.find(d => d.id === appState.roomDateId) || ROOM_DAYS[0];
+    const summaryLeft = isToday
+      ? `当前 ${nowFreeCount} 间可去 · 共 ${filteredRooms.length} 间`
+      : `共 ${filteredRooms.length} 间教室`;
+    const summaryRight = isToday
+      ? `<span class="rooms-now-badge"><i class="ft-now-legend-dot"></i>当前 09:41</span>`
+      : `<span>${selDay.top} · 12月${selDay.num}日</span>`;
+
     return `
-      <div class="back-bar">
+      <div class="back-bar" style="justify-content:flex-start;gap:10px;">
         <button class="back-btn" onclick="closeSubpage()">‹ 返回</button>
-        <strong style="font-size:15px;">空教室查询</strong>
-        <button class="select-pill" onclick="openCampusPopover()" style="padding:5px 10px;font-size:11.5px;">
-          <span id="room-campus-label">${appState.roomCampus.replace(/（.*?）/, '')}</span> ▾
-        </button>
+        <strong style="font-size:15.5px;">空教室查询</strong>
       </div>
-      <div class="chip-row" id="room-building-chips">
-        ${buildings.map(b => `<button class="f-chip ${appState.roomBuilding===b?'active':''}" onclick="setRoomBuilding('${b}')">${b}</button>`).join("")}
+      <div class="mfb-card" style="margin-bottom:10px;">
+        <div class="mfb-loc-row" onclick="openRoomLocationSheet()">
+          <span class="mfb-loc-main">${shortRoomCampusName(appState.roomCampus)} · ${appState.roomBuilding}</span>
+          <span class="mfb-loc-sub">切换楼栋 ›</span>
+        </div>
+        <div class="mfb-date-row">
+          ${ROOM_DAYS.map(d => `
+            <button class="mfb-day ${d.wknd ? "wknd" : ""} ${appState.roomDateId === d.id ? "active" : ""}" onclick="selectRoomDate('${d.id}')">
+              <span class="dw">${d.top}</span>
+              <span class="dd">${d.num}</span>
+            </button>
+          `).join("")}
+        </div>
+        <div class="mfb-floor-track">
+          ${floorItems.map(fl => `
+            <button class="mfb-fl ${appState.roomFloor === fl ? "active" : ""}" onclick="selectRoomFloor('${fl}')">
+              ${fl === "全部" ? "全部" : fl.replace("楼", "F")}
+            </button>
+          `).join("")}
+        </div>
       </div>
-      <div class="chip-row" id="room-period-chips">
-        ${[["now","现在空闲"],["morning","1-4 节"],["afternoon","5-8 节"],["evening","9-13 节"]].map(([k, l]) => `<button class="f-chip ${appState.roomPeriodFilter===k?'active':''}" onclick="setRoomPeriod('${k}')">${l}</button>`).join("")}
+      <div class="rooms-summary-bar">
+        <span>${summaryLeft}</span>
+        ${summaryRight}
       </div>
       <div id="rooms-list-box" class="sub-grid-2">${buildRoomsListHtml()}</div>
     `;
   }
 
-  function openCampusPopover() {
-    const campuses = Object.keys(CAMPUS_BUILDINGS);
-    document.getElementById("popover-menu").innerHTML = campuses.map(c => `
-      <div class="popover-item ${appState.roomCampus===c?'active':''}" onclick="selectRoomCampus('${c}')">
-        <span>${c}</span>
-        <span>${appState.roomCampus===c?'✓':''}</span>
-      </div>
-    `).join("");
-    document.getElementById("popover-mask").classList.add("open");
+  function openRoomLocationSheet() {
+    appState.roomSheetCampus = appState.roomCampus;
+    renderRoomLocationSheetBody();
+    document.getElementById("sheet-mask").classList.add("open");
   }
 
-  function selectRoomCampus(c) {
-    appState.roomCampus = c;
-    appState.roomBuilding = CAMPUS_BUILDINGS[c][0];
-    closePopover();
+  function renderRoomLocationSheetBody() {
+    const campuses = Object.keys(CAMPUS_BUILDINGS);
+    const activeCampus = appState.roomSheetCampus || campuses[0];
+    const buildings = CAMPUS_BUILDINGS[activeCampus] || [];
+    document.getElementById("glass-sheet").innerHTML = `
+      <div class="sheet-handle"></div>
+      <span class="pill-badge">空教室查询</span>
+      <div style="font-size:18px;font-weight:750;margin-top:8px;">选择校区与楼栋</div>
+      <div class="chip-row" style="margin-top:12px;margin-bottom:4px;">
+        ${campuses.map(c => `
+          <button class="f-chip ${activeCampus === c ? "active" : ""}" onclick="setRoomSheetCampus('${c}')">${shortRoomCampusName(c)}</button>
+        `).join("")}
+      </div>
+      <div class="mf-opt-grid" style="margin-top:8px;">
+        ${buildings.map(b => {
+          const isSel = activeCampus === appState.roomCampus && b === appState.roomBuilding;
+          return `<button class="mf-opt-btn ${isSel ? "active" : ""}" onclick="pickRoomLocation('${activeCampus}','${b}')">${b}</button>`;
+        }).join("")}
+      </div>
+      <button class="primary-btn" style="margin-top:16px;" onclick="closeSheet()">收起</button>
+    `;
+  }
+
+  function setRoomSheetCampus(c) {
+    appState.roomSheetCampus = c;
+    renderRoomLocationSheetBody();
+  }
+
+  function pickRoomLocation(campus, building) {
+    appState.roomCampus = campus;
+    appState.roomBuilding = building;
+    appState.roomFloor = "全部";
+    closeSheet();
     renderSubpageContent("emptyRooms");
   }
 
-  function setRoomBuilding(b) {
-    appState.roomBuilding = b;
-    const buildings = CAMPUS_BUILDINGS[appState.roomCampus] || [];
-    document.querySelectorAll("#room-building-chips .f-chip").forEach((el, i) => el.classList.toggle("active", buildings[i] === b));
-    document.getElementById("rooms-list-box").innerHTML = buildRoomsListHtml();
+  function selectRoomDate(dateId) {
+    appState.roomDateId = dateId;
+    renderSubpageContent("emptyRooms");
   }
 
-  function setRoomPeriod(p) {
-    appState.roomPeriodFilter = p;
-    document.querySelectorAll("#room-period-chips .f-chip").forEach((el, i) => el.classList.toggle("active", ["now","morning","afternoon","evening"][i] === p));
-    document.getElementById("rooms-list-box").innerHTML = buildRoomsListHtml();
+  function selectRoomFloor(fl) {
+    appState.roomFloor = fl;
+    renderSubpageContent("emptyRooms");
   }
 
   function buildRoomsListHtml() {
-    const rooms = getRoomsForBuilding(appState.roomBuilding);
-    return rooms.map(r => `
-      <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;">
-          <div>
-            <strong style="font-size:15.5px;">${appState.roomBuilding} · ${r.name}</strong>
-            <div style="font-size:11.5px;color:var(--ink-2);margin-top:2px;">${r.type} · ${r.floor} · ${r.cap}座</div>
+    const nowMin = appState.roomDateId === "16" ? timeStrToMins("09:41") : null;
+    const totalUnits = appState.dailyUnits;
+    const rooms = getRoomsForDay(appState.roomBuilding, appState.roomDateId).filter(r =>
+      appState.roomFloor === "全部" || r.floor === appState.roomFloor
+    );
+    if (!rooms.length) {
+      return `<div class="card" style="text-align:center;color:var(--ink-3);font-size:12.5px;padding:18px;">该楼层暂无空闲教室</div>`;
+    }
+    return rooms.map(r => {
+      const freeUnits = occToFreeUnits(r.occ, totalUnits);
+      const segs = getFreeTimeSegments(freeUnits, totalUnits);
+      const badgeText = formatRoomStatusBadge(segs, totalUnits, nowMin);
+      return `
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <div>
+              <strong style="font-size:15.5px;">${appState.roomBuilding} · ${r.name}</strong>
+              <div style="font-size:11.5px;color:var(--ink-2);margin-top:2px;">${r.type} · ${r.floor} · ${r.cap}座</div>
+            </div>
+            <span class="pill-badge">${badgeText}</span>
           </div>
-          <span class="pill-badge">${r.occ.slice(0, appState.dailyUnits).split('').filter(x => x === '0').length} 节空</span>
+          ${renderFreeTimeBodyHtml(freeUnits, totalUnits, nowMin)}
         </div>
-        <div class="occ-strip" style="grid-template-columns:repeat(${appState.dailyUnits}, 1fr);">
-          ${Array.from({ length: appState.dailyUnits }, (_, i) => `<div class="occ-cell ${r.occ[i]==='1'?'occ-busy':'occ-free'}">${i + 1}</div>`).join("")}
-        </div>
-      </div>
-    `).join("");
+      `;
+    }).join("");
   }
 
   function buildPlanHtml() {
@@ -5302,13 +5674,13 @@
   ];
   const MF_FLOORS = ["全部", "1楼", "2楼", "3楼", "4楼", "5楼"];
   const MF_ROOMS = [
-    { name: "E101", floor: "1楼", cap: 87, free: [1,2,3,4,8,12] },
-    { name: "E102", floor: "1楼", cap: 87, free: [1,2,3,4,8,9,10,11,12] },
-    { name: "E103", floor: "1楼", cap: 87, free: [1,2,3,4,5,6,7,8,9,10,11,12] },
-    { name: "E201", floor: "2楼", cap: 87, free: [5,6,7,8,12] },
-    { name: "E202", floor: "2楼", cap: 87, free: [1,2,3,4,8,9,10,11,12] },
+    { name: "E101", floor: "1楼", cap: 87, free: [1,2,3,4,8,12,13] },
+    { name: "E102", floor: "1楼", cap: 87, free: [1,2,3,4,8,9,10,11,12,13] },
+    { name: "E103", floor: "1楼", cap: 87, free: [1,2,3,4,5,6,7,8,9,10,11,12,13] },
+    { name: "E201", floor: "2楼", cap: 87, free: [5,6,7,8,12,13] },
+    { name: "E202", floor: "2楼", cap: 87, free: [1,2,3,4,8,9,10,11,12,13] },
     { name: "E301", floor: "3楼", cap: 120, free: [1,2,6,7,8,9,10] },
-    { name: "E402", floor: "4楼", cap: 60, free: [3,4,5,6,9,10,11,12] },
+    { name: "E402", floor: "4楼", cap: 60, free: [3,4,5,6,9,10,11,12,13] },
     { name: "E501", floor: "5楼", cap: 60, free: [1,2,3,4,5,6,7,8] }
   ];
 
@@ -5321,32 +5693,36 @@
   function mfRoomCardsHtml(key) {
     const st = mfState[key];
     const loc = MF_LOCATIONS[st.locIdx];
+    const totalUnits = 13;
+    const nowMin = st.day === "16" ? timeStrToMins("10:25") : null;
     const filtered = MF_ROOMS.filter(r => {
       if (st.floor !== "全部" && r.floor !== st.floor) return false;
-      if (key === "A" && st.onlyNowFree && !r.free.includes(3)) return false;
+      if (key === "A" && st.onlyNowFree) {
+        const segs = getFreeTimeSegments(r.free, totalUnits);
+        const checkMin = nowMin ?? timeStrToMins("10:25");
+        if (!segs.some(s => checkMin >= s.startMin && checkMin < s.endMin)) return false;
+      }
       return true;
     });
     if (!filtered.length) {
       return `<div class="mf-room" style="padding:16px;text-align:center;color:var(--ink-3);font-size:12px;">当前筛选下暂无空教室</div>`;
     }
-    return filtered.map(r => `
-      <div class="mf-room">
-        <div class="mf-room-top">
-          <div>
-            <div class="mf-room-name">${loc.building} · ${r.name}</div>
-            <div class="mf-room-meta">多媒体 · ${r.floor} · ${r.cap}座</div>
+    return filtered.map(r => {
+      const segs = getFreeTimeSegments(r.free, totalUnits);
+      const badgeText = formatRoomStatusBadge(segs, totalUnits, nowMin);
+      return `
+        <div class="mf-room">
+          <div class="mf-room-top">
+            <div>
+              <div class="mf-room-name">${loc.building} · ${r.name}</div>
+              <div class="mf-room-meta">多媒体 · ${r.floor} · ${r.cap}座</div>
+            </div>
+            <span class="mf-room-free">${badgeText}</span>
           </div>
-          <span class="mf-room-free">${r.free.length} 节空</span>
+          ${renderFreeTimeBodyHtml(r.free, totalUnits, nowMin)}
         </div>
-        <div class="mf-slots">
-          ${Array.from({length: 12}, (_, i) => {
-            const u = i + 1;
-            const isFree = r.free.includes(u);
-            return `<div class="mf-slot ${isFree ? "free" : ""}">${u}</div>`;
-          }).join("")}
-        </div>
-      </div>
-    `).join("");
+      `;
+    }).join("");
   }
 
   function mfSheetHtml(key) {
@@ -5430,7 +5806,7 @@
           <p>把校区楼栋、日期、楼层全部统一成<strong>同一排、同样式</strong>的小胶囊，视觉彻底干净不杂乱，一屏能多看 2 间教室；点哪项就在底部弹出选择。</p>
         </div>
         <div class="mf-phone">
-          <div class="mf-status"><span>12:53</span><span>5G · 88%</span></div>
+          <div class="mf-status"><span>10:25</span><span>5G · 88%</span></div>
           <div class="mf-topbar">
             <div class="mf-back">‹</div>
             <div class="mf-title">空教室查询</div>
@@ -5456,7 +5832,7 @@
           <p>保留“一眼全看清、点一下就切日期/楼层”的顺手体验，但把位置、日期、楼层全部收进<strong>同一张纯白卡片</strong>里用细线分区，告别东一块西一块的凌乱感。</p>
         </div>
         <div class="mf-phone">
-          <div class="mf-status"><span>12:53</span><span>5G · 88%</span></div>
+          <div class="mf-status"><span>10:25</span><span>5G · 88%</span></div>
           <div class="mf-topbar">
             <div class="mf-back">‹</div>
             <div class="mf-title">空教室查询</div>
@@ -5497,7 +5873,7 @@
           <p>把「杏林路校区 · 知源楼-北楼 ▾」直接作为标题下方可点击的小字副标题，不挤主标题也不占新行；下面日期和楼层改成完全统一的轻量圆角块。</p>
         </div>
         <div class="mf-phone">
-          <div class="mf-status"><span>12:53</span><span>5G · 88%</span></div>
+          <div class="mf-status"><span>10:25</span><span>5G · 88%</span></div>
           <div class="mf-topbar">
             <div class="mf-back">‹</div>
             <button class="mfc-title-btn" onclick="mfOpenSheet('C','loc')">
