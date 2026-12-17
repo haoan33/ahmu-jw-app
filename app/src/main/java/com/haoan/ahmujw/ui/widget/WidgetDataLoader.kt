@@ -292,7 +292,8 @@ internal object WidgetDataLoader {
         val upcomingNotice = WidgetScheduleResolver.resolveUpcomingExamNotice(
             exams = examDomainList,
             countdowns = prefs.countdowns,
-            today = today
+            today = today,
+            nowTime = now.toLocalTime()
         )
 
         return WidgetSnapshot(

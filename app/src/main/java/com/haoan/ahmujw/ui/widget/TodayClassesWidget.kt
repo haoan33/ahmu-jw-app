@@ -31,10 +31,11 @@ import com.haoan.ahmujw.domain.schedule.UpcomingExamNotice
 import com.haoan.ahmujw.domain.schedule.WidgetAgendaItem
 import com.haoan.ahmujw.domain.schedule.WidgetAgendaKind
 import com.haoan.ahmujw.domain.schedule.WidgetDayScheduleState
+import com.haoan.ahmujw.domain.schedule.WidgetScheduleResolver
 
 /**
  * 4x2 Home widget featuring single-column (<= 2 items) or automatic 2-column (> 2 items) cards
- * for classes, exams, and custom schedules, plus an auto-hiding bottom-left upcoming exam notice.
+ * for classes, exams (including upcoming exam cards), and custom schedules.
  */
 class TodayClassesWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
@@ -60,10 +61,16 @@ private fun TodayClassesWidgetContent(
 ) {
     val palette = WidgetDataLoader.buildGlancePalette(style)
     val scale = style.fontScale.coerceIn(0.85f, 1.2f)
-    val useTwoColumns = dayState.displayAgenda.size > 2
-    val visibleItems = if (useTwoColumns) dayState.displayAgenda.take(4) else dayState.displayAgenda.take(2)
-    val hasCustomSchedule = dayState.displayAgenda.any { it.kind == WidgetAgendaKind.SCHEDULE }
-    val showExamFooter = style.showExamFooter && upcomingExamNotice != null
+    val effectiveAgenda = WidgetScheduleResolver.appendUpcomingExamCardIfNeeded(
+        dayState = dayState,
+        upcomingExamNotice = upcomingExamNotice,
+        showExamCard = style.showExamFooter
+    )
+    val useTwoColumns = effectiveAgenda.size > 2
+    val visibleItems = if (useTwoColumns) effectiveAgenda.take(4) else effectiveAgenda.take(2)
+    val hasCustomSchedule = effectiveAgenda.any {
+        it.kind == WidgetAgendaKind.SCHEDULE || it.kind == WidgetAgendaKind.EXAM
+    }
     val headerTitle = when {
         dayState.isShowingTomorrow && hasCustomSchedule -> "明日课程与日程 · 第 ${dayState.displayWeek} 周"
         dayState.isShowingTomorrow -> "明日课程 · 第 ${dayState.displayWeek} 周"
@@ -77,7 +84,7 @@ private fun TodayClassesWidgetContent(
             .background(palette.surfaceBg)
             .cornerRadius(style.cornerRadiusDp.dp)
             .clickable(onClickAction)
-            .padding(horizontal = 13.dp, vertical = 12.dp)
+            .padding(horizontal = 12.dp, vertical = 9.dp)
     ) {
         Row(
             modifier = GlanceModifier.fillMaxWidth(),
@@ -94,12 +101,12 @@ private fun TodayClassesWidgetContent(
             )
             Spacer(modifier = GlanceModifier.defaultWeight())
             Text(
-                text = "${dayState.displayAgenda.size} 项",
+                text = "${effectiveAgenda.size} 项",
                 style = TextStyle(color = palette.secondaryText, fontSize = (11f * scale).sp)
             )
         }
 
-        Spacer(modifier = GlanceModifier.height(7.dp))
+        Spacer(modifier = GlanceModifier.height(5.dp))
 
         if (visibleItems.isEmpty()) {
             Box(
@@ -115,7 +122,7 @@ private fun TodayClassesWidgetContent(
             val rows = visibleItems.chunked(2)
             Column(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
                 rows.forEachIndexed { rowIdx, pair ->
-                    if (rowIdx > 0) Spacer(modifier = GlanceModifier.height(5.dp))
+                    if (rowIdx > 0) Spacer(modifier = GlanceModifier.height(4.dp))
                     Row(
                         modifier = GlanceModifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
@@ -145,7 +152,7 @@ private fun TodayClassesWidgetContent(
         } else {
             Column(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
                 visibleItems.forEachIndexed { idx, item ->
-                    if (idx > 0) Spacer(modifier = GlanceModifier.height(5.dp))
+                    if (idx > 0) Spacer(modifier = GlanceModifier.height(4.dp))
                     AgendaRow(
                         item = item,
                         style = style,
@@ -153,29 +160,6 @@ private fun TodayClassesWidgetContent(
                         scale = scale
                     )
                 }
-            }
-        }
-
-        if (showExamFooter && upcomingExamNotice != null) {
-            Spacer(modifier = GlanceModifier.height(6.dp))
-            Row(
-                modifier = GlanceModifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                val daysStr = when (upcomingExamNotice.daysLeft) {
-                    0L -> "今天"
-                    1L -> "明天"
-                    else -> "${upcomingExamNotice.daysLeft}天后"
-                }
-                Text(
-                    text = "近期考试：${upcomingExamNotice.title} · $daysStr",
-                    maxLines = 1,
-                    style = TextStyle(
-                        color = palette.examWarningText,
-                        fontSize = (11f * scale).sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                )
             }
         }
     }
@@ -205,7 +189,7 @@ private fun AgendaRow(
             .fillMaxWidth()
             .background(rowBg)
             .cornerRadius(10.dp)
-            .padding(horizontal = 8.dp, vertical = 6.dp),
+            .padding(horizontal = 8.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         val barMod = GlanceModifier
@@ -273,12 +257,18 @@ private fun CompactAgendaTile(
         WidgetAgendaKind.SCHEDULE -> palette.scheduleTintBg
         WidgetAgendaKind.CLASS -> palette.subtleBg
     }
+    val badgeColor = when {
+        item.kind == WidgetAgendaKind.EXAM -> palette.examAccent
+        item.kind == WidgetAgendaKind.SCHEDULE -> palette.scheduleAccent
+        item.isFinished -> palette.secondaryText
+        else -> palette.blueAccent
+    }
 
     Row(
         modifier = modifier
             .background(rowBg)
             .cornerRadius(9.dp)
-            .padding(horizontal = 7.dp, vertical = 5.dp),
+            .padding(horizontal = 7.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         val barMod = GlanceModifier
@@ -306,18 +296,27 @@ private fun CompactAgendaTile(
             )
             val compactMeta = buildString {
                 append(item.timeRange.substringBefore("–"))
-                val secondary = item.place.ifBlank {
-                    if (item.kind == WidgetAgendaKind.SCHEDULE) item.statusBadge else ""
-                }
-                if (secondary.isNotBlank()) {
+                if (item.place.isNotBlank()) {
                     append(" · ")
-                    append(secondary)
+                    append(item.place)
                 }
             }
             Text(
                 text = compactMeta,
                 maxLines = 1,
                 style = TextStyle(color = palette.secondaryText, fontSize = (9.5f * scale).sp)
+            )
+        }
+        if (item.statusBadge.isNotBlank()) {
+            Spacer(modifier = GlanceModifier.width(4.dp))
+            Text(
+                text = item.statusBadge,
+                maxLines = 1,
+                style = TextStyle(
+                    color = badgeColor,
+                    fontSize = (9.5f * scale).sp,
+                    fontWeight = FontWeight.Medium
+                )
             )
         }
     }

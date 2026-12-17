@@ -12,7 +12,13 @@ import java.time.temporal.ChronoUnit
 
 data class UpcomingExamNotice(
     val title: String,
-    val daysLeft: Long
+    val daysLeft: Long,
+    val date: String = "",
+    val timeStart: String = "",
+    val timeEnd: String = "",
+    val placeName: String = "",
+    val examTypeName: String = "",
+    val isFromCountdown: Boolean = false
 )
 
 enum class WidgetAgendaKind {
@@ -271,16 +277,27 @@ object WidgetScheduleResolver {
     fun resolveUpcomingExamNotice(
         exams: List<ExamTaskItem>,
         countdowns: List<CountdownItem>,
-        today: LocalDate
+        today: LocalDate,
+        nowTime: LocalTime? = null
     ): UpcomingExamNotice? {
         val examNotices = exams
             .filter { !it.finished }
             .mapNotNull { item ->
                 val date = runCatching { LocalDate.parse(item.date.take(10)) }.getOrNull() ?: return@mapNotNull null
                 if (date.isBefore(today)) return@mapNotNull null
+                if (nowTime != null && date == today) {
+                    val end = parseTimeOrNull(item.timeEnd)
+                    if (end != null && !nowTime.isBefore(end)) return@mapNotNull null
+                }
                 UpcomingExamNotice(
                     title = item.courseName,
-                    daysLeft = ChronoUnit.DAYS.between(today, date)
+                    daysLeft = ChronoUnit.DAYS.between(today, date),
+                    date = date.toString(),
+                    timeStart = item.timeStart.trim(),
+                    timeEnd = item.timeEnd.trim(),
+                    placeName = CampusNameFormatter.normalize(item.placeName).trim(),
+                    examTypeName = item.examTypeName.trim(),
+                    isFromCountdown = false
                 )
             }
         val countdownNotices = countdowns
@@ -293,10 +310,71 @@ object WidgetScheduleResolver {
                 if (date.isBefore(today)) return@mapNotNull null
                 UpcomingExamNotice(
                     title = cd.title,
-                    daysLeft = ChronoUnit.DAYS.between(today, date)
+                    daysLeft = ChronoUnit.DAYS.between(today, date),
+                    date = date.toString(),
+                    examTypeName = cd.tag.trim().ifBlank { "考试" },
+                    isFromCountdown = true
                 )
             }
         return (examNotices + countdownNotices).minByOrNull { it.daysLeft }
+    }
+
+    /**
+     * Appends the nearest upcoming exam as an agenda card when [showExamCard] is enabled and it is
+     * not already represented in [dayState.displayAgenda].
+     */
+    fun appendUpcomingExamCardIfNeeded(
+        dayState: WidgetDayScheduleState,
+        upcomingExamNotice: UpcomingExamNotice?,
+        showExamCard: Boolean
+    ): List<WidgetAgendaItem> {
+        if (!showExamCard || upcomingExamNotice == null) return dayState.displayAgenda
+        val alreadyShown = dayState.displayAgenda.any {
+            it.kind == WidgetAgendaKind.EXAM && it.title == upcomingExamNotice.title
+        }
+        if (alreadyShown) return dayState.displayAgenda
+
+        val dateLabel = formatMonthDay(upcomingExamNotice.date)
+        val timeText = buildString {
+            if (dateLabel.isNotBlank()) append(dateLabel)
+            if (upcomingExamNotice.timeStart.isNotBlank()) {
+                if (isNotEmpty()) append(" ")
+                append(upcomingExamNotice.timeStart)
+                if (upcomingExamNotice.timeEnd.isNotBlank()) {
+                    append("–")
+                    append(upcomingExamNotice.timeEnd)
+                }
+            }
+        }.ifBlank { "近期考试" }
+
+        val placeText = if (upcomingExamNotice.isFromCountdown) {
+            ""
+        } else {
+            upcomingExamNotice.placeName.trim()
+        }
+
+        val daysBadge = when (upcomingExamNotice.daysLeft) {
+            0L -> "今天"
+            1L -> "明天"
+            else -> "${upcomingExamNotice.daysLeft}天后"
+        }
+
+        val examCard = WidgetAgendaItem(
+            kind = WidgetAgendaKind.EXAM,
+            title = upcomingExamNotice.title,
+            timeRange = timeText,
+            place = placeText,
+            statusBadge = daysBadge,
+            unitLabel = upcomingExamNotice.examTypeName.ifBlank { "考试" },
+            isFinished = false,
+            sortKey = "99:99"
+        )
+        return dayState.displayAgenda + examCard
+    }
+
+    private fun formatMonthDay(rawDate: String): String {
+        val parsed = runCatching { LocalDate.parse(rawDate.take(10)) }.getOrNull() ?: return rawDate.take(10)
+        return "${parsed.monthValue}月${parsed.dayOfMonth}日"
     }
 
     private fun parseTimeOrNull(raw: String): LocalTime? =

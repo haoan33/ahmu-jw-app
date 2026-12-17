@@ -12,6 +12,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 
 class WidgetScheduleResolverTest {
 
@@ -122,5 +123,71 @@ class WidgetScheduleResolverTest {
         assertNotNull(nearestMerged)
         assertEquals("英语六级", nearestMerged!!.title)
         assertEquals(5L, nearestMerged.daysLeft)
+        assertTrue(nearestMerged.isFromCountdown)
+        assertEquals("", nearestMerged.placeName)
+    }
+
+    @Test
+    fun `appendUpcomingExamCardIfNeeded formats school exams with room and countdown exams without room`() {
+        val today = LocalDate.of(2026, 12, 17)
+        val now = LocalDateTime.of(2026, 12, 17, 10, 30)
+        val dayState = WidgetScheduleResolver.resolve(
+            todayCourses = listOf(sampleCourse("2026-12-17", "10:10", "11:40", "职业发展")),
+            tomorrowCourses = emptyList(),
+            currentWeek = 16,
+            tomorrowWeek = 16,
+            now = now,
+            tomorrowSwitchHour = 0,
+            todaySchedules = listOf(
+                CustomScheduleItem(id = 1L, title = "团日活动", date = "2026-12-17", time = "00:00", tag = "社团")
+            )
+        )
+
+        val schoolExam = ExamTaskItem("e1", 1L, "01", "BIO", "生化", "2027-01-13", "09:00", "11:00", "新医科中心（杏林路校区）A201", 1, "期末", false)
+        val schoolNotice = WidgetScheduleResolver.resolveUpcomingExamNotice(listOf(schoolExam), emptyList(), today)
+        val withSchoolCard = WidgetScheduleResolver.appendUpcomingExamCardIfNeeded(dayState, schoolNotice, showExamCard = true)
+        assertEquals(3, withSchoolCard.size)
+        val schoolCard = withSchoolCard.last()
+        assertEquals(WidgetAgendaKind.EXAM, schoolCard.kind)
+        assertEquals("生化", schoolCard.title)
+        assertEquals("1月13日 09:00–11:00", schoolCard.timeRange)
+        assertEquals("杏林路校区A201", schoolCard.place)
+        assertEquals("27天后", schoolCard.statusBadge)
+
+        val userCountdown = CountdownItem(id = 2L, title = "生化", targetDate = "2027-01-13", tag = "考试")
+        val countdownNotice = WidgetScheduleResolver.resolveUpcomingExamNotice(emptyList(), listOf(userCountdown), today)
+        val withCountdownCard = WidgetScheduleResolver.appendUpcomingExamCardIfNeeded(dayState, countdownNotice, showExamCard = true)
+        assertEquals(3, withCountdownCard.size)
+        val countdownCard = withCountdownCard.last()
+        assertEquals(WidgetAgendaKind.EXAM, countdownCard.kind)
+        assertEquals("1月13日", countdownCard.timeRange)
+        assertEquals("", countdownCard.place)
+        assertEquals("27天后", countdownCard.statusBadge)
+
+        val disabled = WidgetScheduleResolver.appendUpcomingExamCardIfNeeded(dayState, schoolNotice, showExamCard = false)
+        assertEquals(2, disabled.size)
+    }
+
+    @Test
+    fun `appendUpcomingExamCardIfNeeded avoids duplicating exams already shown today and skips ended today exams`() {
+        val today = LocalDate.of(2026, 12, 17)
+        val morningNow = LocalDateTime.of(2026, 12, 17, 8, 30)
+        val todayExam = ExamTaskItem("e1", 1L, "01", "BIO", "生化", "2026-12-17", "09:00", "11:00", "A201", 1, "期末", false)
+        val dayState = WidgetScheduleResolver.resolve(
+            todayCourses = emptyList(),
+            tomorrowCourses = emptyList(),
+            currentWeek = 16,
+            tomorrowWeek = 16,
+            now = morningNow,
+            tomorrowSwitchHour = 0,
+            todayExams = listOf(todayExam)
+        )
+        val notice = WidgetScheduleResolver.resolveUpcomingExamNotice(listOf(todayExam), emptyList(), today, morningNow.toLocalTime())
+        val merged = WidgetScheduleResolver.appendUpcomingExamCardIfNeeded(dayState, notice, showExamCard = true)
+        assertEquals(1, merged.size)
+
+        // After 11:00, today's exam should no longer appear as an upcoming exam notice
+        val eveningNotice = WidgetScheduleResolver.resolveUpcomingExamNotice(listOf(todayExam), emptyList(), today, LocalTime.of(19, 0))
+        assertNull(eveningNotice)
     }
 }

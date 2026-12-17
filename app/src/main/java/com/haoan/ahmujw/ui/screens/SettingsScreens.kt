@@ -501,7 +501,8 @@ fun SettingsNotifWidgetScreen(
         WidgetScheduleResolver.resolveUpcomingExamNotice(
             exams = examTasks,
             countdowns = preferences.countdowns,
-            today = today
+            today = today,
+            nowTime = LocalDateTime.now().toLocalTime()
         )
     }
 
@@ -952,7 +953,7 @@ fun SettingsNotifWidgetScreen(
                             .heightIn(min = 38.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("4×2 底部显示近期考试", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+                        Text("4×2 显示近期考试卡片", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
                         LiquidToggle(
                             selected = { style.showExamFooter },
                             onSelect = { onSaveWidgetStyle(style.copy(showExamFooter = it)) },
@@ -1392,9 +1393,16 @@ private fun WidgetLivePreviewCard(
             }
         }
         WidgetPreviewSize.SIZE_4X2 -> {
-            val hasSch = dayState.displayAgenda.any { it.kind == WidgetAgendaKind.SCHEDULE }
-            val useTwoColumns = dayState.displayAgenda.size > 2
-            val previewItems = if (useTwoColumns) dayState.displayAgenda.take(4) else dayState.displayAgenda.take(2)
+            val effectiveAgenda = WidgetScheduleResolver.appendUpcomingExamCardIfNeeded(
+                dayState = dayState,
+                upcomingExamNotice = upcomingExamNotice,
+                showExamCard = style.showExamFooter
+            )
+            val hasSch = effectiveAgenda.any {
+                it.kind == WidgetAgendaKind.SCHEDULE || it.kind == WidgetAgendaKind.EXAM
+            }
+            val useTwoColumns = effectiveAgenda.size > 2
+            val previewItems = if (useTwoColumns) effectiveAgenda.take(4) else effectiveAgenda.take(2)
             Column(
                 modifier = Modifier
                     .widthIn(max = 360.dp)
@@ -1402,8 +1410,8 @@ private fun WidgetLivePreviewCard(
                     .clip(shape)
                     .background(cardBg)
                     .border(1.dp, borderCol, shape)
-                    .padding(horizontal = 13.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(7.dp)
+                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -1418,7 +1426,7 @@ private fun WidgetLivePreviewCard(
                         color = primaryText,
                         modifier = Modifier.weight(1f)
                     )
-                    Text("${dayState.displayAgenda.size} 项", fontSize = (11f * scale).sp, color = secondaryText)
+                    Text("${effectiveAgenda.size} 项", fontSize = (11f * scale).sp, color = secondaryText)
                 }
 
                 if (previewItems.isEmpty()) {
@@ -1429,7 +1437,7 @@ private fun WidgetLivePreviewCard(
                         modifier = Modifier.padding(vertical = 12.dp)
                     )
                 } else if (useTwoColumns) {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         previewItems.chunked(2).forEach { pair ->
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -1455,7 +1463,7 @@ private fun WidgetLivePreviewCard(
                                             .weight(1f)
                                             .clip(RoundedCornerShape(9.dp))
                                             .background(itemRowBg)
-                                            .padding(horizontal = 7.dp, vertical = 5.dp),
+                                            .padding(horizontal = 7.dp, vertical = 4.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Box(
@@ -1477,12 +1485,9 @@ private fun WidgetLivePreviewCard(
                                             )
                                             val compactMeta = buildString {
                                                 append(item.timeRange.substringBefore("–"))
-                                                val sec = item.place.ifBlank {
-                                                    if (item.kind == WidgetAgendaKind.SCHEDULE) item.statusBadge else ""
-                                                }
-                                                if (sec.isNotBlank()) {
+                                                if (item.place.isNotBlank()) {
                                                     append(" · ")
-                                                    append(sec)
+                                                    append(item.place)
                                                 }
                                             }
                                             Text(
@@ -1491,6 +1496,16 @@ private fun WidgetLivePreviewCard(
                                                 color = secondaryText,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        if (item.statusBadge.isNotBlank()) {
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text(
+                                                text = item.statusBadge,
+                                                fontSize = (9.5f * scale).sp,
+                                                fontWeight = FontWeight.Medium,
+                                                color = barColor,
+                                                maxLines = 1
                                             )
                                         }
                                     }
@@ -1522,7 +1537,7 @@ private fun WidgetLivePreviewCard(
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(10.dp))
                                 .background(itemRowBg)
-                                .padding(horizontal = 9.dp, vertical = 7.dp),
+                                .padding(horizontal = 8.dp, vertical = 5.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(
@@ -1569,22 +1584,6 @@ private fun WidgetLivePreviewCard(
                             )
                         }
                     }
-                }
-
-                if (style.showExamFooter && upcomingExamNotice != null) {
-                    val daysStr = when (upcomingExamNotice.daysLeft) {
-                        0L -> "今天"
-                        1L -> "明天"
-                        else -> "${upcomingExamNotice.daysLeft}天后"
-                    }
-                    Text(
-                        text = "近期考试：${upcomingExamNotice.title} · $daysStr",
-                        fontSize = (11f * scale).sp,
-                        fontWeight = FontWeight.Medium,
-                        color = Color(0xFFD97706),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
                 }
             }
         }
