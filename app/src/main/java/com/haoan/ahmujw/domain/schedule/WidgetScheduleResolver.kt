@@ -279,7 +279,14 @@ object WidgetScheduleResolver {
         countdowns: List<CountdownItem>,
         today: LocalDate,
         nowTime: LocalTime? = null
-    ): UpcomingExamNotice? {
+    ): UpcomingExamNotice? = resolveUpcomingExamNotices(exams, countdowns, today, nowTime).firstOrNull()
+
+    fun resolveUpcomingExamNotices(
+        exams: List<ExamTaskItem>,
+        countdowns: List<CountdownItem>,
+        today: LocalDate,
+        nowTime: LocalTime? = null
+    ): List<UpcomingExamNotice> {
         val examNotices = exams
             .filter { !it.finished }
             .mapNotNull { item ->
@@ -316,7 +323,14 @@ object WidgetScheduleResolver {
                     isFromCountdown = true
                 )
             }
-        return (examNotices + countdownNotices).minByOrNull { it.daysLeft }
+        return (examNotices + countdownNotices)
+            .sortedWith(
+                compareBy<UpcomingExamNotice> { it.daysLeft }
+                    .thenBy { it.timeStart.ifBlank { "99:99" } }
+                    .thenBy { it.isFromCountdown }
+                    .thenBy { it.title }
+            )
+            .distinctBy { it.date to it.title.trim().removeSuffix("考试") }
     }
 
     /**
@@ -327,57 +341,85 @@ object WidgetScheduleResolver {
         dayState: WidgetDayScheduleState,
         upcomingExamNotice: UpcomingExamNotice?,
         showExamCard: Boolean
+    ): List<WidgetAgendaItem> = appendUpcomingExamCardsIfNeeded(
+        dayState = dayState,
+        upcomingExamNotices = listOfNotNull(upcomingExamNotice),
+        showExamCards = showExamCard
+    )
+
+    /**
+     * Prioritizes today's/tomorrow's courses and schedules in [dayState.displayAgenda], then fills
+     * any remaining slots (up to [maxCards], or all exams when the day has no classes/schedules)
+     * with upcoming exams ordered by soonest date.
+     */
+    fun appendUpcomingExamCardsIfNeeded(
+        dayState: WidgetDayScheduleState,
+        upcomingExamNotices: List<UpcomingExamNotice>,
+        showExamCards: Boolean,
+        maxCards: Int = 4
     ): List<WidgetAgendaItem> {
-        if (!showExamCard || upcomingExamNotice == null) return dayState.displayAgenda
-        val alreadyShown = dayState.displayAgenda.any {
-            it.kind == WidgetAgendaKind.EXAM && it.title == upcomingExamNotice.title
-        }
-        if (alreadyShown) return dayState.displayAgenda
+        if (!showExamCards || upcomingExamNotices.isEmpty()) return dayState.displayAgenda
 
-        val dateLabel = formatMonthDay(upcomingExamNotice.date)
-        val timeText = buildString {
-            if (dateLabel.isNotBlank()) append(dateLabel)
-            if (upcomingExamNotice.timeStart.isNotBlank()) {
-                if (isNotEmpty()) append(" ")
-                append(upcomingExamNotice.timeStart)
-                if (upcomingExamNotice.timeEnd.isNotBlank()) {
-                    append("–")
-                    append(upcomingExamNotice.timeEnd)
-                }
+        val filtered = upcomingExamNotices.filterNot { notice ->
+            val coveredInDay = notice.daysLeft == 0L || (notice.daysLeft == 1L && dayState.isShowingTomorrow)
+            coveredInDay && dayState.displayAgenda.any {
+                it.kind == WidgetAgendaKind.EXAM &&
+                    it.title.trim().removeSuffix("考试") == notice.title.trim().removeSuffix("考试")
             }
-        }.ifBlank { "近期考试" }
+        }
+        if (filtered.isEmpty()) return dayState.displayAgenda
 
-        val placeText = if (upcomingExamNotice.isFromCountdown) {
-            ""
+        val selected = if (dayState.displayAgenda.isEmpty()) {
+            filtered
         } else {
-            upcomingExamNotice.placeName.trim()
+            val remainingSlots = (maxCards - dayState.displayAgenda.size).coerceAtLeast(0)
+            if (remainingSlots == 0) return dayState.displayAgenda
+            filtered.take(remainingSlots)
         }
 
-        val daysBadge = when (upcomingExamNotice.daysLeft) {
-            0L -> "今天"
-            1L -> "明天"
-            else -> "${upcomingExamNotice.daysLeft}天后"
+        val examCards = selected.map { notice ->
+            val dateLabel = formatMonthDay(notice.date)
+            val timeText = buildString {
+                if (dateLabel.isNotBlank()) append(dateLabel)
+                if (notice.timeStart.isNotBlank()) {
+                    if (isNotEmpty()) append(" ")
+                    append(notice.timeStart)
+                    if (notice.timeEnd.isNotBlank()) {
+                        append("–")
+                        append(notice.timeEnd)
+                    }
+                }
+            }.ifBlank { "近期考试" }
+
+            val placeText = if (notice.isFromCountdown) "" else notice.placeName.trim()
+
+            val daysBadge = when (notice.daysLeft) {
+                0L -> "今天"
+                1L -> "明天"
+                else -> "${notice.daysLeft}天后"
+            }
+
+            val rawTitle = notice.title.trim()
+            val isExamLabeled = !notice.isFromCountdown || notice.examTypeName.contains("考试")
+            val cardTitle = if (isExamLabeled && !rawTitle.contains("考试") && !rawTitle.endsWith("考")) {
+                "${rawTitle}考试"
+            } else {
+                rawTitle
+            }
+
+            WidgetAgendaItem(
+                kind = WidgetAgendaKind.EXAM,
+                title = cardTitle,
+                timeRange = timeText,
+                place = placeText,
+                statusBadge = daysBadge,
+                unitLabel = notice.examTypeName.ifBlank { "考试" },
+                isFinished = false,
+                sortKey = "99:99"
+            )
         }
 
-        val rawTitle = upcomingExamNotice.title.trim()
-        val isExamLabeled = !upcomingExamNotice.isFromCountdown || upcomingExamNotice.examTypeName.contains("考试")
-        val cardTitle = if (isExamLabeled && !rawTitle.contains("考试") && !rawTitle.endsWith("考")) {
-            "${rawTitle}考试"
-        } else {
-            rawTitle
-        }
-
-        val examCard = WidgetAgendaItem(
-            kind = WidgetAgendaKind.EXAM,
-            title = cardTitle,
-            timeRange = timeText,
-            place = placeText,
-            statusBadge = daysBadge,
-            unitLabel = upcomingExamNotice.examTypeName.ifBlank { "考试" },
-            isFinished = false,
-            sortKey = "99:99"
-        )
-        return dayState.displayAgenda + examCard
+        return dayState.displayAgenda + examCards
     }
 
     private fun formatMonthDay(rawDate: String): String {

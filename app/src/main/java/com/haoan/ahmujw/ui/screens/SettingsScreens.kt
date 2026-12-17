@@ -497,8 +497,8 @@ fun SettingsNotifWidgetScreen(
         }
     }
 
-    val upcomingExamNotice = remember(examTasks, preferences.countdowns, today) {
-        WidgetScheduleResolver.resolveUpcomingExamNotice(
+    val upcomingExamNotices = remember(examTasks, preferences.countdowns, today) {
+        WidgetScheduleResolver.resolveUpcomingExamNotices(
             exams = examTasks,
             countdowns = preferences.countdowns,
             today = today,
@@ -830,7 +830,7 @@ fun SettingsNotifWidgetScreen(
                             dayState = previewAgenda,
                             semesterCourses = semesterCourses,
                             customSchedules = preferences.customSchedules,
-                            upcomingExamNotice = upcomingExamNotice,
+                            upcomingExamNotices = upcomingExamNotices,
                             showWeekend = preferences.showWeekend
                         )
                     }
@@ -1286,7 +1286,7 @@ private fun WidgetLivePreviewCard(
     dayState: com.haoan.ahmujw.domain.schedule.WidgetDayScheduleState,
     semesterCourses: List<CourseScheduleItem>,
     customSchedules: List<CustomScheduleItem>,
-    upcomingExamNotice: com.haoan.ahmujw.domain.schedule.UpcomingExamNotice?,
+    upcomingExamNotices: List<com.haoan.ahmujw.domain.schedule.UpcomingExamNotice>,
     showWeekend: Boolean
 ) {
     val widgetDark = when (style.themeMode) {
@@ -1393,10 +1393,10 @@ private fun WidgetLivePreviewCard(
             }
         }
         WidgetPreviewSize.SIZE_4X2 -> {
-            val effectiveAgenda = WidgetScheduleResolver.appendUpcomingExamCardIfNeeded(
+            val effectiveAgenda = WidgetScheduleResolver.appendUpcomingExamCardsIfNeeded(
                 dayState = dayState,
-                upcomingExamNotice = upcomingExamNotice,
-                showExamCard = style.showExamFooter
+                upcomingExamNotices = upcomingExamNotices,
+                showExamCards = style.showExamFooter
             )
             val hasSch = effectiveAgenda.any {
                 it.kind == WidgetAgendaKind.SCHEDULE || it.kind == WidgetAgendaKind.EXAM

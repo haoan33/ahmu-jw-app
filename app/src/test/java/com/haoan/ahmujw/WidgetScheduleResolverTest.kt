@@ -202,4 +202,74 @@ class WidgetScheduleResolverTest {
         val eveningNotice = WidgetScheduleResolver.resolveUpcomingExamNotice(listOf(todayExam), emptyList(), today, LocalTime.of(19, 0))
         assertNull(eveningNotice)
     }
+
+    @Test
+    fun `appendUpcomingExamCardsIfNeeded prioritizes courses and fills remaining slots with all upcoming exams`() {
+        val today = LocalDate.of(2026, 12, 17)
+        val now = LocalDateTime.of(2026, 12, 17, 10, 0)
+        val exams = listOf(
+            ExamTaskItem("e1", 1L, "01", "BIO", "生化", "2027-01-10", "09:00", "11:00", "A201", 1, "期末", false),
+            ExamTaskItem("e2", 2L, "02", "PHY", "生理学", "2027-01-12", "14:00", "16:00", "B102", 1, "期末", false),
+            ExamTaskItem("e3", 3L, "03", "PAT", "病理学", "2027-01-15", "09:00", "11:00", "C301", 1, "期末", false)
+        )
+        val countdowns = listOf(
+            // Same date & subject as e1 -> should deduplicate and keep school exam e1 with room/time
+            CountdownItem(id = 1L, title = "生化", targetDate = "2027-01-10", tag = "考试"),
+            CountdownItem(id = 2L, title = "英语四级", targetDate = "2027-01-18", tag = "考试")
+        )
+        val notices = WidgetScheduleResolver.resolveUpcomingExamNotices(exams, countdowns, today)
+        assertEquals(4, notices.size)
+        assertFalse(notices[0].isFromCountdown)
+        assertEquals("A201", notices[0].placeName)
+
+        // Case 1: 2 classes today + 4 upcoming exams -> fills remaining 2 slots with earliest 2 exams
+        val twoClassState = WidgetScheduleResolver.resolve(
+            todayCourses = listOf(
+                sampleCourse("2026-12-17", "10:10", "11:40", "解剖学"),
+                sampleCourse("2026-12-17", "14:00", "15:40", "组织学")
+            ),
+            tomorrowCourses = emptyList(),
+            currentWeek = 16,
+            tomorrowWeek = 16,
+            now = now,
+            tomorrowSwitchHour = 0
+        )
+        val mixedFour = WidgetScheduleResolver.appendUpcomingExamCardsIfNeeded(twoClassState, notices, showExamCards = true)
+        assertEquals(4, mixedFour.size)
+        assertEquals("解剖学", mixedFour[0].title)
+        assertEquals("组织学", mixedFour[1].title)
+        assertEquals("生化考试", mixedFour[2].title)
+        assertEquals("生理学考试", mixedFour[3].title)
+
+        // Case 2: 4 classes today -> courses take all 4 slots, no upcoming exams added
+        val fourClassState = WidgetScheduleResolver.resolve(
+            todayCourses = listOf(
+                sampleCourse("2026-12-17", "08:00", "09:40", "课1"),
+                sampleCourse("2026-12-17", "10:10", "11:40", "课2"),
+                sampleCourse("2026-12-17", "14:00", "15:40", "课3"),
+                sampleCourse("2026-12-17", "16:30", "18:00", "课4")
+            ),
+            tomorrowCourses = emptyList(),
+            currentWeek = 16,
+            tomorrowWeek = 16,
+            now = now,
+            tomorrowSwitchHour = 0
+        )
+        val fullClasses = WidgetScheduleResolver.appendUpcomingExamCardsIfNeeded(fourClassState, notices, showExamCards = true)
+        assertEquals(4, fullClasses.size)
+        assertTrue(fullClasses.all { it.kind == WidgetAgendaKind.CLASS })
+
+        // Case 3: 0 classes today/tomorrow -> keeps all upcoming exams so widget displays up to 4 and counts all
+        val emptyState = WidgetScheduleResolver.resolve(
+            todayCourses = emptyList(),
+            tomorrowCourses = emptyList(),
+            currentWeek = 16,
+            tomorrowWeek = 16,
+            now = now,
+            tomorrowSwitchHour = 0
+        )
+        val allExams = WidgetScheduleResolver.appendUpcomingExamCardsIfNeeded(emptyState, notices, showExamCards = true)
+        assertEquals(4, allExams.size)
+        assertEquals("英语四级考试", allExams[3].title)
+    }
 }

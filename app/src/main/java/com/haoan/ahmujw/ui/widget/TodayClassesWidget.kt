@@ -44,7 +44,7 @@ class TodayClassesWidget : GlanceAppWidget() {
         provideContent {
             TodayClassesWidgetContent(
                 dayState = snapshot.dayState,
-                upcomingExamNotice = snapshot.upcomingExamNotice,
+                upcomingExamNotices = snapshot.upcomingExamNotices,
                 style = snapshot.style,
                 onClickAction = openAction
             )
@@ -55,16 +55,16 @@ class TodayClassesWidget : GlanceAppWidget() {
 @Composable
 private fun TodayClassesWidgetContent(
     dayState: WidgetDayScheduleState,
-    upcomingExamNotice: UpcomingExamNotice?,
+    upcomingExamNotices: List<UpcomingExamNotice>,
     style: WidgetStyleConfig,
     onClickAction: Action
 ) {
     val palette = WidgetDataLoader.buildGlancePalette(style)
     val scale = style.fontScale.coerceIn(0.85f, 1.2f)
-    val effectiveAgenda = WidgetScheduleResolver.appendUpcomingExamCardIfNeeded(
+    val effectiveAgenda = WidgetScheduleResolver.appendUpcomingExamCardsIfNeeded(
         dayState = dayState,
-        upcomingExamNotice = upcomingExamNotice,
-        showExamCard = style.showExamFooter
+        upcomingExamNotices = upcomingExamNotices,
+        showExamCards = style.showExamFooter
     )
     val useTwoColumns = effectiveAgenda.size > 2
     val visibleItems = if (useTwoColumns) effectiveAgenda.take(4) else effectiveAgenda.take(2)

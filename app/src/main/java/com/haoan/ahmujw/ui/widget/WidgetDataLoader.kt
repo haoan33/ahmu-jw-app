@@ -40,7 +40,7 @@ internal data class WidgetSnapshot(
     val customBellPeriods: List<BellPeriod>,
     val currentWeek: Int,
     val showWeekend: Boolean,
-    val upcomingExamNotice: UpcomingExamNotice?,
+    val upcomingExamNotices: List<UpcomingExamNotice>,
     val style: WidgetStyleConfig
 )
 
@@ -289,7 +289,7 @@ internal object WidgetDataLoader {
             tomorrowSchedules = tomorrowSchedules
         )
 
-        val upcomingNotice = WidgetScheduleResolver.resolveUpcomingExamNotice(
+        val upcomingNotices = WidgetScheduleResolver.resolveUpcomingExamNotices(
             exams = examDomainList,
             countdowns = prefs.countdowns,
             today = today,
@@ -304,7 +304,7 @@ internal object WidgetDataLoader {
             customBellPeriods = prefs.customBellPeriods,
             currentWeek = currentWeek,
             showWeekend = prefs.showWeekend,
-            upcomingExamNotice = upcomingNotice,
+            upcomingExamNotices = upcomingNotices,
             style = prefs.widgetStyle
         )
     }
