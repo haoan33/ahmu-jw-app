@@ -354,9 +354,9 @@ object WidgetScheduleResolver {
         }
 
         val daysBadge = when (upcomingExamNotice.daysLeft) {
-            0L -> "今天"
-            1L -> "明天"
-            else -> "${upcomingExamNotice.daysLeft}天后"
+            0L -> "今天考试"
+            1L -> "明天考试"
+            else -> "${upcomingExamNotice.daysLeft}天后考试"
         }
 
         val examCard = WidgetAgendaItem(

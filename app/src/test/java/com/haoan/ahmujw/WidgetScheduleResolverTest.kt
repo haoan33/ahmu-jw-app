@@ -152,7 +152,7 @@ class WidgetScheduleResolverTest {
         assertEquals("生化", schoolCard.title)
         assertEquals("1月13日 09:00–11:00", schoolCard.timeRange)
         assertEquals("杏林路校区A201", schoolCard.place)
-        assertEquals("27天后", schoolCard.statusBadge)
+        assertEquals("27天后考试", schoolCard.statusBadge)
 
         val userCountdown = CountdownItem(id = 2L, title = "生化", targetDate = "2027-01-13", tag = "考试")
         val countdownNotice = WidgetScheduleResolver.resolveUpcomingExamNotice(emptyList(), listOf(userCountdown), today)
@@ -162,7 +162,17 @@ class WidgetScheduleResolverTest {
         assertEquals(WidgetAgendaKind.EXAM, countdownCard.kind)
         assertEquals("1月13日", countdownCard.timeRange)
         assertEquals("", countdownCard.place)
-        assertEquals("27天后", countdownCard.statusBadge)
+        assertEquals("27天后考试", countdownCard.statusBadge)
+
+        val tomorrowExam = CountdownItem(id = 3L, title = "英语", targetDate = "2026-12-18", tag = "考试")
+        val tomorrowNotice = WidgetScheduleResolver.resolveUpcomingExamNotice(emptyList(), listOf(tomorrowExam), today)
+        val withTomorrowCard = WidgetScheduleResolver.appendUpcomingExamCardIfNeeded(dayState, tomorrowNotice, showExamCard = true)
+        assertEquals("明天考试", withTomorrowCard.last().statusBadge)
+
+        val todayCountdownExam = CountdownItem(id = 4L, title = "高数", targetDate = "2026-12-17", tag = "考试")
+        val todayNotice = WidgetScheduleResolver.resolveUpcomingExamNotice(emptyList(), listOf(todayCountdownExam), today)
+        val withTodayCard = WidgetScheduleResolver.appendUpcomingExamCardIfNeeded(dayState, todayNotice, showExamCard = true)
+        assertEquals("今天考试", withTodayCard.last().statusBadge)
 
         val disabled = WidgetScheduleResolver.appendUpcomingExamCardIfNeeded(dayState, schoolNotice, showExamCard = false)
         assertEquals(2, disabled.size)
