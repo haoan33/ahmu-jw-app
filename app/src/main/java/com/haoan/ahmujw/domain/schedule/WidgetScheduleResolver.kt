@@ -354,14 +354,22 @@ object WidgetScheduleResolver {
         }
 
         val daysBadge = when (upcomingExamNotice.daysLeft) {
-            0L -> "今天考试"
-            1L -> "明天考试"
-            else -> "${upcomingExamNotice.daysLeft}天后考试"
+            0L -> "今天"
+            1L -> "明天"
+            else -> "${upcomingExamNotice.daysLeft}天后"
+        }
+
+        val rawTitle = upcomingExamNotice.title.trim()
+        val isExamLabeled = !upcomingExamNotice.isFromCountdown || upcomingExamNotice.examTypeName.contains("考试")
+        val cardTitle = if (isExamLabeled && !rawTitle.contains("考试") && !rawTitle.endsWith("考")) {
+            "${rawTitle}考试"
+        } else {
+            rawTitle
         }
 
         val examCard = WidgetAgendaItem(
             kind = WidgetAgendaKind.EXAM,
-            title = upcomingExamNotice.title,
+            title = cardTitle,
             timeRange = timeText,
             place = placeText,
             statusBadge = daysBadge,
