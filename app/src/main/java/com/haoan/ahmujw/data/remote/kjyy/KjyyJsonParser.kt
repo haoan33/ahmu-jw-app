@@ -19,15 +19,13 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.floatOrNull
 import kotlinx.serialization.json.intOrNull
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.JsonNull
 
 object KjyyJsonParser {
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
     fun parseRoot(raw: String): JsonObject? =
-        runCatching { json.parseToJsonElement(raw).jsonObject }.getOrNull()
+        runCatching { json.parseToJsonElement(raw) as? JsonObject }.getOrNull()
 
     fun parseAreasFromPick(data: JsonElement?): Pair<List<SpaceArea>, List<String>> {
         val obj = data as? JsonObject ?: return emptyList<SpaceArea>() to emptyList()
@@ -45,7 +43,19 @@ object KjyyJsonParser {
                 webPlaneUrl = a.str("web_plane")
             )
         }
-        val dates = (obj["date"] as? JsonArray).orEmpty().mapNotNull { it.jsonPrimitive.contentOrNull }
+        val dateArr = when (val rawDate = obj["date"]) {
+            is JsonArray -> rawDate
+            is JsonObject -> rawDate["list"] as? JsonArray
+            else -> null
+        }.orEmpty()
+        val dates = dateArr.mapNotNull { el ->
+            when (el) {
+                is JsonPrimitive -> el.contentOrNull?.takeIf { it.isNotBlank() }
+                is JsonObject -> el.str("day").ifBlank { el.str("date").ifBlank { null } }
+                JsonNull -> null
+                else -> null
+            }
+        }
         return areas to dates
     }
 

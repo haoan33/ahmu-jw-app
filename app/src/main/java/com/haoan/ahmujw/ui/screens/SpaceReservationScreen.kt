@@ -48,6 +48,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -333,67 +334,41 @@ fun SpaceReservationScreen(
         return
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 36.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            // Header with Type 1 GlassCircleButton back + refresh (NO pull-to-refresh spinner)
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+    val isWideScreen = LocalConfiguration.current.screenWidthDp >= 560
+
+    SubpageScaffold(
+        title = "空间预约",
+        preferences = preferences,
+        effectiveGlass = effectiveGlass,
+        onBack = onBack,
+        trailing = if (preferences.hasKjyySession) {
+            { scrollBackdrop ->
+                GlassCircleButton(
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        refreshCurrentTab()
+                    },
+                    backdrop = scrollBackdrop,
+                    glassLevel = effectiveGlass,
+                    themeMode = preferences.themeMode,
+                    size = 42.dp
                 ) {
-                    GlassCircleButton(
-                        onClick = onBack,
-                        backdrop = null,
-                        glassLevel = effectiveGlass,
-                        themeMode = preferences.themeMode,
-                        size = 40.dp
-                    ) {
-                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Icon(AhmuIcons.ArrowBack, contentDescription = "返回", tint = MaterialTheme.colorScheme.onSurface)
-                        }
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "空间预约",
-                            fontSize = 21.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = "图书馆座位 · 学习室 · 研讨室",
-                            fontSize = 11.5.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    if (preferences.hasKjyySession) {
-                        GlassCircleButton(
-                            onClick = {
-                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                refreshCurrentTab()
-                            },
-                            backdrop = null,
-                            glassLevel = effectiveGlass,
-                            themeMode = preferences.themeMode,
-                            size = 40.dp
-                        ) {
-                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                if (isLoading) {
-                                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                                } else {
-                                    Icon(AhmuIcons.Refresh, contentDescription = "刷新", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(18.dp))
-                                }
-                            }
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        if (isLoading) {
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                        } else {
+                            Icon(AhmuIcons.Refresh, contentDescription = "刷新", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(18.dp))
                         }
                     }
                 }
             }
+        } else null
+    ) { topInset ->
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topInset + 4.dp, bottom = 36.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
 
             if (!preferences.hasKjyySession) {
                 item {
@@ -481,28 +456,56 @@ fun SpaceReservationScreen(
             // Type 7 Unified Filter Card for top tabs + secondary controls
             item {
                 UnifiedFilterCard(isDark = isDark) {
-                    LazyRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        items(SpaceMainTab.entries) { tab ->
-                            val selected = activeTab == tab
-                            FilterSegmentItem(
-                                label = tab.label,
-                                selected = selected,
-                                isDark = isDark,
-                                onClick = {
-                                    activeTab = tab
-                                    mapScale = 1f
-                                    mapOffset = Offset.Zero
-                                },
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .then(
-                                        if (!selected) Modifier.background(Color.Transparent) else Modifier
+                    if (isWideScreen) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp, vertical = 8.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(filterTrackBackground(isDark))
+                                .padding(3.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            SpaceMainTab.entries.forEach { tab ->
+                                FilterSegmentItem(
+                                    label = tab.label,
+                                    selected = activeTab == tab,
+                                    isDark = isDark,
+                                    onClick = {
+                                        activeTab = tab
+                                        mapScale = 1f
+                                        mapOffset = Offset.Zero
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp, vertical = 8.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(filterTrackBackground(isDark))
+                                .padding(3.dp)
+                        ) {
+                            LazyRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                items(SpaceMainTab.entries) { tab ->
+                                    FilterSegmentItem(
+                                        label = tab.label,
+                                        selected = activeTab == tab,
+                                        isDark = isDark,
+                                        onClick = {
+                                            activeTab = tab
+                                            mapScale = 1f
+                                            mapOffset = Offset.Zero
+                                        }
                                     )
-                            )
+                                }
+                            }
                         }
                     }
 
@@ -566,8 +569,11 @@ fun SpaceReservationScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 10.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                .padding(horizontal = 10.dp, vertical = 8.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(filterTrackBackground(isDark))
+                                .padding(3.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             listOf("全部", "单人学习室", "研讨室").forEach { cat ->
                                 FilterSegmentItem(
@@ -759,7 +765,7 @@ fun SpaceReservationScreen(
                                     },
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(235.dp)
+                                        .height(if (isWideScreen) 360.dp else 235.dp)
                                 )
                             } else {
                                 FlowRow(

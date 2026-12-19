@@ -143,4 +143,32 @@ class KjyySpaceUtilsTest {
         assertEquals("token_99", AuthFlowRules.extractKjyyCasCode(u2))
         assertEquals(null, AuthFlowRules.extractKjyyCasCode("https://sso.ahmu.edu.cn/sso/login?service=https://kjyy.ahmu.edu.cn"))
     }
+
+    @Test
+    fun parseAreasFromPickHandlesDateObjectsAndStrings() {
+        val pickObjDates = """
+            {
+              "code": 0,
+              "data": {
+                "area": [{"id":"7","name":"四楼阅览区北","nameMerge":"图书馆-四层-四楼阅览区北","typeName":"普通座位","total_num":112,"free_num":76}],
+                "date": [{"day":"2026-12-20"},{"day":"2026-12-21"}]
+              }
+            }
+        """.trimIndent()
+        val (areas1, dates1) = KjyyJsonParser.parseAreasFromPick(KjyyJsonParser.parseRoot(pickObjDates)?.get("data"))
+        assertEquals(1, areas1.size)
+        assertEquals(listOf("2026-12-20", "2026-12-21"), dates1)
+
+        val pickStrDates = """
+            {
+              "code": 0,
+              "data": {
+                "area": [],
+                "date": ["2026-12-20", "2026-12-21"]
+              }
+            }
+        """.trimIndent()
+        val (_, dates2) = KjyyJsonParser.parseAreasFromPick(KjyyJsonParser.parseRoot(pickStrDates)?.get("data"))
+        assertEquals(listOf("2026-12-20", "2026-12-21"), dates2)
+    }
 }

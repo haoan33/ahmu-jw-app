@@ -19,8 +19,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -87,8 +85,8 @@ class KjyyApiService(
             }
             val parsed = KjyyJsonParser.parseRoot(raw)
                 ?: throw IOException("响应解析失败")
-            val code = parsed["code"]?.jsonPrimitive?.intOrNull ?: -1
-            if (code == 401 || code == 1001 || code == -100) {
+            val code = parsed.safeInt("code", -1)
+            if (code == 401 || code == 1001 || code == 10001 || code == -100) {
                 throw KjyyAuthExpiredException()
             }
             parsed
@@ -98,9 +96,19 @@ class KjyyApiService(
     private fun extractData(root: JsonObject): JsonElement? = root["data"]
 
     private fun extractMsg(root: JsonObject, fallback: String): String =
-        root["msg"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
-            ?: root["message"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+        root.safeStr("msg").takeIf { it.isNotBlank() }
+            ?: root.safeStr("message").takeIf { it.isNotBlank() }
             ?: fallback
+
+    private fun JsonObject.safeInt(key: String, default: Int = -1): Int {
+        val p = this[key] as? JsonPrimitive ?: return default
+        return p.intOrNull ?: p.contentOrNull?.toIntOrNull() ?: default
+    }
+
+    private fun JsonObject.safeStr(key: String): String {
+        val p = this[key] as? JsonPrimitive ?: return ""
+        return p.contentOrNull?.trim().orEmpty()
+    }
 
     /** Exchanges the one-time `cas` code from `/v4/login/cas` redirect for a bearer token. */
     suspend fun exchangeCasCodeForToken(casCode: String): String = withContext(Dispatchers.IO) {
@@ -117,17 +125,16 @@ class KjyyApiService(
             }
             val parsed = KjyyJsonParser.parseRoot(raw)
                 ?: throw IOException("空间预约认证响应解析失败")
-            val code = parsed["code"]?.jsonPrimitive?.intOrNull ?: -1
+            val code = parsed.safeInt("code", -1)
             if (code != 0) {
                 throw KjyyAuthExpiredException(extractMsg(parsed, "空间预约认证失败"))
             }
-            val token = parsed["data"]?.jsonObject
-                ?.get("member")?.jsonObject
-                ?.get("token")?.jsonPrimitive?.contentOrNull
-                ?.trim()
-                ?.removePrefix("bearer")
-                ?.removePrefix("Bearer")
-                ?.trim()
+            val dataObj = parsed["data"] as? JsonObject
+            val memberObj = dataObj?.get("member") as? JsonObject
+            val token = (memberObj?.safeStr("token").orEmpty().ifBlank { dataObj?.safeStr("token").orEmpty() })
+                .removePrefix("bearer")
+                .removePrefix("Bearer")
+                .trim()
                 .orEmpty()
             if (token.isBlank()) {
                 throw IOException("未获取到空间预约凭证")
@@ -180,14 +187,14 @@ class KjyyApiService(
             },
             isCrypto = true
         )
-        val code = root["code"]?.jsonPrimitive?.intOrNull ?: -1
+        val code = root.safeInt("code", -1)
         return KjyyActionResult(code == 0 || code == 1, extractMsg(root, if (code == 0 || code == 1) "预约成功" else "预约失败"))
     }
 
     suspend fun toggleSeatCollect(seatId: String, collect: Boolean): KjyyActionResult {
         val path = if (collect) "/v4/member/collectseat" else "/v4/member/uncollectseat"
         val root = postRaw(path, buildJsonObject { put("id", JsonPrimitive(seatId)) })
-        val code = root["code"]?.jsonPrimitive?.intOrNull ?: -1
+        val code = root.safeInt("code", -1)
         return KjyyActionResult(code == 0 || code == 1, extractMsg(root, if (collect) "已收藏" else "已取消收藏"))
     }
 
@@ -244,7 +251,7 @@ class KjyyApiService(
                 put("status", JsonPrimitive(if (on) 1 else 0))
             }
         )
-        val code = root["code"]?.jsonPrimitive?.intOrNull ?: -1
+        val code = root.safeInt("code", -1)
         return KjyyActionResult(code == 0 || code == 1, extractMsg(root, if (on) "电源已开启" else "电源已关闭"))
     }
 
@@ -257,7 +264,7 @@ class KjyyApiService(
                 put("status", JsonPrimitive(if (on) 1 else 0))
             }
         )
-        val code = root["code"]?.jsonPrimitive?.intOrNull ?: -1
+        val code = root.safeInt("code", -1)
         return KjyyActionResult(code == 0 || code == 1, extractMsg(root, if (on) "阅览灯已开启" else "阅览灯已关闭"))
     }
 
@@ -270,13 +277,13 @@ class KjyyApiService(
                 put("brightness", JsonPrimitive(brightness.coerceIn(0, 100)))
             }
         )
-        val code = root["code"]?.jsonPrimitive?.intOrNull ?: -1
+        val code = root.safeInt("code", -1)
         return KjyyActionResult(code == 0 || code == 1, extractMsg(root, "亮度已调整为 ${brightness.coerceIn(0, 100)}%"))
     }
 
     suspend fun performSeatAction(path: String, bookingId: String, isCrypto: Boolean = true): KjyyActionResult {
         val root = postRaw(path, buildJsonObject { put("id", JsonPrimitive(bookingId)) }, isCrypto = isCrypto)
-        val code = root["code"]?.jsonPrimitive?.intOrNull ?: -1
+        val code = root.safeInt("code", -1)
         return KjyyActionResult(code == 0 || code == 1, extractMsg(root, if (code == 0 || code == 1) "操作成功" else "操作失败"))
     }
 
