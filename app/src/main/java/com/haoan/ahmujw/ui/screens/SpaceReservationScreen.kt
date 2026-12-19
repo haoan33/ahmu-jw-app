@@ -59,6 +59,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import com.haoan.ahmujw.core.auth.SilentRefreshOutcome
 import com.haoan.ahmujw.core.storage.AppPreferences
 import com.haoan.ahmujw.data.remote.kjyy.KjyyApiService
@@ -80,10 +83,11 @@ import com.haoan.ahmujw.ui.components.DualTimeRangeSlider
 import com.haoan.ahmujw.ui.components.FilterCardHairlineDivider
 import com.haoan.ahmujw.ui.components.FilterSegmentItem
 import com.haoan.ahmujw.ui.components.GlassCircleButton
+import com.haoan.ahmujw.ui.components.LibraryFloor4Layout
 import com.haoan.ahmujw.ui.components.SheetHighlightPill
 import com.haoan.ahmujw.ui.components.SheetPrimaryActionButton
-import com.haoan.ahmujw.ui.components.SpaceFloorplanMap
 import com.haoan.ahmujw.ui.components.UnifiedFilterCard
+import com.haoan.ahmujw.ui.components.UnifiedFloor4Map
 import com.haoan.ahmujw.ui.components.filterTrackBackground
 import com.haoan.ahmujw.ui.components.isDarkPalette
 import com.haoan.ahmujw.ui.components.softCardSurface
@@ -118,14 +122,12 @@ fun SpaceReservationScreen(
     var isLoading by remember { mutableStateOf(false) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
-    // Seat reservation state (step comes dynamically from API: 30 min)
+    // Seat reservation state (all 4 wings stitched into ONE unified vector 4F floorplan)
     var seatDates by remember { mutableStateOf(listOf(todayStr, tomorrowStr)) }
     var selectedSeatDate by remember { mutableStateOf(todayStr) }
     var seatAreas by remember { mutableStateOf<List<SpaceArea>>(emptyList()) }
-    var activeAreaId by remember { mutableStateOf<String?>(null) }
-    var areaMapConfig by remember { mutableStateOf<SpaceAreaMapConfig?>(null) }
-    var floorplanBitmap by remember { mutableStateOf<Bitmap?>(null) }
-    var seats by remember { mutableStateOf<List<SeatItem>>(emptyList()) }
+    var activeZoneId by remember { mutableStateOf("7") }
+    var seatsByArea by remember { mutableStateOf<Map<String, List<SeatItem>>>(emptyMap()) }
     var seatStartMin by remember { mutableIntStateOf(480) } // 08:00
     var seatEndMin by remember { mutableIntStateOf(720) }   // 12:00
     var seatStepMin by remember { mutableIntStateOf(30) }
@@ -134,9 +136,10 @@ fun SpaceReservationScreen(
     var selectedSeat by remember { mutableStateOf<SeatItem?>(null) }
     var mapScale by remember { mutableFloatStateOf(1f) }
     var mapOffset by remember { mutableStateOf(Offset.Zero) }
+    var mapFocusSeq by remember { mutableIntStateOf(0) }
+    var mapFocusRequest by remember { mutableStateOf<Pair<String, Int>?>(null) }
     var showFullscreenMap by remember { mutableStateOf(false) }
     var showSeatConfirmSheet by remember { mutableStateOf(false) }
-    var showAreaSwitchSheet by remember { mutableStateOf(false) }
 
     // Study / Seminar room state (step comes dynamically from API: 15 min)
     var roomDates by remember { mutableStateOf(listOf(todayStr, tomorrowStr)) }
@@ -183,39 +186,37 @@ fun SpaceReservationScreen(
         }
     }
 
-    fun loadSeatsForArea(areaId: String, day: String, sMin: Int, eMin: Int) {
+    fun loadAllFloor4Seats(areaIds: List<String>, day: String, sMin: Int, eMin: Int) {
         scope.launch {
             isLoading = true
             errorMsg = null
             runCatching {
-                val cfg = kjyyApi.fetchAreaMapConfig(areaId)
-                val fetchedSeats = kjyyApi.fetchSeats(
-                    areaId = areaId,
-                    day = day,
-                    startTime = SpaceTimeUtils.minsToHhmm(sMin),
-                    endTime = SpaceTimeUtils.minsToHhmm(eMin)
-                )
-                cfg to fetchedSeats
-            }.onSuccess { (cfg, fetchedSeats) ->
+                val ids = areaIds.ifEmpty { listOf("7", "8", "9", "10") }
+                val startStr = SpaceTimeUtils.minsToHhmm(sMin)
+                val endStr = SpaceTimeUtils.minsToHhmm(eMin)
+                val cfg = kjyyApi.fetchAreaMapConfig(ids.first())
+                val fetched = coroutineScope {
+                    ids.map { id ->
+                        async {
+                            id to runCatching { kjyyApi.fetchSeats(id, day, startStr, endStr) }.getOrElse { e ->
+                                if (e is KjyyAuthExpiredException) throw e
+                                emptyList()
+                            }
+                        }
+                    }.awaitAll().toMap()
+                }
+                cfg to fetched
+            }.onSuccess { (cfg, fetchedMap) ->
                 if (cfg != null) {
-                    areaMapConfig = cfg
                     val dayCfg = cfg.dates.firstOrNull { it.day == day } ?: cfg.dates.firstOrNull()
                     if (dayCfg != null) {
                         seatStepMin = dayCfg.stepMinutes
                         seatMinDuration = dayCfg.minMinutes
                     }
-                    val areaMapImgUrl = cfg.mapFreeUrl.ifBlank { cfg.mapConfigUrl }
-                    if (areaMapImgUrl.isNotBlank()) {
-                        scope.launch {
-                            val bmp = kjyyApi.downloadFloorplanBitmap(areaMapImgUrl)
-                            if (activeAreaId == areaId) {
-                                floorplanBitmap = bmp
-                            }
-                        }
-                    }
                 }
-                seats = fetchedSeats
-                selectedSeat = selectedSeat?.let { prev -> fetchedSeats.firstOrNull { it.id == prev.id } }
+                seatsByArea = fetchedMap
+                val flatAll = fetchedMap.values.flatten()
+                selectedSeat = selectedSeat?.let { prev -> flatAll.firstOrNull { it.id == prev.id } }
             }.onFailure(::handleAuthError)
             isLoading = false
         }
@@ -231,11 +232,8 @@ fun SpaceReservationScreen(
             }.onSuccess { (areas, dates) ->
                 seatAreas = areas
                 if (dates.isNotEmpty()) seatDates = dates
-                val targetArea = activeAreaId?.takeIf { id -> areas.any { it.id == id } } ?: areas.firstOrNull()?.id
-                if (targetArea != null) {
-                    activeAreaId = targetArea
-                    loadSeatsForArea(targetArea, day, seatStartMin, seatEndMin)
-                }
+                val ids = areas.map { it.id }.ifEmpty { listOf("7", "8", "9", "10") }
+                loadAllFloor4Seats(ids, day, seatStartMin, seatEndMin)
             }.onFailure(::handleAuthError)
             isLoading = false
         }
@@ -521,32 +519,6 @@ fun SpaceReservationScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            val activeArea = seatAreas.firstOrNull { it.id == activeAreaId }
-                            Text(
-                                text = activeArea?.let { "${it.floorName} · ${it.name}" } ?: "选择阅览区",
-                                fontSize = 13.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Text(
-                                text = "切换区域 ›",
-                                fontSize = 12.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = AhmuColors.AccentBlue,
-                                modifier = Modifier.clickable { showAreaSwitchSheet = true }
-                            )
-                        }
-                        FilterCardHairlineDivider(isDark = isDark)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
                                 .padding(horizontal = 10.dp, vertical = 8.dp)
                                 .clip(RoundedCornerShape(10.dp))
                                 .background(filterTrackBackground(isDark))
@@ -644,69 +616,28 @@ fun SpaceReservationScreen(
                                     seatEndMin = e
                                 },
                                 onRangeCommit = { s, e ->
-                                    activeAreaId?.let { id -> loadSeatsForArea(id, selectedSeatDate, s, e) }
+                                    loadAllFloor4Seats(seatAreas.map { it.id }, selectedSeatDate, s, e)
                                 }
                             )
                         }
                     }
 
-                    // Area quick cards
-                    if (seatAreas.isNotEmpty()) {
-                        item {
-                            LazyRow(
-                                modifier = Modifier.fillMaxWidth(),
-                                contentPadding = PaddingValues(horizontal = 0.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                items(seatAreas, key = { it.id }) { area ->
-                                    val sel = area.id == activeAreaId
-                                    Column(
-                                        modifier = Modifier
-                                            .width(126.dp)
-                                            .clip(RoundedCornerShape(14.dp))
-                                            .background(
-                                                if (sel) Color(0xFF2563EB).copy(alpha = if (isDark) 0.24f else 0.10f)
-                                                else MaterialTheme.colorScheme.surface
-                                            )
-                                            .border(
-                                                width = if (sel) 1.2.dp else 0.6.dp,
-                                                color = if (sel) Color(0xFF2563EB) else MaterialTheme.colorScheme.outline,
-                                                shape = RoundedCornerShape(14.dp)
-                                            )
-                                            .clickable {
-                                                activeAreaId = area.id
-                                                mapScale = 1f
-                                                mapOffset = Offset.Zero
-                                                loadSeatsForArea(area.id, selectedSeatDate, seatStartMin, seatEndMin)
-                                            }
-                                            .padding(horizontal = 10.dp, vertical = 9.dp)
-                                    ) {
-                                        Text(
-                                            text = area.name.removePrefix("四楼"),
-                                            fontSize = 12.5.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (sel) AhmuColors.AccentBlue else MaterialTheme.colorScheme.onSurface,
-                                            maxLines = 1
-                                        )
-                                        Spacer(Modifier.height(2.dp))
-                                        Text(
-                                            text = "空 ${area.freeNum} / ${area.totalNum}",
-                                            fontSize = 11.sp,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // Interactive Floorplan Map / List card (NO scrollbars!)
+                    // Unified 4F vector floorplan card (all 4 wings stitched into ONE map!)
                     item {
-                        val freeCount = seats.count { it.status == SeatStatus.FREE }
-                        val bookedCount = seats.count { it.status == SeatStatus.BOOKED }
-                        val useCount = seats.count { it.status == SeatStatus.IN_USE }
-                        val leaveCount = seats.count { it.status == SeatStatus.TEMP_LEAVE }
-                        val closeCount = seats.count { it.status == SeatStatus.CLOSED }
+                        val allSeats = seatsByArea.values.flatten()
+                        val freeCount = allSeats.count { it.status == SeatStatus.FREE }
+                        val bookedCount = allSeats.count { it.status == SeatStatus.BOOKED }
+                        val useCount = allSeats.count { it.status == SeatStatus.IN_USE }
+                        val leaveCount = allSeats.count { it.status == SeatStatus.TEMP_LEAVE }
+                        val closeCount = allSeats.count { it.status == SeatStatus.CLOSED }
+                        val activeZoneSpec = LibraryFloor4Layout.zones.firstOrNull { it.areaId == activeZoneId }
+                        val activeZoneSeats = seatsByArea[activeZoneId].orEmpty()
+                        val activeZoneFree = activeZoneSeats.count { it.status == SeatStatus.FREE }
+                        val headerText = if (mapScale > 1.12f && activeZoneSpec != null) {
+                            "${activeZoneSpec.shortTitle} · 空 $activeZoneFree / ${activeZoneSeats.size}"
+                        } else {
+                            "图书馆四层 · 空闲 $freeCount / ${allSeats.size}"
+                        }
 
                         Column(
                             modifier = Modifier
@@ -721,10 +652,13 @@ fun SpaceReservationScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text(
-                                    text = "座位分布 · 空闲 $freeCount 座",
+                                    text = headerText,
                                     fontSize = 13.5.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
                                 )
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     SmallChipButton(
@@ -737,8 +671,8 @@ fun SpaceReservationScreen(
                                             text = "${(mapScale * 100).toInt()}%",
                                             isDark = isDark,
                                             onClick = {
-                                                mapScale = 1f
-                                                mapOffset = Offset.Zero
+                                                mapFocusSeq += 1
+                                                mapFocusRequest = "ALL" to mapFocusSeq
                                             }
                                         )
                                         SmallChipButton(
@@ -750,12 +684,43 @@ fun SpaceReservationScreen(
                                 }
                             }
 
+                            // Subtle quick-jump anchors synced with live pan/zoom position
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                item {
+                                    val isAll = mapScale <= 1.12f
+                                    AnchorPill(
+                                        label = "整层",
+                                        selected = isAll,
+                                        isDark = isDark,
+                                        onClick = {
+                                            mapFocusSeq += 1
+                                            mapFocusRequest = "ALL" to mapFocusSeq
+                                        }
+                                    )
+                                }
+                                items(LibraryFloor4Layout.zones, key = { it.areaId }) { z ->
+                                    val zFree = seatsByArea[z.areaId].orEmpty().count { it.status == SeatStatus.FREE }
+                                    val sel = mapScale > 1.12f && activeZoneId == z.areaId
+                                    AnchorPill(
+                                        label = "${z.shortTitle.removePrefix("阅览区")} ($zFree)",
+                                        selected = sel,
+                                        isDark = isDark,
+                                        onClick = {
+                                            activeZoneId = z.areaId
+                                            mapFocusSeq += 1
+                                            mapFocusRequest = z.areaId to mapFocusSeq
+                                        }
+                                    )
+                                }
+                            }
+
                             if (seatMapMode) {
                                 Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                    SpaceFloorplanMap(
-                                        seats = seats,
+                                    UnifiedFloor4Map(
+                                        seatsByArea = seatsByArea,
                                         selectedSeatId = selectedSeat?.id,
-                                        floorplanBitmap = floorplanBitmap,
+                                        activeZoneId = activeZoneId,
+                                        focusRequest = mapFocusRequest,
                                         isDark = isDark,
                                         scale = mapScale,
                                         offset = mapOffset,
@@ -763,6 +728,7 @@ fun SpaceReservationScreen(
                                             mapScale = ns
                                             mapOffset = no
                                         },
+                                        onActiveZoneDetected = { zId -> activeZoneId = zId },
                                         onSeatTap = { seat ->
                                             if (seat.status == SeatStatus.FREE) {
                                                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -772,34 +738,48 @@ fun SpaceReservationScreen(
                                             }
                                         },
                                         modifier = Modifier
-                                            .widthIn(max = if (isWideScreen) 840.dp else 480.dp)
+                                            .widthIn(max = if (isWideScreen) 860.dp else 480.dp)
                                             .fillMaxWidth()
-                                            .aspectRatio(16f / 9f)
+                                            .aspectRatio(LibraryFloor4Layout.WORLD_ASPECT)
                                     )
                                 }
                             } else {
-                                FlowRow(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    seats.filter { it.status == SeatStatus.FREE }.forEach { seat ->
-                                        val isSel = selectedSeat?.id == seat.id
-                                        Box(
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(8.dp))
-                                                .background(
-                                                    if (isSel) Color(0xFF0F172A) else Color(0xFF10B981).copy(alpha = 0.14f)
-                                                )
-                                                .clickable { selectedSeat = seat }
-                                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                                LibraryFloor4Layout.zones.forEach { z ->
+                                    val zFreeSeats = seatsByArea[z.areaId].orEmpty().filter { it.status == SeatStatus.FREE }
+                                    if (zFreeSeats.isNotEmpty()) {
+                                        Text(
+                                            text = "${z.title}（空 ${zFreeSeats.size}）",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        FlowRow(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            verticalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
-                                            Text(
-                                                text = seat.no,
-                                                fontSize = 12.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = if (isSel) Color.White else Color(0xFF059669)
-                                            )
+                                            zFreeSeats.forEach { seat ->
+                                                val isSel = selectedSeat?.id == seat.id
+                                                Box(
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(8.dp))
+                                                        .background(
+                                                            if (isSel) Color(0xFF0F172A) else Color(0xFF10B981).copy(alpha = 0.14f)
+                                                        )
+                                                        .clickable {
+                                                            activeZoneId = z.areaId
+                                                            selectedSeat = seat
+                                                        }
+                                                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                                                ) {
+                                                    Text(
+                                                        text = seat.no,
+                                                        fontSize = 12.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = if (isSel) Color.White else Color(0xFF059669)
+                                                    )
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -833,7 +813,7 @@ fun SpaceReservationScreen(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "已选 ${seat.no} 号座",
+                                        text = "${seat.areaName.ifBlank { "四楼阅览区" }} · ${seat.no} 号座",
                                         fontSize = 14.5.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.onSurface
@@ -852,7 +832,7 @@ fun SpaceReservationScreen(
                                             runCatching { kjyyApi.toggleSeatCollect(seat.id, !seat.isCollected) }
                                                 .onSuccess { res ->
                                                     onShowToast(res.message)
-                                                    loadSeatsForArea(activeAreaId ?: return@onSuccess, selectedSeatDate, seatStartMin, seatEndMin)
+                                                    loadAllFloor4Seats(seatAreas.map { it.id }, selectedSeatDate, seatStartMin, seatEndMin)
                                                 }
                                                 .onFailure(::handleAuthError)
                                         }
@@ -1105,39 +1085,6 @@ fun SpaceReservationScreen(
         }
     }
 
-    // Area switcher bottom sheet
-    if (showAreaSwitchSheet) {
-        AhmuFrostedBottomSheet(isDark = isDark, onDismiss = { showAreaSwitchSheet = false }) { dismiss ->
-            SheetHighlightPill("图书馆 · 四层", isDark = isDark)
-            Spacer(Modifier.height(10.dp))
-            Text("切换阅览区域", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-            Spacer(Modifier.height(12.dp))
-            seatAreas.forEach { area ->
-                val sel = area.id == activeAreaId
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(if (sel) Color(0xFF2563EB).copy(alpha = 0.12f) else filterTrackBackground(isDark))
-                        .clickable {
-                            activeAreaId = area.id
-                            mapScale = 1f
-                            mapOffset = Offset.Zero
-                            loadSeatsForArea(area.id, selectedSeatDate, seatStartMin, seatEndMin)
-                            dismiss()
-                        }
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(area.name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = if (sel) AhmuColors.AccentBlue else MaterialTheme.colorScheme.onSurface)
-                    Text("空 ${area.freeNum} / ${area.totalNum}", fontSize = 12.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Spacer(Modifier.height(8.dp))
-            }
-            SheetPrimaryActionButton(text = "收起", isDark = isDark, onClick = dismiss)
-        }
-    }
-
     // Seat booking confirmation sheet
     if (showSeatConfirmSheet && selectedSeat != null) {
         val seat = selectedSeat!!
@@ -1239,8 +1186,9 @@ fun SpaceReservationScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
+                        val activeZoneTitle = LibraryFloor4Layout.zones.firstOrNull { it.areaId == activeZoneId }?.title ?: "图书馆四层"
                         Text(
-                            text = areaMapConfig?.areaName ?: "座位分布地图",
+                            text = if (mapScale > 1.12f) activeZoneTitle else "图书馆四层 · 统一平面图",
                             fontSize = 17.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
@@ -1250,8 +1198,8 @@ fun SpaceReservationScreen(
                                 text = "重置",
                                 isDark = isDark,
                                 onClick = {
-                                    mapScale = 1f
-                                    mapOffset = Offset.Zero
+                                    mapFocusSeq += 1
+                                    mapFocusRequest = "ALL" to mapFocusSeq
                                 }
                             )
                             SmallChipButton(
@@ -1261,10 +1209,11 @@ fun SpaceReservationScreen(
                             )
                         }
                     }
-                    SpaceFloorplanMap(
-                        seats = seats,
+                    UnifiedFloor4Map(
+                        seatsByArea = seatsByArea,
                         selectedSeatId = selectedSeat?.id,
-                        floorplanBitmap = floorplanBitmap,
+                        activeZoneId = activeZoneId,
+                        focusRequest = mapFocusRequest,
                         isDark = isDark,
                         scale = mapScale,
                         offset = mapOffset,
@@ -1272,10 +1221,11 @@ fun SpaceReservationScreen(
                             mapScale = ns
                             mapOffset = no
                         },
+                        onActiveZoneDetected = { zId -> activeZoneId = zId },
                         onSeatTap = { seat ->
                             if (seat.status == SeatStatus.FREE) {
                                 selectedSeat = seat
-                                onShowToast("已选择 ${seat.no} 号座")
+                                onShowToast("已选择 ${seat.areaName} · ${seat.no} 号座")
                             } else {
                                 onShowToast("${seat.no}号座当前${seat.status.label}")
                             }
@@ -1425,6 +1375,33 @@ private fun SmallChipButton(text: String, isDark: Boolean, onClick: () -> Unit) 
             .padding(horizontal = 10.dp, vertical = 5.dp)
     ) {
         Text(text, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+    }
+}
+
+@Composable
+private fun AnchorPill(label: String, selected: Boolean, isDark: Boolean, onClick: () -> Unit) {
+    val bg = when {
+        selected -> Color(0xFF2563EB).copy(alpha = if (isDark) 0.28f else 0.12f)
+        else -> filterTrackBackground(isDark)
+    }
+    val fg = when {
+        selected -> if (isDark) Color(0xFF93C5FD) else AhmuColors.AccentBlue
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(bg)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 5.dp)
+    ) {
+        Text(
+            text = label,
+            fontSize = 11.5.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            color = fg,
+            maxLines = 1
+        )
     }
 }
 
