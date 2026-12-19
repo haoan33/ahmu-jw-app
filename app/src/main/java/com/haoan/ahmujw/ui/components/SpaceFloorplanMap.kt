@@ -237,9 +237,17 @@ fun SpaceFloorplanMap(
                         val sw = (seat.width / 100f * contentW).coerceAtLeast(6.dp.toPx())
                         val sh = (seat.height / 100f * contentH).coerceAtLeast(6.dp.toPx())
                         val isSel = seat.id == selectedSeatId
+                        val isFree = seat.status == SeatStatus.FREE
+
+                        // When official `seat-free.jpg` is loaded, FREE seats are already rendered crisply
+                        // inside the background artwork — only overlay non-free or selected seats!
+                        if (isFree && !isSel && imageBitmap != null) {
+                            return@forEach
+                        }
+
                         val seatColor = when {
                             isSel -> Color(0xFF0F172A)
-                            seat.status == SeatStatus.FREE -> Color(0xFF10B981)
+                            isFree -> Color(0xFF10B981)
                             seat.status == SeatStatus.BOOKED -> Color(0xFF2563EB)
                             seat.status == SeatStatus.IN_USE -> Color(0xFF64748B)
                             seat.status == SeatStatus.TEMP_LEAVE -> Color(0xFFF59E0B)
@@ -258,13 +266,13 @@ fun SpaceFloorplanMap(
                         }
 
                         drawRoundRect(
-                            color = seatColor,
+                            color = seatColor.copy(alpha = if (isSel) 0.94f else 0.88f),
                             topLeft = Offset(sx, sy),
                             size = Size(sw, sh),
-                            cornerRadius = CornerRadius(minOf(sw, sh) * 0.34f)
+                            cornerRadius = CornerRadius(minOf(sw, sh) * 0.24f)
                         )
 
-                        // Draw crisp seat tail number when zoomed in enough or boxes are spacious
+                        // Draw crisp seat tail number on selected/occupied overlays when zoomed in enough
                         if (sw * scale >= 14.dp.toPx()) {
                             val label = seat.no.takeLast(2)
                             val measured = textMeasurer.measure(

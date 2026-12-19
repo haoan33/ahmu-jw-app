@@ -12,6 +12,9 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -201,9 +204,13 @@ fun SpaceReservationScreen(
                         seatStepMin = dayCfg.stepMinutes
                         seatMinDuration = dayCfg.minMinutes
                     }
-                    if (cfg.webPlaneUrl.isNotBlank()) {
+                    val areaMapImgUrl = cfg.mapFreeUrl.ifBlank { cfg.mapConfigUrl }
+                    if (areaMapImgUrl.isNotBlank()) {
                         scope.launch {
-                            floorplanBitmap = kjyyApi.downloadFloorplanBitmap(cfg.webPlaneUrl)
+                            val bmp = kjyyApi.downloadFloorplanBitmap(areaMapImgUrl)
+                            if (activeAreaId == areaId) {
+                                floorplanBitmap = bmp
+                            }
                         }
                     }
                 }
@@ -744,29 +751,32 @@ fun SpaceReservationScreen(
                             }
 
                             if (seatMapMode) {
-                                SpaceFloorplanMap(
-                                    seats = seats,
-                                    selectedSeatId = selectedSeat?.id,
-                                    floorplanBitmap = floorplanBitmap,
-                                    isDark = isDark,
-                                    scale = mapScale,
-                                    offset = mapOffset,
-                                    onTransformChange = { ns, no ->
-                                        mapScale = ns
-                                        mapOffset = no
-                                    },
-                                    onSeatTap = { seat ->
-                                        if (seat.status == SeatStatus.FREE) {
-                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            selectedSeat = seat
-                                        } else {
-                                            onShowToast("${seat.no}号座当前${seat.status.label}")
-                                        }
-                                    },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(if (isWideScreen) 360.dp else 235.dp)
-                                )
+                                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                    SpaceFloorplanMap(
+                                        seats = seats,
+                                        selectedSeatId = selectedSeat?.id,
+                                        floorplanBitmap = floorplanBitmap,
+                                        isDark = isDark,
+                                        scale = mapScale,
+                                        offset = mapOffset,
+                                        onTransformChange = { ns, no ->
+                                            mapScale = ns
+                                            mapOffset = no
+                                        },
+                                        onSeatTap = { seat ->
+                                            if (seat.status == SeatStatus.FREE) {
+                                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                selectedSeat = seat
+                                            } else {
+                                                onShowToast("${seat.no}号座当前${seat.status.label}")
+                                            }
+                                        },
+                                        modifier = Modifier
+                                            .widthIn(max = if (isWideScreen) 840.dp else 480.dp)
+                                            .fillMaxWidth()
+                                            .aspectRatio(16f / 9f)
+                                    )
+                                }
                             } else {
                                 FlowRow(
                                     modifier = Modifier.fillMaxWidth(),

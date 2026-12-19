@@ -90,10 +90,17 @@ object KjyyJsonParser {
                 bookEnd = d.str("book_end").ifBlank { endStr }
             )
         }
+        val mapObj = obj["map"] as? JsonObject
         return SpaceAreaMapConfig(
             areaId = areaId,
             areaName = obj.str("name"),
             webPlaneUrl = obj.str("web_plane"),
+            mapFreeUrl = mapObj?.str("free").orEmpty(),
+            mapConfigUrl = mapObj?.str("config").orEmpty(),
+            mapBookUrl = mapObj?.str("book").orEmpty(),
+            mapUseUrl = mapObj?.str("use").orEmpty(),
+            mapLeaveUrl = mapObj?.str("leave").orEmpty(),
+            mapCloseUrl = mapObj?.str("close").orEmpty(),
             brotherAreas = brothers,
             dates = dateList
         )

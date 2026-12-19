@@ -40,6 +40,12 @@ data class SpaceAreaMapConfig(
     val areaId: String,
     val areaName: String,
     val webPlaneUrl: String = "",
+    val mapFreeUrl: String = "",
+    val mapConfigUrl: String = "",
+    val mapBookUrl: String = "",
+    val mapUseUrl: String = "",
+    val mapLeaveUrl: String = "",
+    val mapCloseUrl: String = "",
     val brotherAreas: List<SpaceArea> = emptyList(),
     val dates: List<SpaceDateConfig> = emptyList()
 )

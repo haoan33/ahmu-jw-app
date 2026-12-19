@@ -56,13 +56,24 @@ object SpaceTimeUtils {
     }
 
     fun parseSeatStatus(statusCode: String, statusName: String): SeatStatus {
+        val code = statusCode.trim().toIntOrNull()
+        if (code != null) {
+            return when (code) {
+                1 -> SeatStatus.FREE
+                2, 10, 11 -> SeatStatus.BOOKED
+                6, 8, 9 -> SeatStatus.IN_USE
+                7 -> SeatStatus.TEMP_LEAVE
+                3, 4, 5 -> SeatStatus.CLOSED
+                else -> SeatStatus.UNAVAILABLE
+            }
+        }
         val name = statusName.trim()
         return when {
-            statusCode == "1" || name.contains("空闲") || name.contains("可用") -> SeatStatus.FREE
-            statusCode == "2" || name.contains("已预约") || name == "预约" -> SeatStatus.BOOKED
-            statusCode == "3" || name.contains("使用") || name.contains("已用") -> SeatStatus.IN_USE
-            statusCode == "4" || name.contains("暂离") || name.contains("临时离开") -> SeatStatus.TEMP_LEAVE
-            statusCode == "5" || name.contains("停用") || name.contains("维护") || name.contains("关闭") -> SeatStatus.CLOSED
+            name.contains("空闲") || name.contains("可用") -> SeatStatus.FREE
+            name.contains("已预约") || name == "预约" -> SeatStatus.BOOKED
+            name.contains("使用") || name.contains("已用") -> SeatStatus.IN_USE
+            name.contains("暂离") || name.contains("临时离开") -> SeatStatus.TEMP_LEAVE
+            name.contains("停用") || name.contains("维护") || name.contains("关闭") -> SeatStatus.CLOSED
             else -> SeatStatus.UNAVAILABLE
         }
     }

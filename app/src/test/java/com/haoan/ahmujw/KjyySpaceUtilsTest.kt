@@ -171,4 +171,38 @@ class KjyySpaceUtilsTest {
         val (_, dates2) = KjyyJsonParser.parseAreasFromPick(KjyyJsonParser.parseRoot(pickStrDates)?.get("data"))
         assertEquals(listOf("2026-12-20", "2026-12-21"), dates2)
     }
+
+    @Test
+    fun officialStatusCodesAndMapFreeUrlAreParsed() {
+        assertEquals(SeatStatus.FREE, SpaceTimeUtils.parseSeatStatus("1", ""))
+        assertEquals(SeatStatus.BOOKED, SpaceTimeUtils.parseSeatStatus("2", ""))
+        assertEquals(SeatStatus.BOOKED, SpaceTimeUtils.parseSeatStatus("10", ""))
+        assertEquals(SeatStatus.BOOKED, SpaceTimeUtils.parseSeatStatus("11", ""))
+        assertEquals(SeatStatus.IN_USE, SpaceTimeUtils.parseSeatStatus("6", ""))
+        assertEquals(SeatStatus.IN_USE, SpaceTimeUtils.parseSeatStatus("8", ""))
+        assertEquals(SeatStatus.IN_USE, SpaceTimeUtils.parseSeatStatus("9", ""))
+        assertEquals(SeatStatus.TEMP_LEAVE, SpaceTimeUtils.parseSeatStatus("7", ""))
+        assertEquals(SeatStatus.CLOSED, SpaceTimeUtils.parseSeatStatus("3", ""))
+        assertEquals(SeatStatus.CLOSED, SpaceTimeUtils.parseSeatStatus("4", ""))
+        assertEquals(SeatStatus.CLOSED, SpaceTimeUtils.parseSeatStatus("5", ""))
+
+        val mapJson = """
+            {
+              "code": 0,
+              "data": {
+                "name": "四楼阅览区北",
+                "web_plane": "https://example.invalid/overview/floor.jpg",
+                "map": {
+                  "free": "https://example.invalid/area/7/seat-free.jpg",
+                  "book": "https://example.invalid/area/7/seat-book.jpg",
+                  "config": "https://example.invalid/area/7/seat-conf.jpg"
+                },
+                "date": {"list": []}
+              }
+            }
+        """.trimIndent()
+        val cfg = KjyyJsonParser.parseAreaMapConfig("7", KjyyJsonParser.parseRoot(mapJson)?.get("data"))
+        assertEquals("https://example.invalid/area/7/seat-free.jpg", cfg?.mapFreeUrl)
+        assertEquals("https://example.invalid/area/7/seat-book.jpg", cfg?.mapBookUrl)
+    }
 }
