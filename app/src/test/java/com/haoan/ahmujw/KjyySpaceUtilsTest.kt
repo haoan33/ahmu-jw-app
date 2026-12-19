@@ -1,5 +1,6 @@
 package com.haoan.ahmujw
 
+import com.haoan.ahmujw.core.auth.AuthFlowRules
 import com.haoan.ahmujw.core.network.KjyyCrypto
 import com.haoan.ahmujw.data.remote.kjyy.KjyyJsonParser
 import com.haoan.ahmujw.domain.space.SeatStatus
@@ -132,5 +133,14 @@ class KjyySpaceUtilsTest {
         assertEquals(70, recs[0].lightBrightness)
         assertTrue(recs[0].hasRelay)
         assertTrue(recs[0].relayOn)
+    }
+
+    @Test
+    fun extractsKjyyCasCodeFromRedirectUrl() {
+        val u1 = "https://kjyy.ahmu.edu.cn/h5/index.html#/cas?cas=abc123XYZ"
+        assertEquals("abc123XYZ", AuthFlowRules.extractKjyyCasCode(u1))
+        val u2 = "https://kjyy.ahmu.edu.cn/h5/index.html?cas=token_99&foo=bar#/cas"
+        assertEquals("token_99", AuthFlowRules.extractKjyyCasCode(u2))
+        assertEquals(null, AuthFlowRules.extractKjyyCasCode("https://sso.ahmu.edu.cn/sso/login?service=https://kjyy.ahmu.edu.cn"))
     }
 }

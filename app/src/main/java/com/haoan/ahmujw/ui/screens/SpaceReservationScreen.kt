@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.haoan.ahmujw.core.auth.SilentRefreshOutcome
 import com.haoan.ahmujw.core.storage.AppPreferences
 import com.haoan.ahmujw.data.remote.kjyy.KjyyApiService
 import com.haoan.ahmujw.data.remote.kjyy.KjyyAuthExpiredException
@@ -93,6 +94,7 @@ fun SpaceReservationScreen(
     preferences: AppPreferences,
     kjyyApi: KjyyApiService,
     effectiveGlass: GlassLevel,
+    onSilentAutoLogin: suspend () -> SilentRefreshOutcome,
     onSaveKjyyToken: (String) -> Unit,
     onClearKjyySession: () -> Unit,
     onShowToast: (String) -> Unit,
@@ -105,6 +107,9 @@ fun SpaceReservationScreen(
     val tomorrowStr = remember { LocalDate.now().plusDays(1).format(DateTimeFormatter.ISO_LOCAL_DATE) }
 
     var showLoginOverlay by remember { mutableStateOf(false) }
+    var isSilentConnecting by remember { mutableStateOf(false) }
+    var silentLoginAttempted by remember { mutableStateOf(false) }
+    var silentLoginFailedMsg by remember { mutableStateOf<String?>(null) }
     var activeTab by remember { mutableStateOf(SpaceMainTab.SEATS) }
     var isLoading by remember { mutableStateOf(false) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
@@ -148,9 +153,27 @@ fun SpaceReservationScreen(
 
     fun handleAuthError(e: Throwable) {
         if (e is KjyyAuthExpiredException) {
-            onClearKjyySession()
-            errorMsg = "登录状态已过期，请重新登录"
-            onShowToast("空间预约登录已过期")
+            if (!isSilentConnecting) {
+                isSilentConnecting = true
+                scope.launch {
+                    val outcome = runCatching { onSilentAutoLogin() }.getOrDefault(SilentRefreshOutcome.FAILED)
+                    isSilentConnecting = false
+                    if (outcome == SilentRefreshOutcome.REFRESHED) {
+                        errorMsg = null
+                        silentLoginFailedMsg = null
+                        onShowToast("已自动复用统一身份认证登录")
+                    } else {
+                        onClearKjyySession()
+                        silentLoginAttempted = true
+                        silentLoginFailedMsg = if (outcome == SilentRefreshOutcome.NEEDS_USER_LOGIN) {
+                            "统一身份认证已过期，请重新登录一次"
+                        } else {
+                            "自动连接失败，可重试或手动登录"
+                        }
+                        errorMsg = silentLoginFailedMsg
+                    }
+                }
+            }
         } else {
             errorMsg = e.message ?: "加载失败"
         }
@@ -279,7 +302,20 @@ fun SpaceReservationScreen(
 
     LaunchedEffect(preferences.hasKjyySession, activeTab) {
         if (preferences.hasKjyySession) {
+            silentLoginFailedMsg = null
             refreshCurrentTab()
+        } else if (!silentLoginAttempted) {
+            silentLoginAttempted = true
+            isSilentConnecting = true
+            val outcome = runCatching { onSilentAutoLogin() }.getOrDefault(SilentRefreshOutcome.FAILED)
+            isSilentConnecting = false
+            if (outcome != SilentRefreshOutcome.REFRESHED) {
+                silentLoginFailedMsg = if (outcome == SilentRefreshOutcome.NEEDS_USER_LOGIN) {
+                    "当前未检测到有效的统一身份认证登录态，请先登录一次（后续自动复用）"
+                } else {
+                    "未能自动完成统一身份认证换票，可点击重试或手动登录"
+                }
+            }
         }
     }
 
@@ -368,23 +404,75 @@ fun SpaceReservationScreen(
                             .padding(20.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Text(
-                            text = "登录图书馆空间预约",
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = "支持外网直连，无需校园网。通过学校统一身份认证登录后，可查看实时座位平面图、预约座位/学习室与控制桌面电源灯光。",
-                            fontSize = 13.sp,
-                            lineHeight = 19.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        SheetPrimaryActionButton(
-                            text = "统一身份认证登录",
-                            isDark = isDark,
-                            onClick = { showLoginOverlay = true }
-                        )
+                        if (isSilentConnecting) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.4.dp)
+                                Column {
+                                    Text(
+                                        text = "正在自动复用学校登录态…",
+                                        fontSize = 15.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = "无需重复输入账号密码，请稍候",
+                                        fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        } else {
+                            Text(
+                                text = "连接图书馆空间预约",
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = silentLoginFailedMsg ?: "支持外网直连，无需校园网。优先自动复用教务的统一身份认证登录态；过期后手动登录一次即可长期保存。",
+                                fontSize = 13.sp,
+                                lineHeight = 19.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(filterTrackBackground(isDark))
+                                        .clickable {
+                                            silentLoginAttempted = false
+                                            silentLoginFailedMsg = null
+                                            isSilentConnecting = true
+                                            scope.launch {
+                                                val outcome = runCatching { onSilentAutoLogin() }.getOrDefault(SilentRefreshOutcome.FAILED)
+                                                isSilentConnecting = false
+                                                silentLoginAttempted = true
+                                                if (outcome != SilentRefreshOutcome.REFRESHED) {
+                                                    silentLoginFailedMsg = if (outcome == SilentRefreshOutcome.NEEDS_USER_LOGIN) {
+                                                        "统一身份认证已过期，请点击右侧按钮重新登录"
+                                                    } else {
+                                                        "自动连接失败，请点击右侧按钮登录"
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text("重试自动登录", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                                }
+                                Box(modifier = Modifier.weight(1f)) {
+                                    SheetPrimaryActionButton(
+                                        text = "统一身份认证登录",
+                                        isDark = isDark,
+                                        onClick = { showLoginOverlay = true }
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
                 return@LazyColumn

@@ -1225,6 +1225,7 @@ fun AhmuAppRoot(
                                 preferences = preferences,
                                 kjyyApi = viewModel.kjyyApi,
                                 effectiveGlass = effectiveGlass,
+                                onSilentAutoLogin = viewModel::refreshKjyySilently,
                                 onSaveKjyyToken = viewModel::saveKjyyToken,
                                 onClearKjyySession = viewModel::clearKjyySession,
                                 onShowToast = viewModel::showToast,

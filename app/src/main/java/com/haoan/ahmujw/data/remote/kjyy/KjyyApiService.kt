@@ -19,6 +19,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -100,6 +101,40 @@ class KjyyApiService(
         root["msg"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
             ?: root["message"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
             ?: fallback
+
+    /** Exchanges the one-time `cas` code from `/v4/login/cas` redirect for a bearer token. */
+    suspend fun exchangeCasCodeForToken(casCode: String): String = withContext(Dispatchers.IO) {
+        val payload = buildJsonObject { put("cas", JsonPrimitive(casCode)) }.toString()
+        val req = Request.Builder()
+            .url("$baseUrl/v4/login/user")
+            .header("Accept", "application/json, text/plain, */*")
+            .post(payload.toRequestBody(jsonMediaType))
+            .build()
+        client.newCall(req).execute().use { resp ->
+            val raw = resp.body?.string().orEmpty()
+            if (!resp.isSuccessful) {
+                throw IOException("空间预约认证失败（HTTP ${resp.code}）")
+            }
+            val parsed = KjyyJsonParser.parseRoot(raw)
+                ?: throw IOException("空间预约认证响应解析失败")
+            val code = parsed["code"]?.jsonPrimitive?.intOrNull ?: -1
+            if (code != 0) {
+                throw KjyyAuthExpiredException(extractMsg(parsed, "空间预约认证失败"))
+            }
+            val token = parsed["data"]?.jsonObject
+                ?.get("member")?.jsonObject
+                ?.get("token")?.jsonPrimitive?.contentOrNull
+                ?.trim()
+                ?.removePrefix("bearer")
+                ?.removePrefix("Bearer")
+                ?.trim()
+                .orEmpty()
+            if (token.isBlank()) {
+                throw IOException("未获取到空间预约凭证")
+            }
+            token
+        }
+    }
 
     suspend fun fetchSeatPick(day: String): Pair<List<SpaceArea>, List<String>> {
         val root = postRaw("/v4/space/pick", buildJsonObject { put("day", JsonPrimitive(day)) })

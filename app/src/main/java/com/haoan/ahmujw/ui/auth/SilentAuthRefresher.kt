@@ -19,8 +19,10 @@ import com.haoan.ahmujw.core.auth.SilentRefreshOutcome
 import com.haoan.ahmujw.core.network.AhmuHttpClient
 import com.haoan.ahmujw.core.storage.EncryptedSessionStore
 import com.haoan.ahmujw.core.storage.JwglSession
+import com.haoan.ahmujw.core.storage.KjyySession
 import com.haoan.ahmujw.core.storage.StoredCookie
 import com.haoan.ahmujw.data.remote.jwwx.JwwxApiService
+import com.haoan.ahmujw.data.remote.kjyy.KjyyApiService
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -41,7 +43,8 @@ class SilentAuthRefresher(
     private val context: Context,
     private val sessionStore: EncryptedSessionStore,
     private val httpClient: AhmuHttpClient,
-    private val jwwxApi: JwwxApiService
+    private val jwwxApi: JwwxApiService,
+    private val kjyyApi: KjyyApiService? = null
 ) {
     private val singleFlightMutex = Mutex()
 
@@ -51,9 +54,13 @@ class SilentAuthRefresher(
     @Volatile
     private var lastJwglNeedsLoginAtMs: Long = 0L
 
+    @Volatile
+    private var lastKjyyNeedsLoginAtMs: Long = 0L
+
     fun resetNeedsLoginCooldown() {
         lastJwwxNeedsLoginAtMs = 0L
         lastJwglNeedsLoginAtMs = 0L
+        lastKjyyNeedsLoginAtMs = 0L
     }
 
     suspend fun clearWebViewSessionData() {
@@ -73,6 +80,7 @@ class SilentAuthRefresher(
         val lastAt = when (target) {
             RefreshTarget.JWWX -> lastJwwxNeedsLoginAtMs
             RefreshTarget.JWGL -> lastJwglNeedsLoginAtMs
+            RefreshTarget.KJYY -> lastKjyyNeedsLoginAtMs
         }
         if (lastAt > 0L && (now - lastAt) < NEEDS_LOGIN_COOLDOWN_MS) {
             return@withLock SilentRefreshOutcome.NEEDS_USER_LOGIN
@@ -81,6 +89,7 @@ class SilentAuthRefresher(
         val outcome = when (target) {
             RefreshTarget.JWGL -> refreshJwglAutoRoute()
             RefreshTarget.JWWX -> refreshJwwxWithFallback()
+            RefreshTarget.KJYY -> refreshKjyyViaCas()
         }
 
         when (outcome) {
@@ -88,6 +97,7 @@ class SilentAuthRefresher(
                 when (target) {
                     RefreshTarget.JWWX -> lastJwwxNeedsLoginAtMs = 0L
                     RefreshTarget.JWGL -> lastJwglNeedsLoginAtMs = 0L
+                    RefreshTarget.KJYY -> lastKjyyNeedsLoginAtMs = 0L
                 }
             }
             SilentRefreshOutcome.NEEDS_USER_LOGIN -> {
@@ -95,6 +105,7 @@ class SilentAuthRefresher(
                 when (target) {
                     RefreshTarget.JWWX -> lastJwwxNeedsLoginAtMs = ts
                     RefreshTarget.JWGL -> lastJwglNeedsLoginAtMs = ts
+                    RefreshTarget.KJYY -> lastKjyyNeedsLoginAtMs = ts
                 }
             }
             SilentRefreshOutcome.FAILED -> Unit
@@ -276,6 +287,54 @@ class SilentAuthRefresher(
         }.getOrElse {
             SilentRefreshOutcome.FAILED
         }
+    }
+
+    /**
+     * Reuses the long-lived AHMU Unified Identity Auth (`sso.ahmu.edu.cn`) WebView cookie session
+     * to silently obtain a fresh `kjyy` bearer token without prompting the user to log in again.
+     */
+    private suspend fun refreshKjyyViaCas(): SilentRefreshOutcome {
+        val api = kjyyApi ?: return SilentRefreshOutcome.FAILED
+        val casResult = captureKjyyCasCode(AuthFlowRules.KJYY_CAS_LOGIN_HTTPS_URL).let { first ->
+            if (first is HeadlessResult.Failed) captureKjyyCasCode(AuthFlowRules.KJYY_CAS_LOGIN_HTTP_URL)
+            else first
+        }
+        return when (casResult) {
+            is HeadlessResult.Success -> {
+                runCatching {
+                    val token = api.exchangeCasCodeForToken(casResult.data)
+                    sessionStore.saveKjyySession(KjyySession(token = token, savedAtEpochMs = System.currentTimeMillis()))
+                    SilentRefreshOutcome.REFRESHED
+                }.getOrElse {
+                    SilentRefreshOutcome.FAILED
+                }
+            }
+            HeadlessResult.NeedsUserLogin -> SilentRefreshOutcome.NEEDS_USER_LOGIN
+            HeadlessResult.Failed -> SilentRefreshOutcome.FAILED
+        }
+    }
+
+    private suspend fun captureKjyyCasCode(startUrl: String): HeadlessResult<String> {
+        return runHeadlessFlow(
+            startUrl = startUrl,
+            userAgent = AuthFlowRules.MOBILE_SAFARI_UA,
+            timeoutMs = FLOW_TIMEOUT_MS,
+            onShouldOverride = { _, _ -> false },
+            onUrlVisited = { _, url -> AuthFlowRules.extractKjyyCasCode(url) },
+            onPageFinished = { view, url, finishWithSuccess, finishWithNeedsLogin ->
+                AuthFlowRules.extractKjyyCasCode(url)?.let { code ->
+                    finishWithSuccess(code)
+                    return@runHeadlessFlow
+                }
+                if (AuthFlowRules.isCasLoginWallUrl(url)) {
+                    view.evaluateJavascript(AuthFlowRules.JS_IS_CAS_PASSWORD_WALL) { raw ->
+                        if (raw?.trim() == "true") {
+                            finishWithNeedsLogin()
+                        }
+                    }
+                }
+            }
+        )
     }
 
     private sealed interface HeadlessResult<out T> {

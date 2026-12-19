@@ -10,6 +10,8 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.haoan.ahmujw.core.auth.RefreshTarget
+import com.haoan.ahmujw.core.auth.SilentRefreshOutcome
 import com.haoan.ahmujw.core.network.AhmuHttpClient
 import com.haoan.ahmujw.core.storage.AppPreferences
 import com.haoan.ahmujw.core.storage.EncryptedSessionStore
@@ -136,7 +138,8 @@ class AhmuAppViewModel(application: Application) : AndroidViewModel(application)
         context = application,
         sessionStore = sessionStore,
         httpClient = httpClient,
-        jwwxApi = jwwxApi
+        jwwxApi = jwwxApi,
+        kjyyApi = kjyyApi
     )
     private val db = AhmuDatabase.getInstance(application)
     private val repository = AcademicRepository(
@@ -761,7 +764,11 @@ class AhmuAppViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    suspend fun refreshKjyySilently(): SilentRefreshOutcome =
+        silentAuthRefresher.refresh(RefreshTarget.KJYY)
+
     fun saveKjyyToken(token: String) {
+        silentAuthRefresher.resetNeedsLoginCooldown()
         viewModelScope.launch {
             sessionStore.saveKjyySession(KjyySession(token = token, savedAtEpochMs = System.currentTimeMillis()))
         }

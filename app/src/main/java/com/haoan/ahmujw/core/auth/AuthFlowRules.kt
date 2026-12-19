@@ -5,7 +5,8 @@ import java.net.URI
 
 enum class RefreshTarget {
     JWWX,
-    JWGL
+    JWGL,
+    KJYY
 }
 
 enum class SilentRefreshOutcome {
@@ -26,6 +27,10 @@ object AuthFlowRules {
     const val WEBVPN_ENTRY_URL = "https://webvpn.ahmu.edu.cn/"
     const val JWGL_HOME_DIRECT_URL = "https://jwgl.ahmu.edu.cn/eams/homeExt.action"
     const val TEACHING_PLATFORM_URL = "https://mobile.ahmu.edu.cn/"
+    const val KJYY_CAS_LOGIN_HTTPS_URL =
+        "https://sso.ahmu.edu.cn/sso/login?service=https%3A%2F%2Fkjyy.ahmu.edu.cn%2Fv4%2Flogin%2Fcas"
+    const val KJYY_CAS_LOGIN_HTTP_URL =
+        "http://sso.ahmu.edu.cn/sso/login?service=https%3A%2F%2Fkjyy.ahmu.edu.cn%2Fv4%2Flogin%2Fcas"
     val JWGL_HOME_WEBVPN_URL: String = WebVpnCodec.encodeUrl(JWGL_HOME_DIRECT_URL)
 
     const val JWWX_OIDC_DIRECT_URL =
@@ -63,6 +68,14 @@ object AuthFlowRules {
     fun extractSecretKey(url: String): String? {
         if (!url.contains("secretKey=")) return null
         val match = Regex("""secretKey=([^&#\s]+)""").find(url)
+        return match?.groupValues?.getOrNull(1)?.takeIf { it.isNotBlank() }
+    }
+
+    /** Extracts the one-time `cas` code from `kjyy.ahmu.edu.cn/h5/index.html#/cas?cas=...`. */
+    fun extractKjyyCasCode(url: String): String? {
+        if (!url.contains("kjyy.ahmu.edu.cn", ignoreCase = true)) return null
+        if (!url.contains("cas=")) return null
+        val match = Regex("""[?&]cas=([^&#\s]+)""").find(url)
         return match?.groupValues?.getOrNull(1)?.takeIf { it.isNotBlank() }
     }
 
