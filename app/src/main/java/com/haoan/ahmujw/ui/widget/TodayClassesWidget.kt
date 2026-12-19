@@ -206,14 +206,14 @@ private fun AgendaRow(
         Column(modifier = GlanceModifier.defaultWeight()) {
             Text(
                 text = item.title,
-                maxLines = 2,
+                maxLines = 1,
                 style = TextStyle(
                     color = palette.primaryText,
                     fontSize = (12.5f * scale).sp,
                     fontWeight = FontWeight.Bold
                 )
             )
-            Spacer(modifier = GlanceModifier.height(2.dp))
+            Spacer(modifier = GlanceModifier.height(3.dp))
             val detailLine = buildString {
                 append(item.timeRange)
                 if (item.place.isNotBlank()) {
@@ -264,6 +264,13 @@ private fun CompactAgendaTile(
         else -> palette.blueAccent
     }
     val compactPlace = CampusNameFormatter.stripCampusPrefix(item.place)
+    val compactMeta = buildString {
+        append(WidgetScheduleResolver.toCompactTimeText(item.timeRange))
+        if (compactPlace.isNotBlank()) {
+            append(" · ")
+            append(compactPlace)
+        }
+    }
 
     Row(
         modifier = modifier
@@ -274,7 +281,7 @@ private fun CompactAgendaTile(
     ) {
         val barMod = GlanceModifier
             .width(3.dp)
-            .height(28.dp)
+            .height(26.dp)
             .cornerRadius(2.dp)
             .let { mod ->
                 when (item.kind) {
@@ -288,38 +295,37 @@ private fun CompactAgendaTile(
         Column(modifier = GlanceModifier.defaultWeight()) {
             Text(
                 text = item.title,
-                maxLines = 2,
+                maxLines = 1,
                 style = TextStyle(
                     color = palette.primaryText,
-                    fontSize = (11f * scale).sp,
+                    fontSize = (11.5f * scale).sp,
                     fontWeight = FontWeight.Bold
                 )
             )
-            Spacer(modifier = GlanceModifier.height(2.dp))
-            val compactMeta = buildString {
-                append(item.timeRange.substringBefore("–"))
-                if (compactPlace.isNotBlank()) {
-                    append(" · ")
-                    append(compactPlace)
+            Spacer(modifier = GlanceModifier.height(3.dp))
+            Row(
+                modifier = GlanceModifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = compactMeta,
+                    maxLines = 1,
+                    modifier = GlanceModifier.defaultWeight(),
+                    style = TextStyle(color = palette.secondaryText, fontSize = (9.5f * scale).sp)
+                )
+                if (item.statusBadge.isNotBlank()) {
+                    Spacer(modifier = GlanceModifier.width(4.dp))
+                    Text(
+                        text = item.statusBadge,
+                        maxLines = 1,
+                        style = TextStyle(
+                            color = badgeColor,
+                            fontSize = (9.5f * scale).sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    )
                 }
             }
-            Text(
-                text = compactMeta,
-                maxLines = 1,
-                style = TextStyle(color = palette.secondaryText, fontSize = (9.5f * scale).sp)
-            )
-        }
-        if (item.statusBadge.isNotBlank()) {
-            Spacer(modifier = GlanceModifier.width(4.dp))
-            Text(
-                text = item.statusBadge,
-                maxLines = 1,
-                style = TextStyle(
-                    color = badgeColor,
-                    fontSize = (9.5f * scale).sp,
-                    fontWeight = FontWeight.Medium
-                )
-            )
         }
     }
 }

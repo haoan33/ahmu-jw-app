@@ -1479,48 +1479,53 @@ private fun WidgetLivePreviewCard(
                                         Box(
                                             modifier = Modifier
                                                 .width(3.dp)
-                                                .height(28.dp)
+                                                .height(26.dp)
                                                 .clip(CircleShape)
                                                 .background(barColor)
                                         )
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Column(
                                             modifier = Modifier.weight(1f),
-                                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                                            verticalArrangement = Arrangement.spacedBy(3.dp)
                                         ) {
                                             Text(
                                                 text = item.title,
-                                                fontSize = (11f * scale).sp,
-                                                lineHeight = (13.5f * scale).sp,
+                                                fontSize = (11.5f * scale).sp,
                                                 fontWeight = FontWeight.Bold,
                                                 color = primaryText,
-                                                maxLines = 2,
+                                                maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
                                             val compactMeta = buildString {
-                                                append(item.timeRange.substringBefore("–"))
+                                                append(WidgetScheduleResolver.toCompactTimeText(item.timeRange))
                                                 if (compactPlace.isNotBlank()) {
                                                     append(" · ")
                                                     append(compactPlace)
                                                 }
                                             }
-                                            Text(
-                                                text = compactMeta,
-                                                fontSize = (9.5f * scale).sp,
-                                                color = secondaryText,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                        if (item.statusBadge.isNotBlank()) {
-                                            Spacer(modifier = Modifier.width(4.dp))
-                                            Text(
-                                                text = item.statusBadge,
-                                                fontSize = (9.5f * scale).sp,
-                                                fontWeight = FontWeight.Medium,
-                                                color = barColor,
-                                                maxLines = 1
-                                            )
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(
+                                                    text = compactMeta,
+                                                    fontSize = (9.5f * scale).sp,
+                                                    color = secondaryText,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                                if (item.statusBadge.isNotBlank()) {
+                                                    Spacer(modifier = Modifier.width(4.dp))
+                                                    Text(
+                                                        text = item.statusBadge,
+                                                        fontSize = (9.5f * scale).sp,
+                                                        fontWeight = FontWeight.Medium,
+                                                        color = barColor,
+                                                        maxLines = 1
+                                                    )
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -1571,15 +1576,14 @@ private fun WidgetLivePreviewCard(
                                 Spacer(modifier = Modifier.width(9.dp))
                                 Column(
                                     modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    verticalArrangement = Arrangement.spacedBy(3.dp)
                                 ) {
                                     Text(
                                         text = item.title,
                                         fontSize = (12.5f * scale).sp,
-                                        lineHeight = (15f * scale).sp,
                                         fontWeight = FontWeight.Bold,
                                         color = primaryText,
-                                        maxLines = 2,
+                                        maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     val detailLine = buildString {

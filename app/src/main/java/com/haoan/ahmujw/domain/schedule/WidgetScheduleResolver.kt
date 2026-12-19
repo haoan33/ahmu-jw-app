@@ -434,6 +434,19 @@ object WidgetScheduleResolver {
         return if (includeWeek) "$base · 第 ${dayState.displayWeek} 周" else base
     }
 
+    private val MONTH_DAY_REGEX = Regex("""(\d{1,2})月(\d{1,2})日""")
+
+    /**
+     * Shortens "1月4日 08:30–10:30" into "1/4 08:30" for compact 2-column widget tiles so the
+     * room/building name has maximum horizontal space.
+     */
+    fun toCompactTimeText(rawTimeRange: String): String {
+        val startPart = rawTimeRange.substringBefore("–").trim()
+        return MONTH_DAY_REGEX.replace(startPart) { m ->
+            "${m.groupValues[1]}/${m.groupValues[2]}"
+        }
+    }
+
     private fun formatMonthDay(rawDate: String): String {
         val parsed = runCatching { LocalDate.parse(rawDate.take(10)) }.getOrNull() ?: return rawDate.take(10)
         return "${parsed.monthValue}月${parsed.dayOfMonth}日"

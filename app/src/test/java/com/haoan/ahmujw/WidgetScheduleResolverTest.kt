@@ -303,5 +303,10 @@ class WidgetScheduleResolverTest {
         assertEquals("东一阶", CampusNameFormatter.stripCampusPrefix("梅山路校区 · 东一阶"))
         assertEquals("杏林路校区", CampusNameFormatter.stripCampusPrefix("杏林路校区"))
         assertEquals("C301", CampusNameFormatter.stripCampusPrefix("C301"))
+
+        assertEquals("1/4 08:30", WidgetScheduleResolver.toCompactTimeText("1月4日 08:30–10:30"))
+        assertEquals("1/13", WidgetScheduleResolver.toCompactTimeText("1月13日"))
+        assertEquals("10:10", WidgetScheduleResolver.toCompactTimeText("10:10–11:40"))
+        assertEquals("全天", WidgetScheduleResolver.toCompactTimeText("全天"))
     }
 }
