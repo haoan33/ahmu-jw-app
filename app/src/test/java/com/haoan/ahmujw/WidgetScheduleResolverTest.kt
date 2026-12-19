@@ -272,4 +272,36 @@ class WidgetScheduleResolverTest {
         assertEquals(4, allExams.size)
         assertEquals("英语四级考试", allExams[3].title)
     }
+
+    @Test
+    fun `resolveWidgetHeaderTitle simplifies to 今日 or 将来 and stripCampusPrefix preserves room`() {
+        val now = LocalDateTime.of(2026, 12, 19, 12, 0)
+        val todayState = WidgetScheduleResolver.resolve(
+            todayCourses = listOf(sampleCourse("2026-12-19", "14:00", "15:40", "生理学")),
+            tomorrowCourses = emptyList(),
+            currentWeek = 16,
+            tomorrowWeek = 16,
+            now = now,
+            tomorrowSwitchHour = 0
+        )
+        assertEquals("今日 · 第 16 周", WidgetScheduleResolver.resolveWidgetHeaderTitle(todayState))
+        assertEquals("今日", WidgetScheduleResolver.resolveWidgetHeaderTitle(todayState, includeWeek = false))
+
+        val futureState = WidgetScheduleResolver.resolve(
+            todayCourses = emptyList(),
+            tomorrowCourses = emptyList(),
+            currentWeek = 16,
+            tomorrowWeek = 16,
+            now = now,
+            tomorrowSwitchHour = 0
+        )
+        assertEquals("将来 · 第 16 周", WidgetScheduleResolver.resolveWidgetHeaderTitle(futureState))
+        assertEquals("将来", WidgetScheduleResolver.resolveWidgetHeaderTitle(futureState, includeWeek = false))
+
+        assertEquals("A201", CampusNameFormatter.stripCampusPrefix("杏林路校区 A201"))
+        assertEquals("知源楼C301", CampusNameFormatter.stripCampusPrefix("新医科中心（杏林路校区）知源楼C301"))
+        assertEquals("东一阶", CampusNameFormatter.stripCampusPrefix("梅山路校区 · 东一阶"))
+        assertEquals("杏林路校区", CampusNameFormatter.stripCampusPrefix("杏林路校区"))
+        assertEquals("C301", CampusNameFormatter.stripCampusPrefix("C301"))
+    }
 }

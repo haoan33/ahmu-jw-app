@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -72,6 +73,7 @@ import com.haoan.ahmujw.domain.model.WidgetBgStyle
 import com.haoan.ahmujw.domain.model.WidgetColorScheme
 import com.haoan.ahmujw.domain.model.WidgetStyleConfig
 import com.haoan.ahmujw.domain.schedule.BellScheduleDefaults
+import com.haoan.ahmujw.domain.schedule.CampusNameFormatter
 import com.haoan.ahmujw.domain.schedule.OemWidgetBrand
 import com.haoan.ahmujw.domain.schedule.WidgetAgendaItem
 import com.haoan.ahmujw.domain.schedule.WidgetAgendaKind
@@ -1398,29 +1400,22 @@ private fun WidgetLivePreviewCard(
                 upcomingExamNotices = upcomingExamNotices,
                 showExamCards = style.showExamFooter
             )
-            val hasSch = effectiveAgenda.any {
-                it.kind == WidgetAgendaKind.SCHEDULE || it.kind == WidgetAgendaKind.EXAM
-            }
             val useTwoColumns = effectiveAgenda.size > 2
             val previewItems = if (useTwoColumns) effectiveAgenda.take(4) else effectiveAgenda.take(2)
             Column(
                 modifier = Modifier
                     .widthIn(max = 360.dp)
                     .fillMaxWidth()
+                    .height(148.dp)
                     .clip(shape)
                     .background(cardBg)
                     .border(1.dp, borderCol, shape)
-                    .padding(horizontal = 12.dp, vertical = 9.dp),
-                verticalArrangement = Arrangement.spacedBy(5.dp)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
                 Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = when {
-                            dayState.isShowingTomorrow && hasSch -> "明日课程与日程"
-                            dayState.isShowingTomorrow -> "明日课程"
-                            hasSch -> "今日课程与日程"
-                            else -> "今日课程"
-                        },
+                        text = WidgetScheduleResolver.resolveWidgetHeaderTitle(dayState, includeWeek = false),
                         fontSize = (13f * scale).sp,
                         fontWeight = FontWeight.Bold,
                         color = primaryText,
@@ -1430,17 +1425,30 @@ private fun WidgetLivePreviewCard(
                 }
 
                 if (previewItems.isEmpty()) {
-                    Text(
-                        text = if (dayState.isShowingTomorrow) "明日没有安排课程与日程，好好休息一下" else "今天没有安排课程与日程，好好休息一下",
-                        fontSize = (12f * scale).sp,
-                        color = secondaryText,
-                        modifier = Modifier.padding(vertical = 12.dp)
-                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        Text(
+                            text = if (dayState.isShowingTomorrow) "近期暂无安排，好好休息一下" else "今天没有安排课程与日程，好好休息一下",
+                            fontSize = (12f * scale).sp,
+                            color = secondaryText
+                        )
+                    }
                 } else if (useTwoColumns) {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
                         previewItems.chunked(2).forEach { pair ->
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 pair.forEach { item ->
@@ -1458,36 +1466,42 @@ private fun WidgetLivePreviewCard(
                                         WidgetAgendaKind.SCHEDULE -> scheduleAccent.copy(alpha = 0.14f)
                                         WidgetAgendaKind.CLASS -> rowBg
                                     }
+                                    val compactPlace = CampusNameFormatter.stripCampusPrefix(item.place)
                                     Row(
                                         modifier = Modifier
                                             .weight(1f)
-                                            .clip(RoundedCornerShape(9.dp))
+                                            .fillMaxHeight()
+                                            .clip(RoundedCornerShape(12.dp))
                                             .background(itemRowBg)
-                                            .padding(horizontal = 7.dp, vertical = 4.dp),
+                                            .padding(horizontal = 8.dp, vertical = 6.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Box(
                                             modifier = Modifier
                                                 .width(3.dp)
-                                                .height(22.dp)
+                                                .height(28.dp)
                                                 .clip(CircleShape)
                                                 .background(barColor)
                                         )
                                         Spacer(modifier = Modifier.width(6.dp))
-                                        Column(modifier = Modifier.weight(1f)) {
+                                        Column(
+                                            modifier = Modifier.weight(1f),
+                                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                                        ) {
                                             Text(
                                                 text = item.title,
-                                                fontSize = (11.5f * scale).sp,
+                                                fontSize = (11f * scale).sp,
+                                                lineHeight = (13.5f * scale).sp,
                                                 fontWeight = FontWeight.Bold,
                                                 color = primaryText,
-                                                maxLines = 1,
+                                                maxLines = 2,
                                                 overflow = TextOverflow.Ellipsis
                                             )
                                             val compactMeta = buildString {
                                                 append(item.timeRange.substringBefore("–"))
-                                                if (item.place.isNotBlank()) {
+                                                if (compactPlace.isNotBlank()) {
                                                     append(" · ")
-                                                    append(item.place)
+                                                    append(compactPlace)
                                                 }
                                             }
                                             Text(
@@ -1517,71 +1531,85 @@ private fun WidgetLivePreviewCard(
                         }
                     }
                 } else {
-                    previewItems.forEach { item ->
-                        val barColor = when (item.kind) {
-                            WidgetAgendaKind.EXAM -> examAccent
-                            WidgetAgendaKind.SCHEDULE -> scheduleAccent
-                            WidgetAgendaKind.CLASS -> when (style.colorScheme) {
-                                WidgetColorScheme.MINIMAL -> Color(0xFF64748B)
-                                WidgetColorScheme.SOFT_BLUE -> blueAccent
-                                WidgetColorScheme.COLORFUL -> listOf(Color(0xFF2563EB), Color(0xFF8B5CF6), Color(0xFFD97706))[kotlin.math.abs(item.title.hashCode()) % 3]
-                            }
-                        }
-                        val itemRowBg = when (item.kind) {
-                            WidgetAgendaKind.EXAM -> examAccent.copy(alpha = 0.14f)
-                            WidgetAgendaKind.SCHEDULE -> scheduleAccent.copy(alpha = 0.14f)
-                            WidgetAgendaKind.CLASS -> rowBg
-                        }
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(itemRowBg)
-                                .padding(horizontal = 8.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .width(3.dp)
-                                    .height(22.dp)
-                                    .clip(CircleShape)
-                                    .background(barColor)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = item.title,
-                                    fontSize = (12f * scale).sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = primaryText,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                val detailLine = buildString {
-                                    append(item.timeRange)
-                                    if (item.place.isNotBlank()) {
-                                        append(" · ")
-                                        append(item.place)
-                                    }
-                                    if (style.showTeacher && item.teacher.isNotEmpty()) {
-                                        append(" · ")
-                                        append(item.teacher)
-                                    }
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        previewItems.forEach { item ->
+                            val barColor = when (item.kind) {
+                                WidgetAgendaKind.EXAM -> examAccent
+                                WidgetAgendaKind.SCHEDULE -> scheduleAccent
+                                WidgetAgendaKind.CLASS -> when (style.colorScheme) {
+                                    WidgetColorScheme.MINIMAL -> Color(0xFF64748B)
+                                    WidgetColorScheme.SOFT_BLUE -> blueAccent
+                                    WidgetColorScheme.COLORFUL -> listOf(Color(0xFF2563EB), Color(0xFF8B5CF6), Color(0xFFD97706))[kotlin.math.abs(item.title.hashCode()) % 3]
                                 }
+                            }
+                            val itemRowBg = when (item.kind) {
+                                WidgetAgendaKind.EXAM -> examAccent.copy(alpha = 0.14f)
+                                WidgetAgendaKind.SCHEDULE -> scheduleAccent.copy(alpha = 0.14f)
+                                WidgetAgendaKind.CLASS -> rowBg
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(itemRowBg)
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .width(3.dp)
+                                        .height(28.dp)
+                                        .clip(CircleShape)
+                                        .background(barColor)
+                                )
+                                Spacer(modifier = Modifier.width(9.dp))
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text(
+                                        text = item.title,
+                                        fontSize = (12.5f * scale).sp,
+                                        lineHeight = (15f * scale).sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = primaryText,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    val detailLine = buildString {
+                                        append(item.timeRange)
+                                        if (item.place.isNotBlank()) {
+                                            append(" · ")
+                                            append(item.place)
+                                        }
+                                        if (style.showTeacher && item.teacher.isNotEmpty()) {
+                                            append(" · ")
+                                            append(item.teacher)
+                                        }
+                                    }
+                                    Text(
+                                        text = detailLine,
+                                        fontSize = (10f * scale).sp,
+                                        color = secondaryText,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = detailLine,
-                                    fontSize = (10f * scale).sp,
-                                    color = secondaryText,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    text = item.statusBadge,
+                                    fontSize = (10.5f * scale).sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = barColor,
+                                    maxLines = 1
                                 )
                             }
-                            Text(
-                                text = item.statusBadge,
-                                fontSize = (10f * scale).sp,
-                                fontWeight = FontWeight.Medium,
-                                color = barColor
-                            )
                         }
                     }
                 }

@@ -422,6 +422,18 @@ object WidgetScheduleResolver {
         return dayState.displayAgenda + examCards
     }
 
+    /**
+     * Simplified header title for the 4x2 widget: "今日" when showing today's active/remaining
+     * items, or "将来" once rolled over to tomorrow/upcoming exams.
+     */
+    fun resolveWidgetHeaderTitle(
+        dayState: WidgetDayScheduleState,
+        includeWeek: Boolean = true
+    ): String {
+        val base = if (dayState.isShowingTomorrow) "将来" else "今日"
+        return if (includeWeek) "$base · 第 ${dayState.displayWeek} 周" else base
+    }
+
     private fun formatMonthDay(rawDate: String): String {
         val parsed = runCatching { LocalDate.parse(rawDate.take(10)) }.getOrNull() ?: return rawDate.take(10)
         return "${parsed.monthValue}月${parsed.dayOfMonth}日"

@@ -16,6 +16,13 @@ object CampusNameFormatter {
         Regex("""新医科中心""")
     )
 
+    private val COMPACT_CAMPUS_PREFIXES = listOf(
+        Regex("""^杏林路校区[\s·\-—–/]*"""),
+        Regex("""^梅山路校区[\s·\-—–/]*"""),
+        Regex("""^翡翠路校区[\s·\-—–/]*"""),
+        Regex("""^巢湖校区[\s·\-—–/]*""")
+    )
+
     fun normalize(raw: String): String {
         if (raw.isBlank() || !raw.contains("新医科中心")) return raw
         var result = raw
@@ -23,6 +30,20 @@ object CampusNameFormatter {
             result = pattern.replace(result, "杏林路校区")
         }
         return result.replace("杏林路校区校区", "杏林路校区").trim()
+    }
+
+    /**
+     * Strips verbose campus prefixes in compact 2-column widget tiles so the actual building/room
+     * name stays legible instead of being truncated to "杏...".
+     */
+    fun stripCampusPrefix(raw: String): String {
+        val normalized = normalize(raw).trim()
+        if (normalized.isBlank()) return ""
+        var result = normalized
+        for (pattern in COMPACT_CAMPUS_PREFIXES) {
+            result = pattern.replace(result, "")
+        }
+        return result.trim().ifBlank { normalized }
     }
 }
 
