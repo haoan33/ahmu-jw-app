@@ -263,7 +263,7 @@ private fun CompactAgendaTile(
         item.isFinished -> palette.secondaryText
         else -> palette.blueAccent
     }
-    val compactPlace = CampusNameFormatter.stripCampusPrefix(item.place)
+    val compactPlace = CampusNameFormatter.toCompactRoomLabel(item.place)
     val compactMeta = buildString {
         append(WidgetScheduleResolver.toCompactTimeText(item.timeRange))
         if (compactPlace.isNotBlank()) {

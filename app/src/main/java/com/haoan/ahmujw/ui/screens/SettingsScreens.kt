@@ -1466,7 +1466,7 @@ private fun WidgetLivePreviewCard(
                                         WidgetAgendaKind.SCHEDULE -> scheduleAccent.copy(alpha = 0.14f)
                                         WidgetAgendaKind.CLASS -> rowBg
                                     }
-                                    val compactPlace = CampusNameFormatter.stripCampusPrefix(item.place)
+                                    val compactPlace = CampusNameFormatter.toCompactRoomLabel(item.place)
                                     Row(
                                         modifier = Modifier
                                             .weight(1f)

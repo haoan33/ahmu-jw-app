@@ -23,6 +23,14 @@ object CampusNameFormatter {
         Regex("""^巢湖校区[\s·\-—–/]*""")
     )
 
+    private val BUILDING_WITH_ALPHA_ROOM_REGEX = Regex(
+        """^[\u4e00-\u9fa5]{1,10}?楼(?:[东西南北中](?:区)?|[A-Za-z]座|[（(][东西南北中A-Za-z]+[）)])?[\s·\-—–/]*(?:\d+层[\s·\-—–/]*)?([A-Za-z]{1,2}\d{2,4}[A-Za-z]?)(?:教室|室)?(?:[\s·\-—–/]*[（(][^）)]*[）)])?$"""
+    )
+
+    private val BUILDING_WITH_NUMERIC_ROOM_REGEX = Regex(
+        """^([\u4e00-\u9fa5])[\u4e00-\u9fa5]{0,9}?楼([东西南北中])?(?:区)?(?:[（(]([东西南北中])[）)])?[\s·\-—–/]*(?:\d+层[\s·\-—–/]*)?(\d{2,4}[A-Za-z]?)(?:教室|室)?(?:[\s·\-—–/]*[（(][^）)]*[）)])?$"""
+    )
+
     fun normalize(raw: String): String {
         if (raw.isBlank() || !raw.contains("新医科中心")) return raw
         var result = raw
@@ -44,6 +52,28 @@ object CampusNameFormatter {
             result = pattern.replace(result, "")
         }
         return result.trim().ifBlank { normalized }
+    }
+
+    /**
+     * Shortens verbose exam/class places for compact 2-column widget tiles:
+     * - "杏林路校区知源楼东E201" -> "E201"
+     * - "杏林路校区知源楼 A201（第3考场）" -> "A201"
+     * - "杏林路校区知源楼301" -> "知301"
+     * - "杏林路校区知源楼东301" -> "知东301"
+     */
+    fun toCompactRoomLabel(raw: String): String {
+        val withoutCampus = stripCampusPrefix(raw)
+        if (withoutCampus.isBlank()) return ""
+        BUILDING_WITH_ALPHA_ROOM_REGEX.matchEntire(withoutCampus)?.let { match ->
+            return match.groupValues[1]
+        }
+        BUILDING_WITH_NUMERIC_ROOM_REGEX.matchEntire(withoutCampus)?.let { match ->
+            val buildingInitial = match.groupValues[1]
+            val wing = match.groupValues[2].ifBlank { match.groupValues[3] }
+            val roomNum = match.groupValues[4]
+            return "$buildingInitial$wing$roomNum"
+        }
+        return withoutCampus
     }
 }
 
