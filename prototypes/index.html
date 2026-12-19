@@ -1978,6 +1978,540 @@
   .ft-axis span:first-child { transform: none; left: 0; }
   .ft-axis span:last-child { transform: translateX(-100%); left: 100%; }
 
+  .q-tile-wide {
+    margin-top: 10px;
+    width: 100%;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 14px;
+    gap: 12px;
+  }
+  .q-tile-wide .q-tile-left {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-width: 0;
+    flex: 1;
+  }
+  .q-tile-wide .q-sub { margin-top: 1px; }
+  .phone-shell.device-tablet-landscape .today-col-main .q-tile-wide {
+    flex-direction: row;
+    align-items: center;
+    padding: 13px 16px;
+  }
+
+  /* Space Reservation v2 Styles (Official Feature Parity + Native Glass Spec) */
+  .sp-tag-row { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+  .sp-tag {
+    font-size: 10px;
+    font-weight: 600;
+    padding: 2px 6.5px;
+    border-radius: 6px;
+    background: var(--surface-2);
+    color: var(--ink-2);
+  }
+  .sp-tag.warn { background: rgba(245, 158, 11, 0.14); color: #B45309; }
+  [data-theme="dark"] .sp-tag.warn { color: #FCD34D; }
+
+  /* Dual-thumb flexible time range slider */
+  .sp-slider-card {
+    padding: 9px 12px 8px;
+    border-bottom: 1px solid var(--line);
+  }
+  .sp-slider-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 7px;
+  }
+  .sp-slider-label { font-size: 11.5px; color: var(--ink-2); font-weight: 600; white-space: nowrap; }
+  .sp-slider-val {
+    font-size: 12px;
+    font-weight: 750;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .sp-slider-dur {
+    font-size: 10.5px;
+    font-weight: 650;
+    color: var(--ink-2);
+    background: var(--surface-2);
+    padding: 1.5px 6.5px;
+    border-radius: 99px;
+    margin-left: 4px;
+  }
+  .sp-conflict-tip {
+    font-size: 11px;
+    font-weight: 650;
+    color: #DC2626;
+    margin: -3px 0 6px;
+    font-variant-numeric: tabular-nums;
+  }
+  .sp-range-wrap {
+    position: relative;
+    height: 30px;
+    display: flex;
+    align-items: center;
+    touch-action: none;
+    user-select: none;
+    padding: 0 9px;
+  }
+  .sp-range-track {
+    position: relative;
+    width: 100%;
+    height: 9px;
+    border-radius: 99px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+  }
+  .sp-range-busy {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    background: rgba(100, 116, 139, 0.45);
+    border-radius: 4px;
+    pointer-events: none;
+  }
+  [data-theme="dark"] .sp-range-busy { background: rgba(148, 163, 184, 0.35); }
+  .sp-range-fill {
+    position: absolute;
+    top: -1px;
+    bottom: -1px;
+    border-radius: 99px;
+    background: var(--accent);
+    pointer-events: none;
+    transition: background 0.12s ease;
+  }
+  .sp-range-fill.conflict { background: #F59E0B; }
+  .sp-range-thumb {
+    position: absolute;
+    top: 50%;
+    width: 20px;
+    height: 24px;
+    border-radius: 8px;
+    background: var(--surface);
+    border: 1.5px solid var(--accent);
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.18);
+    transform: translate(-50%, -50%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    cursor: grab;
+    z-index: 4;
+  }
+  .sp-range-thumb.conflict { border-color: #F59E0B; }
+  .sp-range-thumb:active { cursor: grabbing; transform: translate(-50%, -50%) scale(1.06); }
+  .sp-range-thumb i {
+    display: block;
+    width: 1.5px;
+    height: 10px;
+    border-radius: 2px;
+    background: var(--ink-3);
+    pointer-events: none;
+  }
+  .sp-range-ticks {
+    position: relative;
+    height: 20px;
+    margin: 0 9px;
+  }
+  .sp-tick-line {
+    position: absolute;
+    top: 0;
+    width: 1px;
+    height: 4px;
+    background: var(--line);
+    transform: translateX(-50%);
+  }
+  .sp-tick-line.major { height: 6px; background: var(--ink-3); opacity: 0.45; }
+  .sp-tick-lbl {
+    position: absolute;
+    top: 7px;
+    font-size: 9.5px;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink-3);
+    transform: translateX(-50%);
+  }
+
+  /* Interactive architectural seat map */
+  .sp-map-card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: var(--card-shadow);
+    margin-bottom: 10px;
+  }
+  .sp-map-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--line);
+    background: var(--surface);
+  }
+  .sp-zoom-btns { display: flex; gap: 4px; }
+  .sp-zoom-btn {
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--ink);
+    border-radius: 8px;
+    height: 26px;
+    min-width: 26px;
+    padding: 0 7px;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .sp-map-viewport {
+    position: relative;
+    width: 100%;
+    height: 215px;
+    overflow: hidden;
+    background: #F4F6FA;
+    touch-action: none;
+    user-select: none;
+    cursor: grab;
+  }
+  .sp-map-viewport:active { cursor: grabbing; }
+  [data-theme="dark"] .sp-map-viewport { background: #10141C; }
+  .sp-map-viewport.fullscreen {
+    height: 54vh;
+  }
+  .sp-map-canvas {
+    position: relative;
+    width: 560px;
+    height: 315px;
+    transform-origin: top left;
+    background: #FFFFFF;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+  }
+  [data-theme="dark"] .sp-map-canvas {
+    background: #161B24;
+    border-color: rgba(255, 255, 255, 0.08);
+  }
+  .sp-arch-box {
+    position: absolute;
+    border: 1px solid rgba(71, 85, 105, 0.28);
+    background: rgba(241, 245, 249, 0.72);
+    color: #475569;
+    font-size: 10px;
+    font-weight: 650;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    border-radius: 4px;
+    pointer-events: none;
+  }
+  [data-theme="dark"] .sp-arch-box {
+    background: rgba(30, 41, 59, 0.7);
+    border-color: rgba(148, 163, 184, 0.25);
+    color: #94A3B8;
+  }
+  .sp-arch-lbl {
+    position: absolute;
+    font-size: 9.5px;
+    font-weight: 650;
+    color: var(--ink-3);
+    letter-spacing: 0.06em;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+  .sp-window-bar {
+    position: absolute;
+    background: rgba(56, 189, 248, 0.22);
+    border: 1px solid rgba(56, 189, 248, 0.55);
+    font-size: 8.5px;
+    color: #0284C7;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 3px;
+    pointer-events: none;
+  }
+  .sp-mseat {
+    position: absolute;
+    width: 17px;
+    height: 17px;
+    border-radius: 50%;
+    border: 1px solid rgba(15, 23, 42, 0.14);
+    font-size: 6.5px;
+    font-weight: 750;
+    font-variant-numeric: tabular-nums;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    padding: 0;
+    font-family: inherit;
+    transform: translate(-50%, -50%);
+    transition: transform 0.12s ease, box-shadow 0.12s ease;
+  }
+  .sp-mseat:hover { transform: translate(-50%, -50%) scale(1.22); z-index: 6; }
+  .sp-mseat.free { background: #22C55E; color: #FFFFFF; border-color: #16A34A; }
+  .sp-mseat.use { background: #94A3B8; color: #FFFFFF; border-color: #64748B; cursor: not-allowed; }
+  .sp-mseat.book { background: #3B82F6; color: #FFFFFF; border-color: #2563EB; cursor: not-allowed; }
+  .sp-mseat.leave { background: #F59E0B; color: #FFFFFF; border-color: #D97706; cursor: not-allowed; }
+  .sp-mseat.close { background: #EF4444; color: #FFFFFF; border-color: #DC2626; cursor: not-allowed; }
+  .sp-mseat.sel {
+    background: #0F172A !important;
+    color: #FFFFFF !important;
+    border: 2px solid #FFFFFF !important;
+    box-shadow: 0 0 0 2.5px #2563EB;
+    transform: translate(-50%, -50%) scale(1.28);
+    z-index: 8;
+  }
+  .sp-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 7px 10px;
+    border-top: 1px solid var(--line);
+    font-size: 10px;
+    color: var(--ink-2);
+  }
+  .sp-legend-item { display: inline-flex; align-items: center; gap: 4px; }
+  .sp-legend-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+
+  .sp-seat-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 6px;
+    margin-top: 6px;
+    max-height: 260px;
+    overflow-y: auto;
+    padding: 2px;
+  }
+  .sp-seat-btn {
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
+    border-radius: 9px;
+    padding: 7px 0;
+    font-size: 11.5px;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 0.14s ease;
+  }
+  .sp-seat-btn.sel {
+    background: var(--ink);
+    color: var(--surface);
+    border-color: var(--ink);
+  }
+  .sp-seat-btn.free-tint {
+    background: rgba(34, 197, 94, 0.10);
+    border-color: rgba(34, 197, 94, 0.30);
+    color: #15803D;
+  }
+  [data-theme="dark"] .sp-seat-btn.free-tint { color: #86EFAC; }
+  .sp-time-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 10px;
+    border-bottom: 1px solid var(--line);
+  }
+  .sp-date-pills { display: flex; gap: 4px; }
+  .sp-mini-pill {
+    border: none;
+    background: transparent;
+    color: var(--ink-2);
+    font-size: 11.5px;
+    font-weight: 650;
+    padding: 5px 8px;
+    border-radius: 9px;
+    cursor: pointer;
+    font-family: inherit;
+    white-space: nowrap;
+  }
+  .sp-mini-pill.active {
+    background: var(--ink);
+    color: var(--surface);
+  }
+  .sp-search-row {
+    display: flex;
+    gap: 6px;
+    padding: 7px 10px;
+    border-bottom: 1px solid var(--line);
+  }
+  .sp-search-input {
+    flex: 1;
+    min-width: 0;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--ink);
+    border-radius: 9px;
+    padding: 5px 9px;
+    font-size: 12px;
+    font-family: inherit;
+    outline: none;
+  }
+  .sp-textarea {
+    width: 100%;
+    min-height: 62px;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--ink);
+    border-radius: 10px;
+    padding: 8px 10px;
+    font-size: 12px;
+    font-family: inherit;
+    resize: none;
+    outline: none;
+  }
+  .sp-field-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--line);
+    font-size: 12.5px;
+  }
+  .sp-iot-box {
+    margin-top: 9px;
+    padding: 9px 11px;
+    border-radius: 12px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .sp-iot-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .sp-iot-pair {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    font-weight: 650;
+    color: var(--ink);
+  }
+  .sp-toggle {
+    position: relative;
+    width: 38px;
+    height: 22px;
+    border-radius: 99px;
+    border: none;
+    background: rgba(100, 116, 139, 0.28);
+    cursor: pointer;
+    padding: 0;
+    transition: background 0.18s ease;
+    flex-shrink: 0;
+  }
+  .sp-toggle.on { background: var(--accent); }
+  .sp-toggle i {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #FFFFFF;
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.22);
+    transition: transform 0.18s ease;
+  }
+  .sp-toggle.on i { transform: translateX(16px); }
+  .sp-bright-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11.5px;
+    color: var(--ink-2);
+    padding-top: 6px;
+    border-top: 1px solid var(--line);
+  }
+  .sp-bright-slider {
+    flex: 1;
+    accent-color: var(--accent);
+    height: 4px;
+    cursor: pointer;
+  }
+  .sp-loc-link {
+    border: none;
+    background: transparent;
+    color: var(--accent);
+    font-size: 11.5px;
+    font-weight: 650;
+    padding: 0;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .sp-action-row {
+    display: flex;
+    gap: 7px;
+    margin-top: 10px;
+  }
+  .sp-btn-soft {
+    flex: 1;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--ink);
+    border-radius: 10px;
+    padding: 7px 8px;
+    font-size: 12px;
+    font-weight: 650;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .sp-btn-primary {
+    flex: 1;
+    border: none;
+    background: var(--ink);
+    color: var(--surface);
+    border-radius: 10px;
+    padding: 7px 8px;
+    font-size: 12px;
+    font-weight: 650;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .sp-btn-primary:disabled {
+    opacity: 0.42;
+    cursor: not-allowed;
+  }
+  .sp-sticky-bar {
+    position: sticky;
+    bottom: 0;
+    margin-top: 10px;
+    padding: 10px 12px;
+    border-radius: 14px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: 0 -4px 20px rgba(15, 23, 42, 0.08);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .sp-rule-h {
+    font-size: 13px;
+    font-weight: 750;
+    color: var(--ink);
+    margin: 10px 0 4px;
+  }
+  .sp-rule-p {
+    font-size: 11.5px;
+    line-height: 1.55;
+    color: var(--ink-2);
+    margin: 2px 0;
+  }
+  .sp-rule-em { color: #DC2626; font-weight: 650; }
+
   .row-item {
     display: flex;
     justify-content: space-between;
@@ -2649,7 +3183,8 @@
             <button class="jump-btn" onclick="openSubpage('exams')">完整月历 / 考试页</button>
             <button class="jump-btn" onclick="tapNav('schedule', document.getElementById('nav-schedule'))">7天周课表</button>
             <button class="jump-btn" onclick="tapNav('grades', document.getElementById('nav-grades'))">成绩（右上弹出选学期）</button>
-            <button class="jump-btn" onclick="openSubpage('emptyRooms')">空教室（含8栋楼选项）</button>
+            <button class="jump-btn" onclick="openSubpage('emptyRooms')">空教室（时间段展示）</button>
+            <button class="jump-btn" onclick="openSubpage('spaceReserve')">空间预约（座位/学习室）</button>
             <button class="jump-btn" onclick="openSubpage('countdowns')">倒计时管理</button>
             <button class="jump-btn" onclick="openSubpage('plan')">培养计划</button>
             <button class="jump-btn" onclick="tapNav('mine', document.getElementById('nav-mine'))">我的</button>
@@ -2935,8 +3470,154 @@
     bells: `<svg viewBox="0 0 36 36" width="32" height="32"><rect width="36" height="36" rx="11" fill="rgba(79,70,229,0.12)"/><circle cx="18" cy="18" r="8.5" fill="none" stroke="#4F46E5" stroke-width="2"/><path d="M18 13.5V18l3.2 2.2" fill="none" stroke="#2563EB" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
     otherExams: `<svg viewBox="0 0 36 36" width="32" height="32"><rect width="36" height="36" rx="11" fill="rgba(79,70,229,0.12)"/><rect x="10" y="9.5" width="16" height="17" rx="3.5" fill="none" stroke="#4F46E5" stroke-width="2"/><path d="M14 15h8M14 19h5" stroke="#4F46E5" stroke-width="1.9" stroke-linecap="round"/><circle cx="22" cy="21" r="2.2" fill="#2563EB"/></svg>`,
     plan: `<svg viewBox="0 0 36 36" width="32" height="32"><rect width="36" height="36" rx="11" fill="rgba(225,29,72,0.11)"/><path d="M10 11.5C10 10.1 11.1 9 12.5 9H18v18h-5.5C11.1 27 10 25.9 10 24.5V11.5Z" fill="#FB7185"/><path d="M18 9h5.5C24.9 9 26 10.1 26 11.5v13c0 1.4-1.1 2.5-2.5 2.5H18V9Z" fill="#E11D48"/><path d="M21 9v7l1.8-1.4L24.5 16V9" fill="#FFF1F2"/></svg>`,
-    exams: `<svg viewBox="0 0 36 36" width="32" height="32"><rect width="36" height="36" rx="11" fill="rgba(8,145,178,0.12)"/><rect x="9" y="11" width="18" height="16" rx="4" fill="none" stroke="#0891B2" stroke-width="2"/><path d="M9 16h18M14 9v3M22 9v3" stroke="#0891B2" stroke-width="2" stroke-linecap="round"/><circle cx="18" cy="21" r="2.2" fill="#0891B2"/></svg>`
+    exams: `<svg viewBox="0 0 36 36" width="32" height="32"><rect width="36" height="36" rx="11" fill="rgba(8,145,178,0.12)"/><rect x="9" y="11" width="18" height="16" rx="4" fill="none" stroke="#0891B2" stroke-width="2"/><path d="M9 16h18M14 9v3M22 9v3" stroke="#0891B2" stroke-width="2" stroke-linecap="round"/><circle cx="18" cy="21" r="2.2" fill="#0891B2"/></svg>`,
+    space: `<svg viewBox="0 0 36 36" width="32" height="32"><rect width="36" height="36" rx="11" fill="rgba(37,99,235,0.12)"/><path d="M11 19v-4.5A2.5 2.5 0 0 1 13.5 12h9A2.5 2.5 0 0 1 25 14.5V19" fill="none" stroke="#2563EB" stroke-width="2" stroke-linecap="round"/><rect x="9" y="19" width="18" height="5" rx="2.5" fill="none" stroke="#2563EB" stroke-width="2"/><path d="M12 24v2.5M24 24v2.5" stroke="#2563EB" stroke-width="2" stroke-linecap="round"/></svg>`
   };
+
+  // Real AHMU Library Space Reservation catalog (desensitized demo data matching kjyy.ahmu.edu.cn APIs)
+  function buildReadingNorthSeats() {
+    // Architectural clusters mirroring real 四楼阅览区北 (641-752, 112 seats total)
+    const seats = [];
+    const pickStatus = (no) => {
+      if ([643, 647, 651, 660, 672, 684, 690, 705, 713, 726, 736, 744].includes(no)) return "book";
+      if ([644, 648, 656, 669, 681, 697, 710, 729, 741, 749].includes(no)) return "use";
+      if ([654, 676, 694, 718, 731].includes(no)) return "leave";
+      if ([666, 700, 750].includes(no)) return "close";
+      return "free";
+    };
+    // Right-bottom block near Tea/Restroom (641-648): 2 cols x 4 rows
+    let no = 641;
+    for (let c = 0; c < 2; c++) {
+      for (let r = 0; r < 4; r++) {
+        seats.push({ no: String(no), x: 85.4 - c * 4.2, y: 74 - r * 7.2, zone: "东南靠窗", status: pickStatus(no) });
+        no++;
+      }
+    }
+    // Top-right big block (649-700): 13 cols x 4 rows
+    no = 649;
+    for (let c = 0; c < 13; c++) {
+      for (let r = 0; r < 4; r++) {
+        seats.push({ no: String(no), x: 85.6 - c * 3.6, y: 34.5 - r * 6.5, zone: "北侧靠窗", status: pickStatus(no) });
+        no++;
+      }
+    }
+    // Bottom-center block (701-720): 2 sub-blocks
+    no = 701;
+    for (let c = 0; c < 5; c++) {
+      for (let r = 0; r < 2; r++) {
+        seats.push({ no: String(no), x: 64.0 - c * 3.8, y: 72 - r * 7.0, zone: "中区南排", status: pickStatus(no) });
+        no++;
+      }
+    }
+    for (let c = 0; c < 5; c++) {
+      for (let r = 0; r < 2; r++) {
+        seats.push({ no: String(no), x: 35.5 - c * 3.8, y: 72 - r * 7.0, zone: "中区西排", status: pickStatus(no) });
+        no++;
+      }
+    }
+    // Center block (721-736) & Left-side block (737-752)
+    no = 721;
+    for (let c = 0; c < 8; c++) {
+      for (let r = 0; r < 2; r++) {
+        seats.push({ no: String(no), x: 64.5 - c * 3.6, y: 55 - r * 6.8, zone: "安静中区", status: pickStatus(no) });
+        no++;
+      }
+    }
+    no = 737;
+    for (let c = 0; c < 4; c++) {
+      for (let r = 0; r < 2; r++) {
+        seats.push({ no: String(no), x: 22.0 - c * 3.8, y: 55 - r * 6.8, zone: "西区阅览", status: pickStatus(no) });
+        no++;
+      }
+    }
+    for (let c = 0; c < 4; c++) {
+      for (let r = 0; r < 2; r++) {
+        seats.push({ no: String(no), x: 22.0 - c * 3.8, y: 34.5 - r * 6.5, zone: "西北休闲旁", status: pickStatus(no) });
+        no++;
+      }
+    }
+    return seats;
+  }
+
+  function buildGenericAreaSeats(startNo, count, baseZone, seedOffset) {
+    const seats = [];
+    for (let i = 0; i < count; i++) {
+      const no = startNo + i;
+      const col = i % 10;
+      const row = Math.floor(i / 10);
+      const h = (no * 13 + seedOffset * 7) % 23;
+      const status = h === 0 ? "close" : (h <= 2 ? "leave" : (h <= 5 ? "use" : (h <= 8 ? "book" : "free")));
+      seats.push({
+        no: String(no),
+        x: 16 + col * 7.2 + (col >= 5 ? 4 : 0),
+        y: 22 + row * 8.6 + (row >= 3 ? 6 : 0),
+        zone: baseZone,
+        status
+      });
+    }
+    return seats;
+  }
+
+  const SPACE_AREAS = [
+    {
+      id: "area-4n", building: "图书馆", name: "四楼阅览区北", floor: "四层", type: "普通座位",
+      tags: ["WIFI开放", "安静"], total: 112, seatRange: [641, 752],
+      seats: buildReadingNorthSeats()
+    },
+    {
+      id: "area-4m1", building: "图书馆", name: "四楼阅览区中1", floor: "四层", type: "普通座位",
+      tags: ["WIFI开放", "安静"], total: 128, seatRange: [513, 640],
+      seats: buildGenericAreaSeats(513, 40, "中1阅览区", 3)
+    },
+    {
+      id: "area-4m2", building: "图书馆", name: "四楼阅览区中2", floor: "四层", type: "研习座位",
+      tags: ["WIFI开放", "安静"], total: 240, seatRange: [273, 512],
+      seats: buildGenericAreaSeats(273, 40, "中2研习区", 5)
+    },
+    {
+      id: "area-4m3", building: "图书馆", name: "四楼阅览区中3", floor: "四层", type: "考研座位",
+      tags: ["WIFI开放", "安静"], total: 272, seatRange: [1, 272],
+      seats: buildGenericAreaSeats(1, 40, "中3考研区", 9)
+    }
+  ];
+
+  const STUDY_SPACE_ROOMS = [
+    {
+      id: "sr-1", building: "图书馆", name: "单人学习室1", floor: "二层", kind: "单人学习室", capMin: 1, capMax: 1,
+      step: 15, maxDays: 2, minDur: 60, maxDur: 240,
+      tags: ["沙发", "单人桌", "独立阅览灯", "独立电源", "WIFI开放", "安静"],
+      busyRanges: [["09:00", "11:30"], ["14:00", "16:30"]]
+    },
+    {
+      id: "sr-2", building: "图书馆", name: "单人学习室2", floor: "二层", kind: "单人学习室", capMin: 1, capMax: 1,
+      step: 15, maxDays: 2, minDur: 60, maxDur: 240,
+      tags: ["沙发", "单人桌", "独立阅览灯", "独立电源", "安静"],
+      busyRanges: [["12:30", "13:30"], ["18:30", "21:00"]]
+    },
+    {
+      id: "sr-3", building: "图书馆", name: "单人学习室3", floor: "二层", kind: "单人学习室", capMin: 1, capMax: 1,
+      step: 15, maxDays: 2, minDur: 60, maxDur: 240,
+      tags: ["单人桌", "独立阅览灯", "独立电源", "WIFI开放", "安静"],
+      busyRanges: [["12:00", "14:00"], ["20:30", "22:30"]]
+    },
+    {
+      id: "sr-m3", building: "图书馆", name: "研讨室3（中小型）", floor: "三层", kind: "多人研讨间", capMin: 4, capMax: 8,
+      step: 15, maxDays: 3, minDur: 60, maxDur: 240,
+      tags: ["电视", "电源", "人体工学座椅", "WIFI开放", "喋喋不休"],
+      busyRanges: [["10:00", "12:00"], ["15:00", "17:30"]]
+    },
+    {
+      id: "sr-l1", building: "图书馆", name: "研讨室1（大型）", floor: "一层", kind: "多人研讨间", capMin: 6, capMax: 10,
+      step: 15, maxDays: 15, minDur: 60, maxDur: 480, needsForm: true,
+      tags: ["电视", "电源", "WIFI开放", "喋喋不休"],
+      busyRanges: [["14:00", "17:00"]]
+    }
+  ];
+
+  const LOST_LOCKER_DEMO = [
+    { id: "lf-1", box: "A-12 柜格", place: "四楼阅览区北 648 号", date: "2026-12-19", desc: "黑色保温杯（示例数据）" },
+    { id: "lf-2", box: "B-05 柜格", place: "四楼阅览区中2 312 号", date: "2026-12-18", desc: "透明文件袋与笔记本（示例数据）" }
+  ];
 
   const FREE_DAY_PROMPTS = [
     { badge: "✨ 今日全天无课", title: "今天没课！去吃顿好的吧 🍜", sub: "食堂二楼还是出门探店？先睡个自然醒，再喊上饭搭子出发～", tip: "今日推荐：睡饱觉 · 觅食 · 散步" },
@@ -2989,6 +3670,63 @@
     roomDateId: "16",
     roomFloor: "全部",
     roomSheetCampus: "新医科中心（杏林路校区）",
+    spaceMode: "seat", // "seat" | "seatMap" | "room" | "current" | "lost" | "records"
+    spaceDate: "today", // "today" | "tomorrow"
+    spaceStartMin: 690, // 11:30 (step 30min, min 450=07:30, max 1350=22:30)
+    spaceEndMin: 930,   // 15:30
+    spaceSeatAreaId: "area-4n",
+    spaceSeatFilter: "all", // "all" | "普通座位" | "研习座位" | "考研座位" | "安静" | "WIFI开放"
+    spaceMapZoom: 1,
+    spaceMapMode: "map", // "map" | "list"
+    spaceRoomFilter: "all", // "all" | "一层" | "二层" | "三层" | "单人学习室" | "多人研讨间"
+    spaceRoomSearch: "",
+    spaceRoomDayOffset: 0,
+    spaceRoomStartMin: 750, // 12:30 (step 15min)
+    spaceRoomEndMin: 870,   // 14:30
+    spaceRoomPeopleMin: 0,
+    spaceRoomTags: [],
+    spaceRoomApplyId: "sr-1",
+    spaceRoomApplyTheme: "",
+    spaceRoomApplyContent: "",
+    spaceRoomApplyPublic: true,
+    spaceRoomApplyFile: "",
+    spaceCurrentType: "seat", // "seat" | "room"
+    spaceCurrentSub: "active", // "active" | "fav" | "frequent"
+    spaceRecordTab: "seat", // "seat" | "room" | "rules"
+    spaceRecordRoomKind: "normal", // "normal" | "large"
+    spaceRecordKind: "history", // "history" | "violation"
+    spaceRuleTab: "seat", // "seat" | "room" | "locker"
+    spaceLostDate: "all",
+    spaceLostPlace: "all",
+    spaceSelectedSeatNo: "685",
+    spaceFavSeats: [
+      { areaId: "area-4n", areaName: "四楼阅览区北", seatNo: "685", floor: "四层" },
+      { areaId: "area-4m1", areaName: "四楼阅览区中1", seatNo: "516", floor: "四层" }
+    ],
+    spaceFavRooms: ["sr-1"],
+    spaceBookings: [
+      {
+        id: "bk-1",
+        kind: "seat",
+        areaId: "area-4n",
+        seatNo: "685",
+        title: "四楼阅览区北 · 685 号座",
+        place: "图书馆 四层",
+        dateLabel: "今天 12-19",
+        timeLabel: "14:00–18:00",
+        usedMins: 42,
+        status: "使用中",
+        hasRelay: true,
+        relayOn: true,
+        hasLight: true,
+        lightOn: true,
+        brightness: 70
+      }
+    ],
+    spaceHistory: [
+      { id: "h-1", kind: "seat", title: "四楼阅览区北 · 685 号座", time: "12-14 14:00–18:00", state: "已完成" },
+      { id: "h-2", kind: "room", size: "normal", title: "图书馆 · 单人学习室1", time: "12-12 09:00–12:00", state: "已完成" }
+    ],
     planModeFilter: "all",
     planTermFilter: "all",
     stale: false,
@@ -3331,6 +4069,25 @@
               </div>
             </button>
           </div>
+          ${(() => {
+            const activeBk = appState.spaceBookings[0];
+            const sub = activeBk
+              ? `已约 ${activeBk.title} · ${activeBk.timeLabel}`
+              : "图书馆座位 &amp; 研讨学习室 · 免校园网直连";
+            const badge = activeBk ? activeBk.status : "去预约 ›";
+            return `
+              <button class="q-tile q-tile-wide" data-flip-id="today-q-space" onclick="openSubpage('spaceReserve', this)">
+                <div class="q-tile-left">
+                  <div class="q-svg">${HOME_TILE_ICONS.space}</div>
+                  <div class="q-tile-text" style="min-width:0;">
+                    <div class="q-title">空间预约</div>
+                    <div class="q-sub" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${sub}</div>
+                  </div>
+                </div>
+                <span class="pill-badge" style="flex-shrink:0;">${badge}</span>
+              </button>
+            `;
+          })()}
         </div>
 
         <div class="today-col-side" data-flip-id="today-cal">
@@ -3558,6 +4315,13 @@
 
         <div data-flip-id="mine-actions">
           <div class="card" style="padding:4px 16px;">
+            <div class="row-item card-pressable" style="padding:12px 0;" onclick="openSubpage('spaceReserve', this)">
+              <div>
+                <strong style="font-size:14.5px;font-weight:600;display:block;">空间预约</strong>
+                <span style="font-size:11.5px;color:var(--ink-2);">图书馆座位 &amp; 研讨学习室 · 登录状态长期保持</span>
+              </div>
+              <span style="color:var(--ink-3);font-size:16px;">›</span>
+            </div>
             <div class="row-item card-pressable" style="border-bottom:none;padding:12px 0;" onclick="openSubpage('elective', this)">
               <strong style="font-size:14.5px;font-weight:600;">选课开放状态</strong>
               <span style="color:var(--ink-3);font-size:16px;">›</span>
@@ -3804,6 +4568,7 @@
   function renderSubpageContent(name) {
     const overlay = document.getElementById("sub-overlay");
     if (name === "emptyRooms") overlay.innerHTML = buildEmptyRoomsHtml();
+    else if (name === "spaceReserve") overlay.innerHTML = buildSpaceReserveHtml();
     else if (name === "plan") overlay.innerHTML = buildPlanHtml();
     else if (name === "exams") overlay.innerHTML = buildExamsHtml();
     else if (name === "countdowns") overlay.innerHTML = buildCountdownsHtml();
@@ -3984,6 +4749,1084 @@
         </div>
       `;
     }).join("");
+  }
+
+  /* ================= SPACE RESERVATION v2 (Full Official Feature Parity) ================= */
+  const SP_MIN_TIME = 450; // 07:30
+  const SP_MAX_TIME = 1350; // 22:30
+
+  function minsToHhmm(mins) {
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+  }
+
+  function formatDurationLabel(mins) {
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    if (h > 0 && m > 0) return `共 ${h}小时${m}分`;
+    if (h > 0) return `共 ${h}小时`;
+    return `共 ${m}分钟`;
+  }
+
+  function spaceRangesOverlap(s1, e1, s2, e2) {
+    return s1 < e2 && e1 > s2;
+  }
+
+  function computeFreeFromBusy(busyRanges, dayStartStr = "07:30", dayEndStr = "22:30") {
+    const dS = timeStrToMins(dayStartStr);
+    const dE = timeStrToMins(dayEndStr);
+    const sorted = (busyRanges || [])
+      .map(([s, e]) => [Math.max(dS, timeStrToMins(s)), Math.min(dE, timeStrToMins(e))])
+      .filter(([s, e]) => e > s)
+      .sort((a, b) => a[0] - b[0]);
+    const free = [];
+    let cur = dS;
+    for (const [s, e] of sorted) {
+      if (s > cur) free.push([minsToHhmm(cur), minsToHhmm(s)]);
+      if (e > cur) cur = e;
+    }
+    if (cur < dE) free.push([minsToHhmm(cur), minsToHhmm(dE)]);
+    return free;
+  }
+
+  // Dynamic seat status shift based on selected date + flexible time slider so dragging visibly updates the map!
+  function getDynamicSeatStatus(baseSeat, areaId, dateKey, startMin, endMin) {
+    if (baseSeat.status === "close") return "close";
+    const durBucket = Math.floor((startMin + endMin) / 60);
+    const dateShift = dateKey === "tomorrow" ? 1 : 0;
+    const no = Number(baseSeat.no) || 1;
+    const seed = (no * 11 + durBucket * 3 + dateShift * 5) % 29;
+    if (dateKey === "tomorrow") {
+      if (seed <= 2) return "book";
+      return "free";
+    }
+    if (baseSeat.status === "leave" && startMin <= 780) return "leave";
+    if (seed <= 4) return "book";
+    if (seed <= 7) return "use";
+    if (seed === 8) return "leave";
+    return "free";
+  }
+
+  function renderDualRangeSliderHtml(cfg) {
+    const {
+      id,
+      min = SP_MIN_TIME,
+      max = SP_MAX_TIME,
+      step = 30,
+      minGap = 60,
+      startVal,
+      endVal,
+      busyRanges = [],
+      label = "滑动选时间",
+      onChangeFn
+    } = cfg;
+    const span = Math.max(1, max - min);
+    const sPct = ((startVal - min) / span) * 100;
+    const ePct = ((endVal - min) / span) * 100;
+    const conflict = busyRanges.find(([bs, be]) => spaceRangesOverlap(startVal, endVal, timeStrToMins(bs), timeStrToMins(be)));
+
+    const busyHtml = busyRanges.map(([bs, be]) => {
+      const bS = Math.max(min, timeStrToMins(bs));
+      const bE = Math.min(max, timeStrToMins(be));
+      if (bE <= bS) return "";
+      const lp = ((bS - min) / span) * 100;
+      const wp = ((bE - bS) / span) * 100;
+      return `<div class="sp-range-busy" style="left:${lp.toFixed(2)}%;width:${wp.toFixed(2)}%;"></div>`;
+    }).join("");
+
+    const ticks = [];
+    for (let m = min; m <= max; m += 30) {
+      const pct = ((m - min) / span) * 100;
+      const isHour = m % 60 === 0;
+      const isMajor = m % 120 === 0;
+      if (isHour || m === min || m === max) {
+        ticks.push(`<i class="sp-tick-line ${isMajor ? "major" : ""}" style="left:${pct.toFixed(2)}%;"></i>`);
+      }
+      if (isMajor && m >= 480 && m <= 1320) {
+        ticks.push(`<span class="sp-tick-lbl" style="left:${pct.toFixed(2)}%;">${String(Math.floor(m / 60)).padStart(2, "0")}</span>`);
+      }
+    }
+
+    return `
+      <div class="sp-slider-card" id="sp-sl-${id}">
+        <div class="sp-slider-head">
+          <span class="sp-slider-label">${label}</span>
+          <span class="sp-slider-val" id="sp-sl-val-${id}" style="${conflict ? "color:#D97706;" : ""}">
+            ${minsToHhmm(startVal)} ~ ${minsToHhmm(endVal)}<span class="sp-slider-dur">${formatDurationLabel(endVal - startVal)}</span>
+          </span>
+        </div>
+        ${conflict ? `<div class="sp-conflict-tip" id="sp-sl-conf-${id}">⚠ 时段被占用：${conflict[0]} ~ ${conflict[1]}，请拖动避开</div>` : `<div class="sp-conflict-tip" id="sp-sl-conf-${id}" style="display:none;"></div>`}
+        <div class="sp-range-wrap" data-min="${min}" data-max="${max}" data-step="${step}" data-gap="${minGap}">
+          <div class="sp-range-track">
+            ${busyHtml}
+            <div class="sp-range-fill ${conflict ? "conflict" : ""}" id="sp-sl-fill-${id}" style="left:${sPct.toFixed(2)}%;width:${Math.max(0, ePct - sPct).toFixed(2)}%;"></div>
+            <div class="sp-range-thumb ${conflict ? "conflict" : ""}" id="sp-sl-t0-${id}" style="left:${sPct.toFixed(2)}%;" onpointerdown="startDualSliderDrag(event,'${id}','start','${onChangeFn}')"><i></i><i></i></div>
+            <div class="sp-range-thumb ${conflict ? "conflict" : ""}" id="sp-sl-t1-${id}" style="left:${ePct.toFixed(2)}%;" onpointerdown="startDualSliderDrag(event,'${id}','end','${onChangeFn}')"><i></i><i></i></div>
+          </div>
+        </div>
+        <div class="sp-range-ticks">${ticks.join("")}</div>
+      </div>
+    `;
+  }
+
+  let dualDragCtx = null;
+  function startDualSliderDrag(ev, id, which, onChangeFn) {
+    ev.preventDefault();
+    ev.stopPropagation();
+    const wrap = ev.currentTarget.closest(".sp-range-wrap");
+    const track = wrap.querySelector(".sp-range-track");
+    const rect = track.getBoundingClientRect();
+    const min = Number(wrap.dataset.min);
+    const max = Number(wrap.dataset.max);
+    const step = Number(wrap.dataset.step);
+    const gap = Number(wrap.dataset.gap);
+    dualDragCtx = { id, which, onChangeFn, rect, min, max, step, gap };
+
+    const getCur = () => {
+      if (id === "seat" || id === "seatMap") return [appState.spaceStartMin, appState.spaceEndMin];
+      if (id === "roomFilter" || id === "roomApply") return [appState.spaceRoomStartMin, appState.spaceRoomEndMin];
+      return [appState.spaceStartMin, appState.spaceEndMin];
+    };
+    const setCur = (s, e) => {
+      if (id === "seat" || id === "seatMap") { appState.spaceStartMin = s; appState.spaceEndMin = e; }
+      else if (id === "roomFilter" || id === "roomApply") { appState.spaceRoomStartMin = s; appState.spaceRoomEndMin = e; }
+    };
+
+    const onMove = (me) => {
+      if (!dualDragCtx) return;
+      const ratio = Math.max(0, Math.min(1, (me.clientX - dualDragCtx.rect.left) / Math.max(1, dualDragCtx.rect.width)));
+      let raw = min + ratio * (max - min);
+      let snapped = Math.round(raw / step) * step;
+      snapped = Math.max(min, Math.min(max, snapped));
+      let [s, e] = getCur();
+      if (which === "start") s = Math.min(snapped, e - gap);
+      else e = Math.max(snapped, s + gap);
+      s = Math.max(min, s);
+      e = Math.min(max, e);
+      setCur(s, e);
+      const span = Math.max(1, max - min);
+      const sp = ((s - min) / span) * 100;
+      const ep = ((e - min) / span) * 100;
+      const fill = document.getElementById(`sp-sl-fill-${id}`);
+      const t0 = document.getElementById(`sp-sl-t0-${id}`);
+      const t1 = document.getElementById(`sp-sl-t1-${id}`);
+      const val = document.getElementById(`sp-sl-val-${id}`);
+      if (fill) { fill.style.left = `${sp.toFixed(2)}%`; fill.style.width = `${Math.max(0, ep - sp).toFixed(2)}%`; }
+      if (t0) t0.style.left = `${sp.toFixed(2)}%`;
+      if (t1) t1.style.left = `${ep.toFixed(2)}%`;
+      if (val) val.innerHTML = `${minsToHhmm(s)} ~ ${minsToHhmm(e)}<span class="sp-slider-dur">${formatDurationLabel(e - s)}</span>`;
+    };
+
+    const onUp = () => {
+      document.removeEventListener("pointermove", onMove);
+      document.removeEventListener("pointerup", onUp);
+      const ctx = dualDragCtx;
+      dualDragCtx = null;
+      if (ctx && typeof window[ctx.onChangeFn] === "function") {
+        window[ctx.onChangeFn]();
+      }
+    };
+
+    document.addEventListener("pointermove", onMove);
+    document.addEventListener("pointerup", onUp);
+  }
+
+  function onSeatSliderCommit() { renderSubpageContent("spaceReserve"); }
+  function onRoomSliderCommit() { renderSubpageContent("spaceReserve"); }
+  function onRoomApplySliderCommit() { renderStudyRoomApplySheet(); }
+
+  function renderSpaceTimelineHtml(freeRanges, dayStartStr, dayEndStr, nowMin) {
+    const dayStart = timeStrToMins(dayStartStr);
+    const dayEnd = timeStrToMins(dayEndStr);
+    const daySpan = Math.max(1, dayEnd - dayStart);
+    const segments = freeRanges.map(([s, e]) => ({
+      startTime: s, endTime: e, startMin: timeStrToMins(s), endMin: timeStrToMins(e)
+    }));
+    const hasNow = nowMin !== null && nowMin !== undefined && nowMin >= dayStart && nowMin <= dayEnd;
+    const nowPct = hasNow ? ((nowMin - dayStart) / daySpan * 100) : null;
+    const pillsHtml = !segments.length
+      ? `<span class="ft-empty">今日暂无可预约时段</span>`
+      : segments.map(seg => {
+          const isNow = hasNow && nowMin >= seg.startMin && nowMin < seg.endMin;
+          return `<span class="ft-pill ${isNow ? "is-now" : ""}">${isNow ? '<i class="ft-dot"></i>' : ""}${seg.startTime}–${seg.endTime}</span>`;
+        }).join("");
+    const elapsedHtml = hasNow ? `<div class="ft-elapsed" style="width:${nowPct.toFixed(2)}%;"></div>` : "";
+    const barsHtml = segments.map(seg => {
+      const leftPct = (seg.startMin - dayStart) / daySpan * 100;
+      const widthPct = (seg.endMin - seg.startMin) / daySpan * 100;
+      if (hasNow && seg.startMin < nowMin && seg.endMin > nowMin) {
+        const pastW = (nowMin - seg.startMin) / daySpan * 100;
+        const futW = (seg.endMin - nowMin) / daySpan * 100;
+        return `<div class="ft-seg is-past" style="left:${leftPct.toFixed(2)}%;width:${pastW.toFixed(2)}%;border-radius:99px 0 0 99px;"></div>` +
+               `<div class="ft-seg is-now" style="left:${nowPct.toFixed(2)}%;width:${futW.toFixed(2)}%;border-radius:0 99px 99px 0;"></div>`;
+      }
+      const isPast = hasNow && seg.endMin <= nowMin;
+      const isNow = hasNow && nowMin >= seg.startMin && nowMin < seg.endMin;
+      return `<div class="ft-seg ${isPast ? "is-past" : (isNow ? "is-now" : "")}" style="left:${leftPct.toFixed(2)}%;width:${widthPct.toFixed(2)}%;"></div>`;
+    }).join("");
+    const nowDotHtml = hasNow ? `<div class="ft-now-dot" style="left:${nowPct.toFixed(2)}%;"></div>` : "";
+    const mid1Pct = ((timeStrToMins("12:00") - dayStart) / daySpan * 100).toFixed(1);
+    const mid2Pct = ((timeStrToMins("18:00") - dayStart) / daySpan * 100).toFixed(1);
+    return `
+      <div class="ft-pills">${pillsHtml}</div>
+      <div class="ft-timeline-wrap">
+        <div class="ft-track">${elapsedHtml}${barsHtml}${nowDotHtml}</div>
+        <div class="ft-axis">
+          <span>${dayStartStr}</span>
+          <span style="left:${mid1Pct}%;">12:00</span>
+          <span style="left:${mid2Pct}%;">18:00</span>
+          <span>${dayEndStr}</span>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderOfficialFloorplanHtml(area, dynSeats, fullscreen = false, zoomOverride = null) {
+    const zoom = zoomOverride ?? appState.spaceMapZoom;
+    const isNorth = area.id === "area-4n";
+    const archHtml = isNorth
+      ? `
+        <div class="sp-window-bar" style="left:36%;top:2%;width:51%;height:13px;">北侧采光窗户</div>
+        <div class="sp-window-bar" style="left:90.5%;top:10%;width:15px;height:66%;writing-mode:vertical-rl;">窗户</div>
+        <div class="sp-arch-box" style="left:6%;top:6%;width:16%;height:13%;">休闲区</div>
+        <div class="sp-arch-box" style="left:25%;top:6%;width:9%;height:13%;">休闲区</div>
+        <div class="sp-arch-lbl" style="left:45%;top:40%;">走 廊</div>
+        <div class="sp-arch-lbl" style="left:73%;top:40%;">走 廊</div>
+        <div class="sp-arch-box" style="left:27%;top:45%;width:9%;height:12%;font-size:8.5px;">安全门</div>
+        <div class="sp-arch-box" style="left:69.5%;top:47%;width:9.5%;height:11%;font-size:8.5px;">安全出口</div>
+        <div class="sp-arch-box" style="left:70%;top:61%;width:8.5%;height:8%;font-size:8px;">茶水间</div>
+        <div class="sp-arch-box" style="left:70%;top:71%;width:8.5%;height:8%;font-size:8px;">卫生间</div>
+        <div class="sp-window-bar" style="left:43%;top:86%;width:24%;height:13px;">南侧窗户</div>
+        <div class="sp-arch-lbl" style="left:10%;top:87%;">安全门</div>
+        <div class="sp-arch-lbl" style="left:78%;top:87%;">座号 641–752</div>
+      `
+      : `
+        <div class="sp-window-bar" style="left:14%;top:4%;width:72%;height:11px;">采光窗户</div>
+        <div class="sp-arch-lbl" style="left:42%;top:46%;">中 央 走 廊</div>
+        <div class="sp-arch-box" style="left:84%;top:70%;width:11%;height:16%;">安全出口</div>
+        <div class="sp-arch-lbl" style="left:12%;top:85%;">${area.name} · 示意分布（座号 ${area.seatRange[0]}–${area.seatRange[1]}）</div>
+      `;
+
+    const seatsHtml = dynSeats.map(s => {
+      const isSel = appState.spaceSelectedSeatNo === s.no;
+      const cls = isSel ? "sel" : s.dynStatus;
+      const clickable = s.dynStatus === "free";
+      return `<button class="sp-mseat ${cls}" style="left:${s.x}%;top:${s.y}%;" title="${s.no}号 · ${s.zone}" ${clickable ? `onclick="selectSpaceSeat('${s.no}')"` : "disabled"}>${s.no.slice(-2)}</button>`;
+    }).join("");
+
+    const panX = fullscreen ? 0 : (appState.spaceMapPanX || 0);
+    const panY = fullscreen ? 0 : (appState.spaceMapPanY || 0);
+    return `
+      <div class="sp-map-viewport ${fullscreen ? "fullscreen" : ""}" onpointerdown="spMapPointerDown(event, ${fullscreen ? "true" : "false"})" onwheel="spMapWheel(event)">
+        <div class="sp-map-canvas" style="transform:translate(${panX}px,${panY}px) scale(${zoom});">
+          ${archHtml}
+          ${seatsHtml}
+        </div>
+      </div>
+    `;
+  }
+
+  function buildSpaceReserveHtml() {
+    const mode = appState.spaceMode;
+    const modes = [
+      ["seat", "座位预约"],
+      ["room", "学习/研讨"],
+      ["current", "当前预约"],
+      ["lost", "物品招领"],
+      ["records", "记录/规则"]
+    ];
+    const isToday = appState.spaceDate === "today";
+    const nowMin = isToday ? timeStrToMins("11:16") : null;
+
+    if (mode === "seatMap") {
+      const area = SPACE_AREAS.find(a => a.id === appState.spaceSeatAreaId) || SPACE_AREAS[0];
+      const dynSeats = area.seats.map(s => ({
+        ...s,
+        dynStatus: getDynamicSeatStatus(s, area.id, appState.spaceDate, appState.spaceStartMin, appState.spaceEndMin)
+      }));
+      const freeSeats = dynSeats.filter(s => s.dynStatus === "free");
+      const freeCount = freeSeats.length;
+      if (freeSeats.length && !freeSeats.some(s => s.no === appState.spaceSelectedSeatNo)) {
+        appState.spaceSelectedSeatNo = freeSeats[0].no;
+      }
+      const selSeat = dynSeats.find(s => s.no === appState.spaceSelectedSeatNo);
+      const isFav = appState.spaceFavSeats.some(f => f.areaId === area.id && f.seatNo === appState.spaceSelectedSeatNo);
+      const statusCounts = {
+        free: dynSeats.filter(s => s.dynStatus === "free").length,
+        use: dynSeats.filter(s => s.dynStatus === "use").length,
+        book: dynSeats.filter(s => s.dynStatus === "book").length,
+        leave: dynSeats.filter(s => s.dynStatus === "leave").length,
+        close: dynSeats.filter(s => s.dynStatus === "close").length
+      };
+
+      const bodyHtml = appState.spaceMapMode === "map"
+        ? `
+          <div class="sp-map-card">
+            <div class="sp-map-toolbar">
+              <span style="font-size:11.5px;font-weight:700;color:var(--ink);">座位分布地图 · 空闲 ${freeCount} 座</span>
+              <div class="sp-zoom-btns">
+                <button class="sp-zoom-btn" onclick="adjustSpaceMapZoom(-0.2)">−</button>
+                <button class="sp-zoom-btn" onclick="resetSpaceMapZoom()">${Math.round(appState.spaceMapZoom * 100)}%</button>
+                <button class="sp-zoom-btn" onclick="adjustSpaceMapZoom(0.2)">+</button>
+                <button class="sp-zoom-btn" onclick="openSpaceMapFullscreen()">全屏</button>
+              </div>
+            </div>
+            ${renderOfficialFloorplanHtml(area, dynSeats, false)}
+            <div class="sp-legend">
+              <span class="sp-legend-item"><i class="sp-legend-dot" style="background:#22C55E;"></i>可用 ${statusCounts.free}</span>
+              <span class="sp-legend-item"><i class="sp-legend-dot" style="background:#3B82F6;"></i>预约 ${statusCounts.book}</span>
+              <span class="sp-legend-item"><i class="sp-legend-dot" style="background:#94A3B8;"></i>已用 ${statusCounts.use}</span>
+              <span class="sp-legend-item"><i class="sp-legend-dot" style="background:#F59E0B;"></i>暂离 ${statusCounts.leave}</span>
+              <span class="sp-legend-item"><i class="sp-legend-dot" style="background:#EF4444;"></i>停用 ${statusCounts.close}</span>
+            </div>
+          </div>
+        `
+        : `
+          <div class="card" style="margin-top:0;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+              <strong style="font-size:13.5px;">可用座位列表（共 ${freeCount} 座）</strong>
+              <span style="font-size:11px;color:var(--ink-3);">点选座号直接预约</span>
+            </div>
+            <div class="sp-seat-grid">
+              ${freeSeats.map(s => `
+                <button class="sp-seat-btn free-tint ${appState.spaceSelectedSeatNo === s.no ? "sel" : ""}" onclick="selectSpaceSeat('${s.no}')">${s.no}</button>
+              `).join("")}
+            </div>
+          </div>
+        `;
+
+      return `
+        <div class="back-bar" style="justify-content:space-between;">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <button class="back-btn" onclick="setSpaceMode('seat')">‹ 区域</button>
+            <strong style="font-size:15px;">${area.name}</strong>
+          </div>
+          <button class="select-pill" style="padding:5px 10px;font-size:11.5px;" onclick="openSpaceAreaSwitchSheet()">切换区域 ▾</button>
+        </div>
+        <div class="mfb-card" style="margin-bottom:10px;">
+          <div class="sp-time-row">
+            <div class="sp-date-pills">
+              <button class="sp-mini-pill ${isToday ? "active" : ""}" onclick="setSpaceDate('today')">12-19 今天</button>
+              <button class="sp-mini-pill ${!isToday ? "active" : ""}" onclick="setSpaceDate('tomorrow')">12-20 明天</button>
+            </div>
+            <div class="sp-date-pills" style="background:var(--surface-2);padding:2px;border-radius:9px;">
+              <button class="sp-mini-pill ${appState.spaceMapMode === "map" ? "active" : ""}" style="padding:4px 8px;" onclick="setSpaceMapMode('map')">地图模式</button>
+              <button class="sp-mini-pill ${appState.spaceMapMode === "list" ? "active" : ""}" style="padding:4px 8px;" onclick="setSpaceMapMode('list')">列表模式</button>
+            </div>
+          </div>
+          ${renderDualRangeSliderHtml({
+            id: "seatMap", min: SP_MIN_TIME, max: SP_MAX_TIME, step: 30, minGap: 60,
+            startVal: appState.spaceStartMin, endVal: appState.spaceEndMin,
+            label: "预约时段", onChangeFn: "onSeatSliderCommit"
+          })}
+        </div>
+        ${bodyHtml}
+        <div class="sp-sticky-bar">
+          <div style="min-width:0;">
+            <div style="display:flex;align-items:center;gap:6px;">
+              <strong style="font-size:14.5px;">已选 ${selSeat ? selSeat.no + " 号" : "未选"}</strong>
+              ${selSeat ? `<button class="f-chip ${isFav ? "active" : ""}" style="padding:2px 8px;font-size:10.5px;" onclick="toggleFavSpaceSeat('${area.id}','${selSeat.no}')">${isFav ? "★ 已收藏" : "☆ 收藏"}</button>` : ""}
+            </div>
+            <div style="font-size:10.5px;color:var(--ink-2);margin-top:2px;">${selSeat ? `${selSeat.zone} · ${minsToHhmm(appState.spaceStartMin)}–${minsToHhmm(appState.spaceEndMin)}` : "请在地图或列表中选择可用座位"}</div>
+          </div>
+          <button class="sp-btn-primary" style="flex:0 0 auto;padding:9px 16px;" ${selSeat ? "" : "disabled"} onclick="confirmBookSeat('${area.id}')">立即预约</button>
+        </div>
+      `;
+    }
+
+    let filterRowsHtml = "";
+    if (mode === "seat") {
+      filterRowsHtml = `
+        <div class="sp-time-row">
+          <div class="sp-date-pills">
+            <button class="sp-mini-pill ${isToday ? "active" : ""}" onclick="setSpaceDate('today')">12-19 今天</button>
+            <button class="sp-mini-pill ${!isToday ? "active" : ""}" onclick="setSpaceDate('tomorrow')">12-20 明天</button>
+          </div>
+          <span style="font-size:11px;color:var(--ink-3);font-weight:600;">图书馆 · 四层</span>
+        </div>
+        ${renderDualRangeSliderHtml({
+          id: "seat", min: SP_MIN_TIME, max: SP_MAX_TIME, step: 30, minGap: 60,
+          startVal: appState.spaceStartMin, endVal: appState.spaceEndMin,
+          label: "灵活时段", onChangeFn: "onSeatSliderCommit"
+        })}
+        <div class="mfb-floor-track">
+          ${[["all","全部"],["普通座位","普通座"],["研习座位","研习座"],["考研座位","考研座"],["安静","安静"]].map(([k, lbl]) => `
+            <button class="mfb-fl ${appState.spaceSeatFilter === k ? "active" : ""}" onclick="setSpaceSeatFilter('${k}')">${lbl}</button>
+          `).join("")}
+        </div>
+      `;
+    } else if (mode === "room") {
+      filterRowsHtml = `
+        <div class="sp-search-row">
+          <input class="sp-search-input" placeholder="搜索学习室/研讨室名称…" value="${appState.spaceRoomSearch}" oninput="setSpaceRoomSearch(this.value)" />
+          <button class="f-chip" style="padding:5px 10px;font-size:11.5px;" onclick="openSpaceRoomFilterSheet()">筛选 ${appState.spaceRoomTags.length || appState.spaceRoomPeopleMin ? "●" : "▾"}</button>
+        </div>
+        ${renderDualRangeSliderHtml({
+          id: "roomFilter", min: SP_MIN_TIME, max: SP_MAX_TIME, step: 15, minGap: 60,
+          startVal: appState.spaceRoomStartMin, endVal: appState.spaceRoomEndMin,
+          label: "筛选空闲时段", onChangeFn: "onRoomSliderCommit"
+        })}
+        <div class="mfb-floor-track">
+          ${[["all","全部"],["单人学习室","单人室"],["多人研讨间","研讨间"],["一层","1F"],["二层","2F"],["三层","3F"]].map(([k, lbl]) => `
+            <button class="mfb-fl ${appState.spaceRoomFilter === k ? "active" : ""}" onclick="setSpaceRoomFilter('${k}')">${lbl}</button>
+          `).join("")}
+        </div>
+      `;
+    } else if (mode === "current") {
+      filterRowsHtml = `
+        <div class="sp-time-row">
+          <div class="sp-date-pills">
+            <button class="sp-mini-pill ${appState.spaceCurrentType === "seat" ? "active" : ""}" onclick="setSpaceCurrentType('seat')">座位</button>
+            <button class="sp-mini-pill ${appState.spaceCurrentType === "room" ? "active" : ""}" onclick="setSpaceCurrentType('room')">空间（学习/研讨）</button>
+          </div>
+        </div>
+        <div class="mfb-floor-track">
+          ${[["active","当前预约"],["fav","收藏"],["frequent","常用"]].map(([k, lbl]) => `
+            <button class="mfb-fl ${appState.spaceCurrentSub === k ? "active" : ""}" onclick="setSpaceCurrentSub('${k}')">${lbl}</button>
+          `).join("")}
+        </div>
+      `;
+    } else if (mode === "lost") {
+      filterRowsHtml = `
+        <div class="mfb-floor-track">
+          ${[["all","全部日期"],["2026-12-19","今天"],["2026-12-18","昨天"]].map(([k, lbl]) => `
+            <button class="mfb-fl ${appState.spaceLostDate === k ? "active" : ""}" onclick="setSpaceLostDate('${k}')">${lbl}</button>
+          `).join("")}
+        </div>
+      `;
+    } else {
+      filterRowsHtml = `
+        <div class="mfb-floor-track">
+          ${[["seat","座位记录"],["room","研讨室记录"],["rules","预约规则"]].map(([k, lbl]) => `
+            <button class="mfb-fl ${appState.spaceRecordTab === k ? "active" : ""}" onclick="setSpaceRecordTab('${k}')">${lbl}</button>
+          `).join("")}
+        </div>
+      `;
+    }
+
+    let bodyHtml = "";
+    if (mode === "seat") {
+      const areas = SPACE_AREAS.filter(a => {
+        if (appState.spaceSeatFilter === "all") return true;
+        return a.type === appState.spaceSeatFilter || a.tags.includes(appState.spaceSeatFilter);
+      });
+      bodyHtml = `
+        <div class="rooms-summary-bar">
+          <span>共 ${areas.length} 个区域 · 拖动上方滑块实时重算空位</span>
+          <span style="color:var(--accent);font-weight:650;">${minsToHhmm(appState.spaceStartMin)}–${minsToHhmm(appState.spaceEndMin)}</span>
+        </div>
+        <div class="sub-grid-2">
+          ${areas.map(a => {
+            const dyn = a.seats.map(s => getDynamicSeatStatus(s, a.id, appState.spaceDate, appState.spaceStartMin, appState.spaceEndMin));
+            const freeRatio = dyn.filter(st => st === "free").length / Math.max(1, dyn.length);
+            const freeEst = Math.round(a.total * freeRatio);
+            const freePct = Math.round(freeRatio * 100);
+            return `
+              <div class="card" style="margin-top:0;">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+                  <div>
+                    <strong style="font-size:15px;">${a.building} · ${a.name}</strong>
+                    <div style="font-size:11.5px;color:var(--ink-2);margin-top:2px;">${a.floor} · ${a.type} · 座号 ${a.seatRange[0]}–${a.seatRange[1]}</div>
+                  </div>
+                  <span class="pill-badge">空闲 ${freeEst} / ${a.total}</span>
+                </div>
+                <div class="sp-tag-row">
+                  ${a.tags.map(t => `<span class="sp-tag">${t}</span>`).join("")}
+                </div>
+                <div class="ft-track" style="margin-top:8px;">
+                  <div class="ft-seg is-now" style="left:0;width:${freePct}%;"></div>
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-top:9px;">
+                  <span style="font-size:11px;color:var(--ink-3);">空闲率 ${freePct}% · 支持地图选座</span>
+                  <button class="f-chip active" style="padding:5px 12px;font-size:11.5px;" onclick="openSpaceSeatMap('${a.id}')">地图选座 ›</button>
+                </div>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      `;
+    } else if (mode === "room") {
+      const q = (appState.spaceRoomSearch || "").trim();
+      const rooms = STUDY_SPACE_ROOMS.filter(r => {
+        if (q && !r.name.includes(q) && !r.kind.includes(q)) return false;
+        if (appState.spaceRoomFilter !== "all" && r.kind !== appState.spaceRoomFilter && r.floor !== appState.spaceRoomFilter) return false;
+        if (appState.spaceRoomPeopleMin > 0 && r.capMax < appState.spaceRoomPeopleMin) return false;
+        if (appState.spaceRoomTags.length && !appState.spaceRoomTags.every(t => r.tags.includes(t))) return false;
+        return true;
+      });
+      bodyHtml = `
+        <div class="rooms-summary-bar">
+          <span>可申请空间 ${rooms.length} 间（支持15分钟滑块精调）</span>
+          ${isToday ? `<span class="rooms-now-badge"><i class="ft-now-legend-dot"></i>当前 11:16</span>` : `<span>明天 12-20</span>`}
+        </div>
+        <div class="sub-grid-2">
+          ${rooms.map(r => {
+            const busy = isToday ? r.busyRanges : (r.needsForm ? [] : [["14:00", "16:00"]]);
+            const freeRanges = computeFreeFromBusy(busy, "07:30", "22:30");
+            const conflict = busy.some(([bs, be]) => spaceRangesOverlap(appState.spaceRoomStartMin, appState.spaceRoomEndMin, timeStrToMins(bs), timeStrToMins(be)));
+            return `
+              <div class="card" style="margin-top:0;">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+                  <div>
+                    <strong style="font-size:15px;">${r.building} · ${r.name}</strong>
+                    <div style="font-size:11.5px;color:var(--ink-2);margin-top:2px;">${r.floor} · ${r.kind} · 可容 ${r.capMin === r.capMax ? r.capMax : `${r.capMin}–${r.capMax}`} 人 · 可约 ${r.maxDays} 天内</div>
+                  </div>
+                  <span class="sp-tag ${conflict ? "warn" : ""}">${conflict ? "所选冲突" : "所选空闲"}</span>
+                </div>
+                <div class="sp-tag-row">
+                  ${r.tags.map(t => `<span class="sp-tag">${t}</span>`).join("")}
+                  ${r.needsForm ? `<span class="sp-tag warn">需上传申请表</span>` : ""}
+                </div>
+                ${renderSpaceTimelineHtml(freeRanges, "07:30", "22:30", nowMin)}
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;">
+                  <span style="font-size:10.5px;color:var(--ink-3);">步长 15 分钟 · 最长 ${r.maxDur / 60} 小时</span>
+                  <button class="f-chip active" style="padding:5px 12px;font-size:11.5px;" onclick="openStudyRoomApplySheet('${r.id}')">申请预约 ›</button>
+                </div>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      `;
+    } else if (mode === "current") {
+      const tp = appState.spaceCurrentType;
+      if (appState.spaceCurrentSub === "active") {
+        const list = appState.spaceBookings.filter(b => b.kind === tp);
+        bodyHtml = list.length
+          ? `<div class="sub-grid-2">${list.map(bk => `
+              <div class="card" style="margin-top:0;">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+                  <div>
+                    <strong style="font-size:15px;">${bk.title}</strong>
+                    <div style="font-size:11.5px;color:var(--ink-2);margin-top:2px;">${bk.place} · ${bk.dateLabel} ${bk.timeLabel}</div>
+                    <div style="display:flex;align-items:center;gap:10px;margin-top:4px;font-size:11px;color:var(--ink-3);">
+                      ${bk.status === "使用中" ? `<span>已使用 ${bk.usedMins || 0} 分钟</span>` : ""}
+                      ${bk.kind === "seat" && bk.areaId ? `<button class="sp-loc-link" onclick="viewBookingSeatLocation('${bk.areaId}','${bk.seatNo || ""}')">查看位置 ›</button>` : ""}
+                    </div>
+                  </div>
+                  <span class="pill-badge">${bk.status}</span>
+                </div>
+                ${(bk.hasRelay || bk.hasLight) ? `
+                  <div class="sp-iot-box">
+                    <div class="sp-iot-row">
+                      ${bk.hasRelay ? `
+                        <div class="sp-iot-pair">
+                          <span>电源</span>
+                          <button class="sp-toggle ${bk.relayOn ? "on" : ""}" aria-label="电源开关" onclick="toggleBookingRelay('${bk.id}')"><i></i></button>
+                          <span style="font-size:11px;color:${bk.relayOn ? "var(--accent)" : "var(--ink-3)"};">${bk.relayOn ? "已通电" : "已断电"}</span>
+                        </div>
+                      ` : ""}
+                      ${bk.hasLight ? `
+                        <div class="sp-iot-pair">
+                          <span>阅览灯</span>
+                          <button class="sp-toggle ${bk.lightOn ? "on" : ""}" aria-label="阅览灯开关" onclick="toggleBookingLight('${bk.id}')"><i></i></button>
+                        </div>
+                      ` : ""}
+                    </div>
+                    ${bk.hasLight && bk.lightOn ? `
+                      <div class="sp-bright-row">
+                        <span>亮度</span>
+                        <input class="sp-bright-slider" type="range" min="0" max="100" step="5" value="${bk.brightness}" oninput="previewBookingBrightness('${bk.id}', this.value)" onchange="commitBookingBrightness('${bk.id}', this.value)" />
+                        <strong id="sp-br-val-${bk.id}" style="min-width:34px;text-align:right;font-variant-numeric:tabular-nums;color:var(--ink);">${bk.brightness}%</strong>
+                      </div>
+                    ` : ""}
+                  </div>
+                ` : ""}
+                <div class="sp-action-row">
+                  ${bk.status === "待签到"
+                    ? `<button class="sp-btn-primary" onclick="spaceBookingAction('${bk.id}','checkin')">门禁/扫码签到</button>`
+                    : bk.status === "使用中"
+                      ? `<button class="sp-btn-soft" onclick="spaceBookingAction('${bk.id}','leave')">临时离开</button>`
+                      : `<button class="sp-btn-primary" onclick="spaceBookingAction('${bk.id}','back')">回座续用</button>`}
+                  <button class="sp-btn-soft" onclick="spaceBookingAction('${bk.id}','cancel')">完全离开/取消</button>
+                </div>
+              </div>
+            `).join("")}</div>`
+          : `<div class="card" style="text-align:center;color:var(--ink-3);font-size:12.5px;padding:22px;">当前没有生效中的${tp === "seat" ? "座位" : "空间"}预约</div>`;
+      } else if (appState.spaceCurrentSub === "fav") {
+        if (tp === "seat") {
+          bodyHtml = appState.spaceFavSeats.length
+            ? `<div class="sub-grid-2">${appState.spaceFavSeats.map(f => `
+                <div class="card" style="margin-top:0;display:flex;justify-content:space-between;align-items:center;">
+                  <div>
+                    <strong style="font-size:14.5px;">${f.areaName} · ${f.seatNo} 号座</strong>
+                    <div style="font-size:11.5px;color:var(--ink-2);margin-top:2px;">图书馆 ${f.floor} · 收藏座位</div>
+                  </div>
+                  <button class="f-chip active" style="padding:5px 11px;font-size:11.5px;" onclick="quickBookFavSeat('${f.areaId}','${f.seatNo}')">地图查看 ›</button>
+                </div>
+              `).join("")}</div>`
+            : `<div class="card" style="text-align:center;color:var(--ink-3);font-size:12.5px;padding:22px;">无收藏的座位</div>`;
+        } else {
+          const favRooms = STUDY_SPACE_ROOMS.filter(r => appState.spaceFavRooms.includes(r.id));
+          bodyHtml = favRooms.length
+            ? `<div class="sub-grid-2">${favRooms.map(r => `
+                <div class="card" style="margin-top:0;display:flex;justify-content:space-between;align-items:center;">
+                  <div>
+                    <strong style="font-size:14.5px;">${r.building} · ${r.name}</strong>
+                    <div style="font-size:11.5px;color:var(--ink-2);margin-top:2px;">${r.floor} · ${r.kind}</div>
+                  </div>
+                  <button class="f-chip active" style="padding:5px 11px;font-size:11.5px;" onclick="openStudyRoomApplySheet('${r.id}')">申请 ›</button>
+                </div>
+              `).join("")}</div>`
+            : `<div class="card" style="text-align:center;color:var(--ink-3);font-size:12.5px;padding:22px;">无收藏的空间</div>`;
+        }
+      } else {
+        bodyHtml = tp === "seat"
+          ? `<div class="card" style="margin-top:0;display:flex;justify-content:space-between;align-items:center;">
+              <div>
+                <strong style="font-size:14.5px;">图书馆 · 四楼阅览区北</strong>
+                <div style="font-size:11.5px;color:var(--ink-2);margin-top:2px;">常坐 685 号 · 常用预约</div>
+              </div>
+              <button class="f-chip active" style="padding:5px 11px;font-size:11.5px;" onclick="openSpaceSeatMap('area-4n')">再约 ›</button>
+            </div>`
+          : `<div class="card" style="margin-top:0;display:flex;justify-content:space-between;align-items:center;">
+              <div>
+                <strong style="font-size:14.5px;">图书馆 · 单人学习室1</strong>
+                <div style="font-size:11.5px;color:var(--ink-2);margin-top:2px;">二层 · 独立电源 · 常用空间</div>
+              </div>
+              <button class="f-chip active" style="padding:5px 11px;font-size:11.5px;" onclick="openStudyRoomApplySheet('sr-1')">再约 ›</button>
+            </div>`;
+      }
+    } else if (mode === "lost") {
+      const items = LOST_LOCKER_DEMO.filter(it => appState.spaceLostDate === "all" || it.date === appState.spaceLostDate);
+      bodyHtml = `
+        <div class="card" style="margin-top:0;">
+          <strong style="font-size:13.5px;">物品招领柜取物指引</strong>
+          <div class="sp-rule-p">1. 根据拾获座位号与日期找到对应箱格；2. 现场微信扫箱格二维码开门取物并关门；3. 因占座收取的物品取出后记违规 1 次，累计 2 次及以上暂停入馆一周。</div>
+        </div>
+        ${items.length
+          ? `<div class="sub-grid-2">${items.map(it => `
+              <div class="card" style="margin-top:0;">
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                  <strong style="font-size:14.5px;">${it.box}</strong>
+                  <span class="sp-tag">${it.date}</span>
+                </div>
+                <div style="font-size:12px;color:var(--ink-2);margin-top:4px;">${it.desc}</div>
+                <div style="font-size:11px;color:var(--ink-3);margin-top:2px;">原位置：${it.place}</div>
+              </div>
+            `).join("")}</div>`
+          : `<div class="card" style="text-align:center;color:var(--ink-3);font-size:12.5px;padding:22px;">暂无对应日期的招领物品</div>`}
+      `;
+    } else {
+      if (appState.spaceRecordTab === "seat") {
+        const list = appState.spaceHistory.filter(h => h.kind === "seat");
+        bodyHtml = `
+          <div class="mfb-floor-track" style="border-radius:12px;margin-bottom:10px;">
+            <button class="mfb-fl ${appState.spaceRecordKind === "history" ? "active" : ""}" onclick="setSpaceRecordKind('history')">预约记录</button>
+            <button class="mfb-fl ${appState.spaceRecordKind === "violation" ? "active" : ""}" onclick="setSpaceRecordKind('violation')">违约记录</button>
+          </div>
+          ${appState.spaceRecordKind === "history"
+            ? list.map(h => `<div class="card" style="margin-top:0;display:flex;justify-content:space-between;align-items:center;"><div><strong style="font-size:14px;">${h.title}</strong><div style="font-size:11.5px;color:var(--ink-2);margin-top:2px;">${h.time}</div></div><span class="sp-tag">${h.state}</span></div>`).join("") || `<div class="card" style="text-align:center;color:var(--ink-3);padding:20px;">暂无数据</div>`
+            : `<div class="card" style="margin-top:0;text-align:center;padding:22px;"><strong style="font-size:14.5px;">暂无座位违约记录</strong><div style="font-size:11.5px;color:var(--ink-2);margin-top:4px;">未签到累计满 3 次将暂停线上预约权限 7 天</div></div>`}
+        `;
+      } else if (appState.spaceRecordTab === "room") {
+        const list = appState.spaceHistory.filter(h => h.kind === "room" && h.size === appState.spaceRecordRoomKind);
+        bodyHtml = `
+          <div class="mfb-card" style="margin-bottom:10px;">
+            <div class="sp-time-row">
+              <div class="sp-date-pills">
+                <button class="sp-mini-pill ${appState.spaceRecordRoomKind === "normal" ? "active" : ""}" onclick="setSpaceRecordRoomKind('normal')">普通空间</button>
+                <button class="sp-mini-pill ${appState.spaceRecordRoomKind === "large" ? "active" : ""}" onclick="setSpaceRecordRoomKind('large')">大型空间</button>
+              </div>
+            </div>
+            <div class="mfb-floor-track">
+              <button class="mfb-fl ${appState.spaceRecordKind === "history" ? "active" : ""}" onclick="setSpaceRecordKind('history')">预约记录</button>
+              <button class="mfb-fl ${appState.spaceRecordKind === "violation" ? "active" : ""}" onclick="setSpaceRecordKind('violation')">违约记录</button>
+            </div>
+          </div>
+          ${appState.spaceRecordKind === "history"
+            ? list.map(h => `<div class="card" style="margin-top:0;display:flex;justify-content:space-between;align-items:center;"><div><strong style="font-size:14px;">${h.title}</strong><div style="font-size:11.5px;color:var(--ink-2);margin-top:2px;">${h.time}</div></div><span class="sp-tag">${h.state}</span></div>`).join("") || `<div class="card" style="text-align:center;color:var(--ink-3);padding:20px;">暂无数据</div>`
+            : `<div class="card" style="margin-top:0;text-align:center;padding:22px;"><strong style="font-size:14.5px;">暂无违约记录</strong><div style="font-size:11.5px;color:var(--ink-2);margin-top:4px;">研讨室开始 30 分钟后不足 4 人签到记违约 1 次</div></div>`}
+        `;
+      } else {
+        const rt = appState.spaceRuleTab;
+        const ruleHtml = rt === "seat"
+          ? `
+            <div class="sp-rule-h">杏林路校区图书馆四层阅览座位规则</div>
+            <div class="sp-rule-p">• <strong>预约时段</strong>：07:30–22:30，可约当日及次日座位（步长 30 分钟，最短 1 小时）。</div>
+            <div class="sp-rule-p">• <strong>门禁联动签到</strong>：<span class="sp-rule-em">入馆即签到，出馆即离开</span>，须在开始后 <span class="sp-rule-em">30 分钟内</span>入馆。</div>
+            <div class="sp-rule-p">• <strong>违约处理</strong>：未签到累计满 3 次，暂停线上预约权限 7 天。</div>
+            <div class="sp-rule-p">• <strong>主动释放</strong>：确定离馆请扫墨水屏二维码点击「完全离开」。</div>
+            <div class="sp-rule-p">• <strong>临时离开</strong>：<span class="sp-rule-em">午餐（11:30–13:00）与晚餐（17:00–18:00）保留 90 分钟</span>，其他时段保留 30 分钟。</div>
+          `
+          : rt === "room"
+            ? `
+              <div class="sp-rule-h">二层单人学习室</div>
+              <div class="sp-rule-p">• 07:30–22:30，可约当日及次日；开始后 30 分钟内在门口一体机刷卡/刷码/刷脸签到；午/晚餐暂离保留 90 分钟，其余 30 分钟。</div>
+              <div class="sp-rule-h">中小型研讨室（研讨室 3–16）</div>
+              <div class="sp-rule-p">• 可约 3 日内，时长 1–4 小时，每人每日限 1 次；开始前 30 分钟可取消；<span class="sp-rule-em">签到不少于 4 人</span>。</div>
+              <div class="sp-rule-h">大型研讨室（研讨室 1–2）</div>
+              <div class="sp-rule-p">• 可约 15 日内，时长 1–8 小时；须下载填写《大型研讨室使用申请表》并上传图片或 PDF，管理员 3 个工作日内审核（0551-65161205）。</div>
+            `
+            : `
+              <div class="sp-rule-h">物品招领柜使用提醒</div>
+              <div class="sp-rule-p">• 存放违规遗留或占座收取的个人物品，按座位号与日期在柜格取物。</div>
+              <div class="sp-rule-p">• 微信扫描物品所在箱格二维码开门取物，取完关门。</div>
+              <div class="sp-rule-p">• <span class="sp-rule-em">累计违规 2 次及以上</span>，每发现一次暂停入馆一周（可参与志愿劳动恢复）。</div>
+            `;
+        bodyHtml = `
+          <div class="mfb-floor-track" style="border-radius:12px;margin-bottom:10px;">
+            <button class="mfb-fl ${rt === "seat" ? "active" : ""}" onclick="setSpaceRuleTab('seat')">座位预约</button>
+            <button class="mfb-fl ${rt === "room" ? "active" : ""}" onclick="setSpaceRuleTab('room')">研讨室预约</button>
+            <button class="mfb-fl ${rt === "locker" ? "active" : ""}" onclick="setSpaceRuleTab('locker')">物品招领柜</button>
+          </div>
+          <div class="card" style="margin-top:0;">${ruleHtml}</div>
+        `;
+      }
+    }
+
+    return `
+      <div class="back-bar" style="justify-content:flex-start;gap:10px;">
+        <button class="back-btn" onclick="closeSubpage()">‹ 返回</button>
+        <strong style="font-size:15.5px;">空间预约</strong>
+      </div>
+      <div class="mfb-card" style="margin-bottom:10px;">
+        <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:2px;padding:6px 5px;border-bottom:1px solid var(--line);">
+          ${modes.map(([k, lbl]) => `
+            <button class="sp-mini-pill ${mode === k ? "active" : ""}" style="padding:6px 0;font-size:10.5px;" onclick="setSpaceMode('${k}')">${lbl}</button>
+          `).join("")}
+        </div>
+        ${filterRowsHtml}
+      </div>
+      ${bodyHtml}
+    `;
+  }
+
+  function setSpaceMode(m) { appState.spaceMode = m; renderSubpageContent("spaceReserve"); }
+  function setSpaceDate(d) { appState.spaceDate = d; renderSubpageContent("spaceReserve"); }
+  function setSpaceSeatFilter(f) { appState.spaceSeatFilter = f; renderSubpageContent("spaceReserve"); }
+  function setSpaceRoomFilter(f) { appState.spaceRoomFilter = f; renderSubpageContent("spaceReserve"); }
+  function setSpaceRoomSearch(v) {
+    appState.spaceRoomSearch = v;
+    renderSubpageContent("spaceReserve");
+    const inp = document.querySelector("#sub-overlay .sp-search-input");
+    if (inp) { inp.focus(); inp.setSelectionRange(v.length, v.length); }
+  }
+  function setSpaceMapMode(m) { appState.spaceMapMode = m; renderSubpageContent("spaceReserve"); }
+  function setSpaceCurrentType(t) { appState.spaceCurrentType = t; renderSubpageContent("spaceReserve"); }
+  function setSpaceCurrentSub(s) { appState.spaceCurrentSub = s; renderSubpageContent("spaceReserve"); }
+  function setSpaceLostDate(d) { appState.spaceLostDate = d; renderSubpageContent("spaceReserve"); }
+  function setSpaceRecordTab(t) { appState.spaceRecordTab = t; appState.spaceRecordKind = "history"; renderSubpageContent("spaceReserve"); }
+  function setSpaceRecordKind(k) { appState.spaceRecordKind = k; renderSubpageContent("spaceReserve"); }
+  function setSpaceRecordRoomKind(k) { appState.spaceRecordRoomKind = k; renderSubpageContent("spaceReserve"); }
+  function setSpaceRuleTab(t) { appState.spaceRuleTab = t; renderSubpageContent("spaceReserve"); }
+
+  const _spMapPtrs = new Map();
+  let _spPinchDist = null;
+  let _spPinchZoom = 0.62;
+  let _spDragStart = null;
+  function spMapPointerDown(e, isFs) {
+    if (e.target.closest(".sp-mseat")) return;
+    const vp = e.currentTarget;
+    vp.setPointerCapture(e.pointerId);
+    _spMapPtrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (_spMapPtrs.size === 1) {
+      _spDragStart = { x: e.clientX, y: e.clientY, px: appState.spaceMapPanX || 0, py: appState.spaceMapPanY || 0 };
+    } else if (_spMapPtrs.size === 2) {
+      const pts = [..._spMapPtrs.values()];
+      _spPinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      _spPinchZoom = appState.spaceMapZoom;
+    }
+    const move = (ev) => {
+      if (!_spMapPtrs.has(ev.pointerId)) return;
+      _spMapPtrs.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      const canvas = vp.querySelector(".sp-map-canvas");
+      if (_spMapPtrs.size === 2 && _spPinchDist) {
+        const pts = [..._spMapPtrs.values()];
+        const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+        appState.spaceMapZoom = Math.max(0.55, Math.min(2.6, Number((_spPinchZoom * dist / _spPinchDist).toFixed(2))));
+        if (canvas) canvas.style.transform = `translate(${appState.spaceMapPanX || 0}px,${appState.spaceMapPanY || 0}px) scale(${appState.spaceMapZoom})`;
+      } else if (_spMapPtrs.size === 1 && _spDragStart && !isFs) {
+        appState.spaceMapPanX = Math.max(-360, Math.min(180, Math.round(_spDragStart.px + ev.clientX - _spDragStart.x)));
+        appState.spaceMapPanY = Math.max(-260, Math.min(140, Math.round(_spDragStart.py + ev.clientY - _spDragStart.y)));
+        if (canvas) canvas.style.transform = `translate(${appState.spaceMapPanX}px,${appState.spaceMapPanY}px) scale(${appState.spaceMapZoom})`;
+      }
+    };
+    const up = (ev) => {
+      _spMapPtrs.delete(ev.pointerId);
+      if (_spMapPtrs.size < 2) _spPinchDist = null;
+      if (_spMapPtrs.size === 0) {
+        _spDragStart = null;
+        vp.removeEventListener("pointermove", move);
+        vp.removeEventListener("pointerup", up);
+        vp.removeEventListener("pointercancel", up);
+      }
+    };
+    vp.addEventListener("pointermove", move);
+    vp.addEventListener("pointerup", up);
+    vp.addEventListener("pointercancel", up);
+  }
+  function spMapWheel(e) {
+    e.preventDefault();
+    adjustSpaceMapZoom(e.deltaY < 0 ? 0.12 : -0.12);
+  }
+  function openSpaceSeatMap(areaId) {
+    appState.spaceSeatAreaId = areaId;
+    appState.spaceMapZoom = 0.62;
+    appState.spaceMapPanX = 0;
+    appState.spaceMapPanY = 0;
+    appState.spaceMode = "seatMap";
+    renderSubpageContent("spaceReserve");
+  }
+
+  function adjustSpaceMapZoom(delta) {
+    appState.spaceMapZoom = Math.max(0.55, Math.min(2.6, Number((appState.spaceMapZoom + delta).toFixed(2))));
+    renderSubpageContent("spaceReserve");
+  }
+  function resetSpaceMapZoom() {
+    appState.spaceMapZoom = 0.62;
+    appState.spaceMapPanX = 0;
+    appState.spaceMapPanY = 0;
+    renderSubpageContent("spaceReserve");
+  }
+
+  function openSpaceAreaSwitchSheet() {
+    document.getElementById("glass-sheet").innerHTML = `
+      <div class="sheet-handle"></div>
+      <span class="pill-badge">图书馆 · 四层</span>
+      <div style="font-size:17.5px;font-weight:750;margin-top:8px;">切换阅览区域</div>
+      <div style="display:flex;flex-direction:column;gap:7px;margin-top:12px;">
+        ${SPACE_AREAS.map(a => `
+          <button class="mf-opt-btn ${appState.spaceSeatAreaId === a.id ? "active" : ""}" onclick="closeSheet();openSpaceSeatMap('${a.id}')">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span>${a.name}（${a.type}）</span>
+              <span style="font-size:11px;opacity:0.78;">${a.seatRange[0]}–${a.seatRange[1]}</span>
+            </div>
+          </button>
+        `).join("")}
+      </div>
+      <button class="primary-btn" style="margin-top:14px;" onclick="closeSheet()">收起</button>
+    `;
+    document.getElementById("sheet-mask").classList.add("open");
+  }
+
+  function openSpaceMapFullscreen() {
+    const area = SPACE_AREAS.find(a => a.id === appState.spaceSeatAreaId) || SPACE_AREAS[0];
+    const dynSeats = area.seats.map(s => ({
+      ...s,
+      dynStatus: getDynamicSeatStatus(s, area.id, appState.spaceDate, appState.spaceStartMin, appState.spaceEndMin)
+    }));
+    const fullZoom = Math.max(appState.spaceMapZoom, 1.05);
+    document.getElementById("glass-sheet").innerHTML = `
+      <div class="sheet-handle"></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <strong>${area.name} · 大图选座</strong>
+        <button class="f-chip" style="padding:3px 10px;font-size:11px;" onclick="closeSheet()">完成</button>
+      </div>
+      ${renderOfficialFloorplanHtml(area, dynSeats, true, fullZoom)}
+      <div style="font-size:11px;color:var(--ink-2);margin-top:8px;">可上下左右滑动浏览全部座位，点绿点即可选中</div>
+    `;
+    document.getElementById("sheet-mask").classList.add("open");
+  }
+
+  function openSpaceRoomFilterSheet() {
+    const allTags = ["安静", "喋喋不休", "电视", "沙发", "电源", "单人桌", "独立阅览灯", "独立电源", "人体工学座椅", "WIFI开放"];
+    document.getElementById("glass-sheet").innerHTML = `
+      <div class="sheet-handle"></div>
+      <span class="pill-badge">高级筛选</span>
+      <div style="font-size:17.5px;font-weight:750;margin-top:8px;">人数与空间特征</div>
+      <div style="margin-top:12px;">
+        <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:6px;">
+          <span>最少容纳人数</span><strong>${appState.spaceRoomPeopleMin ? `${appState.spaceRoomPeopleMin} 人` : "不限"}</strong>
+        </div>
+        <input type="range" min="0" max="10" step="1" value="${appState.spaceRoomPeopleMin}" style="width:100%;" oninput="appState.spaceRoomPeopleMin=Number(this.value);openSpaceRoomFilterSheet();" />
+      </div>
+      <div style="font-size:12px;margin:12px 0 6px;">特征标签（多选）</div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;">
+        ${allTags.map(t => {
+          const on = appState.spaceRoomTags.includes(t);
+          return `<button class="f-chip ${on ? "active" : ""}" style="padding:4px 10px;font-size:11.5px;" onclick="toggleSpaceRoomTag('${t}')">${t}</button>`;
+        }).join("")}
+      </div>
+      <div class="sp-action-row" style="margin-top:16px;">
+        <button class="sp-btn-soft" onclick="appState.spaceRoomPeopleMin=0;appState.spaceRoomTags=[];closeSheet();renderSubpageContent('spaceReserve')">重置</button>
+        <button class="sp-btn-primary" onclick="closeSheet();renderSubpageContent('spaceReserve')">确认筛选</button>
+      </div>
+    `;
+    document.getElementById("sheet-mask").classList.add("open");
+  }
+
+  function toggleSpaceRoomTag(t) {
+    const idx = appState.spaceRoomTags.indexOf(t);
+    if (idx >= 0) appState.spaceRoomTags.splice(idx, 1);
+    else appState.spaceRoomTags.push(t);
+    openSpaceRoomFilterSheet();
+  }
+
+  function selectSpaceSeat(no) {
+    appState.spaceSelectedSeatNo = no;
+    if (document.getElementById("sheet-mask")?.classList.contains("open")) closeSheet();
+    renderSubpageContent("spaceReserve");
+  }
+
+  function toggleFavSpaceSeat(areaId, seatNo) {
+    const idx = appState.spaceFavSeats.findIndex(f => f.areaId === areaId && f.seatNo === seatNo);
+    if (idx >= 0) {
+      appState.spaceFavSeats.splice(idx, 1);
+      showToast(`已取消收藏 ${seatNo} 号`);
+    } else {
+      const area = SPACE_AREAS.find(a => a.id === areaId) || SPACE_AREAS[0];
+      appState.spaceFavSeats.unshift({ areaId, areaName: area.name, seatNo, floor: area.floor });
+      showToast(`已收藏 ${area.name} ${seatNo} 号 ★`);
+    }
+    renderSubpageContent("spaceReserve");
+  }
+
+  function confirmBookSeat(areaId) {
+    const area = SPACE_AREAS.find(a => a.id === areaId) || SPACE_AREAS[0];
+    const timeLabel = `${minsToHhmm(appState.spaceStartMin)}–${minsToHhmm(appState.spaceEndMin)}`;
+    const dateLabel = appState.spaceDate === "today" ? "今天 12-19" : "明天 12-20";
+    appState.spaceBookings.unshift({
+      id: "bk-" + Date.now(), kind: "seat",
+      areaId: area.id, seatNo: appState.spaceSelectedSeatNo,
+      title: `${area.name} · ${appState.spaceSelectedSeatNo} 号座`,
+      place: `${area.building} ${area.floor}`, dateLabel, timeLabel,
+      usedMins: 0, status: "待签到",
+      hasRelay: true, relayOn: false,
+      hasLight: true, lightOn: false, brightness: 60
+    });
+    appState.spaceMode = "current";
+    appState.spaceCurrentType = "seat";
+    appState.spaceCurrentSub = "active";
+    renderSubpageContent("spaceReserve");
+    showToast(`已预约 ${area.name} ${appState.spaceSelectedSeatNo} 号（演示）`);
+  }
+
+  function quickBookFavSeat(areaId, seatNo) {
+    appState.spaceSelectedSeatNo = seatNo;
+    openSpaceSeatMap(areaId);
+  }
+
+  function openStudyRoomApplySheet(roomId) {
+    if (roomId) appState.spaceRoomApplyId = roomId;
+    renderStudyRoomApplySheet();
+    document.getElementById("sheet-mask").classList.add("open");
+  }
+
+  function renderStudyRoomApplySheet() {
+    const room = STUDY_SPACE_ROOMS.find(r => r.id === appState.spaceRoomApplyId) || STUDY_SPACE_ROOMS[0];
+    const isToday = appState.spaceRoomDayOffset === 0;
+    const busy = isToday ? room.busyRanges : (room.needsForm ? [] : [["14:00", "16:00"]]);
+    const conflict = busy.some(([bs, be]) => spaceRangesOverlap(appState.spaceRoomStartMin, appState.spaceRoomEndMin, timeStrToMins(bs), timeStrToMins(be)));
+    const isFav = appState.spaceFavRooms.includes(room.id);
+    const days = Array.from({ length: Math.min(room.maxDays, 5) }, (_, i) => {
+      const d = 19 + i;
+      const lbl = i === 0 ? "12-19 今天" : (i === 1 ? "12-20 明天" : `12-${d}`);
+      return `<button class="f-chip ${appState.spaceRoomDayOffset === i ? "active" : ""}" style="padding:4px 9px;font-size:11px;" onclick="appState.spaceRoomDayOffset=${i};renderStudyRoomApplySheet();">${lbl}</button>`;
+    }).join("");
+
+    document.getElementById("glass-sheet").innerHTML = `
+      <div class="sheet-handle"></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <span class="pill-badge">${room.building} · ${room.kind}</span>
+        <button class="f-chip ${isFav ? "active" : ""}" style="padding:3px 9px;font-size:11px;" onclick="toggleFavStudyRoom('${room.id}')">${isFav ? "★ 已收藏" : "☆ 收藏"}</button>
+      </div>
+      <div style="font-size:17.5px;font-weight:750;margin-top:6px;">${room.name}</div>
+      <div style="font-size:11.5px;color:var(--ink-2);margin-top:2px;">${room.floor} · 可容 ${room.capMin === room.capMax ? room.capMax : `${room.capMin}–${room.capMax}`} 人 · 最长 ${room.maxDur / 60} 小时</div>
+      <div class="chip-row" style="margin:10px 0 4px;">${days}</div>
+      <div class="mfb-card" style="margin-bottom:8px;">
+        ${renderDualRangeSliderHtml({
+          id: "roomApply", min: SP_MIN_TIME, max: SP_MAX_TIME, step: room.step || 15, minGap: room.minDur || 60,
+          startVal: appState.spaceRoomStartMin, endVal: appState.spaceRoomEndMin,
+          busyRanges: busy, label: "灰色为已被占用时段", onChangeFn: "onRoomApplySliderCommit"
+        })}
+      </div>
+      <div class="sp-field-row"><span>申请主题</span><input class="sp-search-input" style="max-width:190px;" placeholder="请输入主题" value="${appState.spaceRoomApplyTheme}" oninput="appState.spaceRoomApplyTheme=this.value" /></div>
+      <div style="margin:8px 0 4px;font-size:12px;">申请内容 <span style="float:right;color:var(--ink-3);">${appState.spaceRoomApplyContent.length} / 200</span></div>
+      <textarea class="sp-textarea" maxlength="200" placeholder="请输入申请内容（选填演示）" oninput="appState.spaceRoomApplyContent=this.value">${appState.spaceRoomApplyContent}</textarea>
+      <div class="sp-field-row"><span>联系电话</span><span style="color:var(--ink-2);font-variant-numeric:tabular-nums;">138****0000（自动脱敏填充）</span></div>
+      <div class="sp-field-row" style="border-bottom:none;">
+        <span>是否公开</span>
+        <div class="sp-date-pills">
+          <button class="sp-mini-pill ${appState.spaceRoomApplyPublic ? "active" : ""}" onclick="appState.spaceRoomApplyPublic=true;renderStudyRoomApplySheet()">是</button>
+          <button class="sp-mini-pill ${!appState.spaceRoomApplyPublic ? "active" : ""}" onclick="appState.spaceRoomApplyPublic=false;renderStudyRoomApplySheet()">否</button>
+        </div>
+      </div>
+      ${room.needsForm ? `<button class="sp-btn-soft" style="width:100%;margin-bottom:8px;" onclick="appState.spaceRoomApplyFile='申请表示例.pdf';renderStudyRoomApplySheet()">${appState.spaceRoomApplyFile ? `✓ 已选：${appState.spaceRoomApplyFile}` : "上传《大型研讨室使用申请表》（图片/PDF）"}</button>` : ""}
+      <button class="primary-btn" ${conflict ? "disabled" : ""} style="${conflict ? "opacity:0.42;" : ""}" onclick="confirmBookStudyRoom('${room.id}')">${conflict ? "所选时间与占用冲突" : "立即预约（演示）"}</button>
+    `;
+  }
+
+  function toggleFavStudyRoom(roomId) {
+    const idx = appState.spaceFavRooms.indexOf(roomId);
+    if (idx >= 0) appState.spaceFavRooms.splice(idx, 1);
+    else appState.spaceFavRooms.push(roomId);
+    renderStudyRoomApplySheet();
+  }
+
+  function confirmBookStudyRoom(roomId) {
+    const room = STUDY_SPACE_ROOMS.find(r => r.id === roomId) || STUDY_SPACE_ROOMS[0];
+    const dateLabel = `12-${19 + appState.spaceRoomDayOffset}`;
+    const timeLabel = `${minsToHhmm(appState.spaceRoomStartMin)}–${minsToHhmm(appState.spaceRoomEndMin)}`;
+    appState.spaceBookings.unshift({
+      id: "bk-" + Date.now(), kind: "room",
+      title: `${room.building} · ${room.name}`,
+      place: `${room.floor} · ${room.kind}`, dateLabel, timeLabel,
+      status: room.needsForm ? "待管理员审核" : "待签到"
+    });
+    closeSheet();
+    appState.spaceMode = "current";
+    appState.spaceCurrentType = "room";
+    appState.spaceCurrentSub = "active";
+    renderSubpageContent("spaceReserve");
+    showToast(`已提交 ${room.name}（${timeLabel}）`);
+  }
+
+  function spaceBookingAction(id, action) {
+    const idx = appState.spaceBookings.findIndex(b => b.id === id);
+    if (idx < 0) return;
+    const bk = appState.spaceBookings[idx];
+    if (action === "checkin") { bk.status = "使用中"; showToast("签到成功，祝学习顺利 ✨"); }
+    else if (action === "leave") { bk.status = "暂离中"; showToast("已暂离（午/晚餐保留90分钟，其余30分钟）"); }
+    else if (action === "back") { bk.status = "使用中"; showToast("已恢复使用状态"); }
+    else if (action === "cancel") {
+      appState.spaceBookings.splice(idx, 1);
+      appState.spaceHistory.unshift({ id: "h-" + Date.now(), kind: bk.kind, size: "normal", title: bk.title, time: `${bk.dateLabel} ${bk.timeLabel}`, state: "已取消" });
+      showToast("已释放该预约");
+    }
+    renderSubpageContent("spaceReserve");
+  }
+
+  function viewBookingSeatLocation(areaId, seatNo) {
+    if (seatNo) appState.spaceSelectedSeatNo = seatNo;
+    openSpaceSeatMap(areaId);
+  }
+
+  function toggleBookingRelay(id) {
+    const bk = appState.spaceBookings.find(b => b.id === id);
+    if (!bk) return;
+    bk.relayOn = !bk.relayOn;
+    showToast(bk.relayOn ? "电源已开启（演示）" : "电源已关闭（演示）");
+    renderSubpageContent("spaceReserve");
+  }
+
+  function toggleBookingLight(id) {
+    const bk = appState.spaceBookings.find(b => b.id === id);
+    if (!bk) return;
+    bk.lightOn = !bk.lightOn;
+    if (bk.lightOn && (!bk.brightness || bk.brightness <= 0)) bk.brightness = 60;
+    showToast(bk.lightOn ? `阅览灯已开启（${bk.brightness}%，演示）` : "阅览灯已关闭（演示）");
+    renderSubpageContent("spaceReserve");
+  }
+
+  function previewBookingBrightness(id, val) {
+    const v = Number(val);
+    const lbl = document.getElementById(`sp-br-val-${id}`);
+    if (lbl) lbl.textContent = `${v}%`;
+  }
+
+  function commitBookingBrightness(id, val) {
+    const bk = appState.spaceBookings.find(b => b.id === id);
+    if (!bk) return;
+    const v = Number(val);
+    bk.brightness = v;
+    if (v === 0) {
+      bk.lightOn = false;
+      showToast("亮度为 0%，阅览灯已自动关闭（演示）");
+    } else {
+      showToast(`阅览灯亮度已调至 ${v}%（演示）`);
+    }
+    renderSubpageContent("spaceReserve");
   }
 
   function buildPlanHtml() {

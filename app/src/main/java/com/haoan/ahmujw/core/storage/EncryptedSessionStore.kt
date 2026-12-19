@@ -56,6 +56,12 @@ data class JwglSession(
     val useWebVpn: Boolean = true
 )
 
+@Serializable
+data class KjyySession(
+    val token: String,
+    val savedAtEpochMs: Long = 0L
+)
+
 data class AppPreferences(
     val glassLevel: GlassLevel = GlassLevel.FULL,
     val glassBlur: Float = 0.68f,
@@ -88,7 +94,8 @@ data class AppPreferences(
     val userDisplayName: String = "",
     val userCode: String = "",
     val userDepart: String = "",
-    val hasShownTeachingBackHint: Boolean = false
+    val hasShownTeachingBackHint: Boolean = false,
+    val hasKjyySession: Boolean = false
 )
 
 /**
@@ -164,7 +171,8 @@ class EncryptedSessionStore(
             userDisplayName = prefs[KEY_USER_NAME] ?: "",
             userCode = prefs[KEY_USER_CODE] ?: "",
             userDepart = prefs[KEY_USER_DEPART] ?: "",
-            hasShownTeachingBackHint = prefs[KEY_SHOWN_TEACHING_BACK_HINT] ?: false
+            hasShownTeachingBackHint = prefs[KEY_SHOWN_TEACHING_BACK_HINT] ?: false,
+            hasKjyySession = !prefs[KEY_KJYY_SESSION_ENC].isNullOrBlank()
         )
     }
 
@@ -202,6 +210,26 @@ class EncryptedSessionStore(
         return runCatching {
             json.decodeFromString<JwglSession>(crypto.decrypt(encrypted))
         }.getOrNull()
+    }
+
+    suspend fun saveKjyySession(session: KjyySession) {
+        val encrypted = crypto.encrypt(json.encodeToString(session))
+        context.ahmuPrefsDataStore.edit { prefs ->
+            prefs[KEY_KJYY_SESSION_ENC] = encrypted
+        }
+    }
+
+    suspend fun loadKjyySession(): KjyySession? {
+        val encrypted = context.ahmuPrefsDataStore.data.first()[KEY_KJYY_SESSION_ENC] ?: return null
+        return runCatching {
+            json.decodeFromString<KjyySession>(crypto.decrypt(encrypted))
+        }.getOrNull()
+    }
+
+    suspend fun clearKjyySession() {
+        context.ahmuPrefsDataStore.edit { prefs ->
+            prefs.remove(KEY_KJYY_SESSION_ENC)
+        }
     }
 
     suspend fun markSessionExpired(expired: Boolean) {
@@ -338,6 +366,7 @@ class EncryptedSessionStore(
         context.ahmuPrefsDataStore.edit { prefs ->
             prefs.remove(KEY_JWWX_SESSION_ENC)
             prefs.remove(KEY_JWGL_SESSION_ENC)
+            prefs.remove(KEY_KJYY_SESSION_ENC)
             prefs.remove(KEY_USER_NAME)
             prefs.remove(KEY_USER_CODE)
             prefs.remove(KEY_USER_DEPART)
@@ -381,5 +410,6 @@ class EncryptedSessionStore(
         val KEY_EXAM_REMINDER = booleanPreferencesKey("exam_reminder_enabled")
         val KEY_WIDGET_STYLE = stringPreferencesKey("widget_style_json")
         val KEY_SHOWN_TEACHING_BACK_HINT = booleanPreferencesKey("shown_teaching_back_hint")
+        val KEY_KJYY_SESSION_ENC = stringPreferencesKey("kjyy_session_enc")
     }
 }

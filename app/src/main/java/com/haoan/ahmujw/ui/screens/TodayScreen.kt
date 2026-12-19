@@ -794,6 +794,21 @@ fun TodayScreen(
                     onClickWithBounds = { rect, content -> onNavigateSubWithBounds(SubRoute.EXAMS_CALENDAR, rect, content) }
                 )
             }
+            HomeShortcutTile(
+                title = "空间预约",
+                subtitle = "图书馆座位 · 学习室 · 研讨室",
+                kind = HomeTileKind.SPACE_RESERVATION,
+                backdrop = backdrop,
+                effectiveGlass = effectiveGlass,
+                preferences = preferences,
+                useGlassOnPage = useGlassOnPage,
+                compactHorizontal = compactTile,
+                spaciousTablet = spaciousTile,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .alpha(if (hiddenSourceRoute == SubRoute.SPACE_RESERVATION) 0f else 1f),
+                onClickWithBounds = { rect, content -> onNavigateSubWithBounds(SubRoute.SPACE_RESERVATION, rect, content) }
+            )
         }
     }
 

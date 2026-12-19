@@ -155,6 +155,7 @@ fun HomeTileVectorIcon(kind: HomeTileKind, modifier: Modifier = Modifier) {
         HomeTileKind.COMING_SOON -> Color(0x1864748B)
         HomeTileKind.PLAN -> Color(0x1CE11D48)
         HomeTileKind.EXAMS -> Color(0x1F0891B2)
+        HomeTileKind.SPACE_RESERVATION -> Color(0x1F10B981)
     }
     Box(
         modifier = modifier
@@ -258,11 +259,24 @@ fun HomeTileVectorIcon(kind: HomeTileKind, modifier: Modifier = Modifier) {
                     drawLine(teal, Offset(w * 0.66f, h * 0.12f), Offset(w * 0.66f, h * 0.28f), w * 0.09f, StrokeCap.Round)
                     drawCircle(teal, radius = w * 0.10f, center = Offset(w * 0.5f, h * 0.64f))
                 }
+                HomeTileKind.SPACE_RESERVATION -> {
+                    val emerald = Color(0xFF10B981)
+                    drawRoundRect(
+                        color = emerald,
+                        topLeft = Offset(w * 0.16f, h * 0.14f),
+                        size = Size(w * 0.68f, h * 0.44f),
+                        cornerRadius = CornerRadius(w * 0.14f),
+                        style = Stroke(width = w * 0.10f)
+                    )
+                    drawLine(emerald, Offset(w * 0.14f, h * 0.68f), Offset(w * 0.86f, h * 0.68f), w * 0.11f, StrokeCap.Round)
+                    drawLine(emerald, Offset(w * 0.26f, h * 0.68f), Offset(w * 0.26f, h * 0.88f), w * 0.10f, StrokeCap.Round)
+                    drawLine(emerald, Offset(w * 0.74f, h * 0.68f), Offset(w * 0.74f, h * 0.88f), w * 0.10f, StrokeCap.Round)
+                }
             }
         }
     }
 }
 
 enum class HomeTileKind {
-    EMPTY_ROOMS, GRADES, TEACHING_PLATFORM, COMING_SOON, PLAN, EXAMS
+    EMPTY_ROOMS, GRADES, TEACHING_PLATFORM, COMING_SOON, PLAN, EXAMS, SPACE_RESERVATION
 }

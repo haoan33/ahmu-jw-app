@@ -18,6 +18,8 @@ import com.haoan.ahmujw.core.storage.StoredCookie
 import com.haoan.ahmujw.data.local.db.AhmuDatabase
 import com.haoan.ahmujw.data.remote.jwgl.JwglWebService
 import com.haoan.ahmujw.data.remote.jwwx.JwwxApiService
+import com.haoan.ahmujw.data.remote.kjyy.KjyyApiService
+import com.haoan.ahmujw.core.storage.KjyySession
 import com.haoan.ahmujw.data.repository.AcademicRepository
 import com.haoan.ahmujw.data.repository.OtherExamsBundle
 import com.haoan.ahmujw.data.repository.StudyPlanBundle
@@ -71,6 +73,7 @@ enum class MainTab {
 
 enum class SubRoute {
     EMPTY_ROOMS,
+    SPACE_RESERVATION,
     STUDY_PLAN,
     EXAMS_CALENDAR,
     CALENDAR,
@@ -128,6 +131,7 @@ class AhmuAppViewModel(application: Application) : AndroidViewModel(application)
     private val httpClient = AhmuHttpClient(sessionStore)
     private val jwwxApi = JwwxApiService(httpClient)
     private val jwglWeb = JwglWebService(httpClient)
+    val kjyyApi = KjyyApiService(sessionStore)
     private val silentAuthRefresher = SilentAuthRefresher(
         context = application,
         sessionStore = sessionStore,
@@ -754,6 +758,18 @@ class AhmuAppViewModel(application: Application) : AndroidViewModel(application)
     fun markTeachingBackHintShown() {
         viewModelScope.launch {
             sessionStore.markTeachingBackHintShown()
+        }
+    }
+
+    fun saveKjyyToken(token: String) {
+        viewModelScope.launch {
+            sessionStore.saveKjyySession(KjyySession(token = token, savedAtEpochMs = System.currentTimeMillis()))
+        }
+    }
+
+    fun clearKjyySession() {
+        viewModelScope.launch {
+            sessionStore.clearKjyySession()
         }
     }
 

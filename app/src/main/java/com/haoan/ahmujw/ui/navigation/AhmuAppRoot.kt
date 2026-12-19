@@ -129,6 +129,7 @@ import com.haoan.ahmujw.ui.screens.SettingsBackgroundScreen
 import com.haoan.ahmujw.ui.screens.SettingsHomeScreen
 import com.haoan.ahmujw.ui.screens.SettingsNotifWidgetScreen
 import com.haoan.ahmujw.ui.screens.SettingsScheduleScreen
+import com.haoan.ahmujw.ui.screens.SpaceReservationScreen
 import com.haoan.ahmujw.ui.screens.StudyPlanScreen
 import com.haoan.ahmujw.ui.screens.TeachingPlatformScreen
 import com.haoan.ahmujw.ui.screens.TodayScreen
@@ -1218,6 +1219,15 @@ fun AhmuAppRoot(
                                         closeTopSub()
                                     }
                                 },
+                                onBack = closeTopSub
+                            )
+                            SubRoute.SPACE_RESERVATION -> SpaceReservationScreen(
+                                preferences = preferences,
+                                kjyyApi = viewModel.kjyyApi,
+                                effectiveGlass = effectiveGlass,
+                                onSaveKjyyToken = viewModel::saveKjyyToken,
+                                onClearKjyySession = viewModel::clearKjyySession,
+                                onShowToast = viewModel::showToast,
                                 onBack = closeTopSub
                             )
                             SubRoute.SETTINGS -> SettingsHomeScreen(
