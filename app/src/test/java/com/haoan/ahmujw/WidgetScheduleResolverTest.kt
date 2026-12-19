@@ -304,12 +304,16 @@ class WidgetScheduleResolverTest {
         assertEquals("杏林路校区", CampusNameFormatter.stripCampusPrefix("杏林路校区"))
         assertEquals("C301", CampusNameFormatter.stripCampusPrefix("C301"))
 
+        assertEquals("A204", CampusNameFormatter.toCompactRoomLabel("新医科中心（杏林路校区） 知源楼-南楼 A204"))
+        assertEquals("A204", CampusNameFormatter.toCompactRoomLabel("杏林路校区 知源楼-南楼 A204"))
+        assertEquals("A401", CampusNameFormatter.toCompactRoomLabel("杏林路校区 知源楼-南楼 A401（第1考场）"))
         assertEquals("E201", CampusNameFormatter.toCompactRoomLabel("新医科中心（杏林路校区）知源楼东E201"))
         assertEquals("A201", CampusNameFormatter.toCompactRoomLabel("杏林路校区知源楼 A201（第3考场）"))
         assertEquals("C302", CampusNameFormatter.toCompactRoomLabel("杏林路校区 知源楼东区 C302教室"))
         assertEquals("B105", CampusNameFormatter.toCompactRoomLabel("梅山路校区 · 教学楼B105"))
         assertEquals("知301", CampusNameFormatter.toCompactRoomLabel("杏林路校区知源楼301"))
         assertEquals("知东301", CampusNameFormatter.toCompactRoomLabel("杏林路校区知源楼东301"))
+        assertEquals("知南301", CampusNameFormatter.toCompactRoomLabel("杏林路校区 知源楼-南楼 301"))
         assertEquals("东一阶", CampusNameFormatter.toCompactRoomLabel("梅山路校区 · 东一阶"))
         assertEquals("图书馆 3 楼", CampusNameFormatter.toCompactRoomLabel("图书馆 3 楼"))
 
